@@ -209,15 +209,31 @@ duplicate SKU/barcode is rejected with a clear message.
 
 #### WP1.4 — Wire stock operations (2 days)
 
-**Status:** Not started — `StockEntryForm`/`StockIssueForm`/`StockAdjustmentForm` exist but are unregistered/unreferenced; toolbar buttons not wired to `ProductsListPage`.
+**Status:** ✅ Complete — `StockEntryForm`/`StockIssueForm`/`StockAdjustmentForm` registered in DI
+(`Program.cs`) and wired to `ProductsListPage` toolbar buttons. Each form receives the focused
+product via `ActivatorUtilities.CreateInstance<...>(_serviceProvider, product)`. Grid + stock
+column refresh after each dialog closes with `DialogResult.OK`.
 
 **Modified:** `ProductsListPage.cs` — toolbar buttons `Stock Entry`, `Stock Issue`, `Adjust`,
 `Movements`; pass the focused product to the form via
 `ActivatorUtilities.CreateInstance<StockEntryForm>(_serviceProvider, product)` (same for issue and
 adjustment). Refresh the grid and stock column after each dialog.
 
-**Acceptance:** entry increments stock and creates a movement + detail; issue decrements and blocks
-insufficient stock; adjustment records a signed delta with a reason; each action appears in
+**Modified:** `StockIssueForm.cs` — pre-checks `HasSufficientStockAsync` before saving; shows a
+clear error and blocks when stock is insufficient instead of letting `AdjustStockAsync` throw.
+
+**Modified:** `StockAdjustmentForm.cs` — `SpinEdit` allows negative quantities
+(`MinValue = -999999`); `ValidateForm` rejects only zero, so signed deltas can be recorded.
+
+**Modified:** `StockMovementService.cs` — `AddAdjustmentMovementAsync` stores the signed
+`quantity` (not `Math.Abs`) in `StockMovementDetail.Quantity`, so `InventoryService`
+`UpdateProductStockFromDetailAsync` correctly increments or decrements stock based on sign.
+
+**Registered in `Program.cs`:** `StockEntryForm`, `StockIssueForm`, `StockAdjustmentForm` as
+`Transient`.
+
+**Acceptance:** entry increments stock and creates a movement + detail; issue decrements and
+blocks insufficient stock; adjustment records a signed delta with a reason; each action appears in
 `Stock Movements` and the audit log.
 
 #### WP1.5 — Backup safety (2–3 days)

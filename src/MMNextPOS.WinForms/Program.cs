@@ -119,6 +119,9 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<CategoryEditForm>();
                     services.AddTransient<CompanyEditForm>();
                     services.AddTransient<ProductEditForm>();
+                    services.AddTransient<StockEntryForm>();
+                    services.AddTransient<StockIssueForm>();
+                    services.AddTransient<StockAdjustmentForm>();
                     services.AddTransient<CurrencyEditForm>();
                     services.AddTransient<CustomerEditForm>();
                     services.AddTransient<DiscountEditForm>();

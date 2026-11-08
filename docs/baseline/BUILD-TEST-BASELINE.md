@@ -16,7 +16,7 @@
 | Domain model files | 81 |
 | Repository-layer files | 146 |
 | Application service implementations | ~75 |
-| WinForms source files | 101 (33 list pages, 46 forms) |
+| WinForms source files | 104 (33 list pages, 49 forms) |
 | Report source files | 14 (12 concrete report classes) |
 | Database tables | 82 |
 | Legacy MySQL on `localhost:3309` | Not running — live schema/data inspection unavailable |

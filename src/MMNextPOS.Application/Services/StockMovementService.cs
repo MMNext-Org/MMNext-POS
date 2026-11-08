@@ -465,7 +465,7 @@ namespace MMNextPOS.Application.Services
             {
                 StockMovementId = created.Id,
                 ProductId = productId,
-                Quantity = Math.Abs(quantity),
+                Quantity = quantity, // Signed: positive = increase, negative = decrease
                 UnitCost = unitCost,
                 LineTotal = Math.Abs(quantity) * unitCost,
                 Notes = $"Adjustment: {reasonCode} ({(quantity > 0 ? "+" : "")}{quantity})"

@@ -249,12 +249,26 @@ namespace MMNextPOS.WinForms
                 _okButton.Enabled = false;
                 _cancelButton.Enabled = false;
 
+                var productId = (int)_productLookup.EditValue!;
+                var quantity = (int)_quantityEdit.Value;
+
+                // Guard: block insufficient stock before attempting the decrement.
+                var hasStock = await _inventoryService.HasSufficientStockAsync(
+                    productId, quantity, null, CancellationToken.None);
+                if (!hasStock)
+                {
+                    var available = await _inventoryService.GetAvailableStockAsync(
+                        productId, null, CancellationToken.None);
+                    ShowError($"Insufficient stock for '{_product?.Name ?? $"Product {productId}"}'. Available: {available:N0}, requested: {quantity:N0}.");
+                    return;
+                }
+
                 var movement = new StockMovement
                 {
                     MovementNo = $"ISS-{DateTime.UtcNow:yyyyMMdd-HHmmss}",
                     MovementType = "Issue",
-                    ProductId = (int)_productLookup.EditValue,
-                    Quantity = (int)_quantityEdit.Value,
+                    ProductId = productId,
+                    Quantity = quantity,
                     Reason = _reasonEdit.Text.Trim(),
                     LocationId = null,
                     IsActive = _isActiveCheck.Checked,
@@ -266,15 +280,15 @@ namespace MMNextPOS.WinForms
                 // Create detail line
                 var detail = new StockMovementDetail
                 {
-                    ProductId = (int)_productLookup.EditValue,
-                    Quantity = (int)_quantityEdit.Value,
+                    ProductId = productId,
+                    Quantity = quantity,
                     UnitCost = _product?.Price ?? 0m,
-                    LineTotal = (int)_quantityEdit.Value * (_product?.Price ?? 0m)
+                    LineTotal = quantity * (_product?.Price ?? 0m)
                 };
 
                 _detailLines.Add(detail);
 
-                // Add stock movement via service
+                // Add stock movement via service (decrements stock via InventoryService)
                 await _inventoryService.AddStockMovementAsync(movement, new[] { detail }, CancellationToken.None);
 
                 ShowInfo($"Stock issue {movement.MovementNo} saved successfully!");

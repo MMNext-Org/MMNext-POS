@@ -14,6 +14,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
+
+
 namespace MMNextPOS.WinForms
 {
     /// <summary>
@@ -23,9 +25,20 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public partial class ProductsListPage : ListPage<Product, IProductService>
     {
+        private SimpleButton _stockEntryButton = null!;
+        private SimpleButton _stockIssueButton = null!;
+        private SimpleButton _stockAdjustmentButton = null!;
+        private SimpleButton _stockMovementsButton = null!;
+
         public ProductsListPage(IProductService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
         {
+            // Stock operation toolbar buttons (appended after the standard toolbar
+            // buttons created by ListPage.InitializeComponent).
+            _stockEntryButton = AppendToolbarButton("Stock Entry", async (s, e) => await OnStockEntryAsync(), 910, 100);
+            _stockIssueButton = AppendToolbarButton("Stock Issue", async (s, e) => await OnStockIssueAsync(), 1020, 100);
+            _stockAdjustmentButton = AppendToolbarButton("Adjust", async (s, e) => await OnStockAdjustmentAsync(), 1130, 80);
+            _stockMovementsButton = AppendToolbarButton("Movements", async (s, e) => await OnStockMovementsAsync(), 1220, 100);
         }
 
         protected override string GetPageTitle() => "Products";
@@ -133,6 +146,71 @@ namespace MMNextPOS.WinForms
                 await LoadAsync();
                 ShowInfo("Product deactivated.");
             }
+        }
+
+        // ───────────────────────── Stock operation handlers ─────────────────────────
+
+        private Product? GetFocusedProduct()
+        {
+            if (_gridView.FocusedRowHandle < 0) return null;
+            return _gridView.GetRow(_gridView.FocusedRowHandle) as Product;
+        }
+
+        private async Task OnStockEntryAsync()
+        {
+            var product = GetFocusedProduct();
+            if (product == null)
+            {
+                ShowInfo("Select a product first.");
+                return;
+            }
+
+            using var dialog = ActivatorUtilities.CreateInstance<StockEntryForm>(_serviceProvider, product);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                await LoadAsync();
+                ShowInfo($"Stock entry posted for '{product.Sku}'.");
+            }
+        }
+
+        private async Task OnStockIssueAsync()
+        {
+            var product = GetFocusedProduct();
+            if (product == null)
+            {
+                ShowInfo("Select a product first.");
+                return;
+            }
+
+            using var dialog = ActivatorUtilities.CreateInstance<StockIssueForm>(_serviceProvider, product);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                await LoadAsync();
+                ShowInfo($"Stock issue posted for '{product.Sku}'.");
+            }
+        }
+
+        private async Task OnStockAdjustmentAsync()
+        {
+            var product = GetFocusedProduct();
+            if (product == null)
+            {
+                ShowInfo("Select a product first.");
+                return;
+            }
+
+            using var dialog = ActivatorUtilities.CreateInstance<StockAdjustmentForm>(_serviceProvider, product);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                await LoadAsync();
+                ShowInfo($"Stock adjustment posted for '{product.Sku}'.");
+            }
+        }
+
+        private async Task OnStockMovementsAsync()
+        {
+            using var movementsPage = _serviceProvider.GetRequiredService<StockMovementsListPage>();
+            movementsPage.ShowDialog(this);
         }
     }
 }

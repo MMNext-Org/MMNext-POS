@@ -97,7 +97,7 @@ namespace MMNextPOS.WinForms
             _quantityEdit = new SpinEdit
             {
                 Dock = DockStyle.Fill,
-                Properties = { MinValue = 1, MaxValue = 999999, IsFloatValue = false, Increment = 1m }
+                Properties = { MinValue = -999999, MaxValue = 999999, IsFloatValue = false, Increment = 1m }
             };
             mainLayout.Controls.Add(_quantityEdit, 1, 1);
 
@@ -262,7 +262,7 @@ namespace MMNextPOS.WinForms
             if (string.IsNullOrWhiteSpace(_productLookup.EditValue?.ToString()))
                 return false;
 
-            if (_quantityEdit.EditValue == null || (int)_quantityEdit.EditValue <= 0)
+            if (_quantityEdit.EditValue == null || (int)_quantityEdit.EditValue == 0)
                 return false;
 
             if (_reasonEdit == null || string.IsNullOrWhiteSpace(_reasonEdit.Text))
