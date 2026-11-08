@@ -32,5 +32,17 @@ namespace MMNextPOS.Infrastructure.Repositories
         /// mode (incrementing is always possible when the row exists).
         /// </summary>
         Task<bool> TryIncrementStockAsync(int productId, int quantity, int adjustedBy, string reason, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Search products by keyword across Sku, Name, and Barcode.
+        /// Returns active, non-deleted products ordered by Sku with pagination.
+        /// </summary>
+        Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Get a single product by exact barcode match.
+        /// Returns null if no active, non-deleted product has the given barcode.
+        /// </summary>
+        Task<Product?> GetByBarcodeAsync(string barcode, CancellationToken cancellationToken = default);
     }
 }

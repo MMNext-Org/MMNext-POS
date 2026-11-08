@@ -133,12 +133,54 @@ namespace MMNextPOS.Application.Services
                 // 1) Aggregate duplicate lines (ProductId → sum Quantity, last UnitPrice wins).
                 var aggregated = AggregateDuplicateLines(detailList);
 
-                // 2) Round money per line (banker's half-even) and sum for the header.
+                // 2) Round money per line and derive the header breakdown. Header-level
+                //    discount/tax are applied on top of the line sums, and all validation is
+                //    done before stock is touched.
+                var headerDiscount = purchase.DiscountAmount;
+                var headerTax = purchase.TaxAmount;
+                if (headerDiscount < 0m) throw new ValidationException("Purchase discount amount must be non-negative.");
+                if (headerTax < 0m) throw new ValidationException("Purchase tax amount must be non-negative.");
+
                 var rounded = RoundLines(aggregated);
-                purchase.TotalAmount = rounded.Sum(l => l.UnitPrice * l.Quantity);
-                purchase.NetAmount = purchase.TotalAmount - purchase.DiscountAmount + purchase.TaxAmount;
+
+                var lineSubTotal = rounded.Sum(l => Math.Round(l.UnitPrice * l.Quantity, 2, MidpointRounding.ToEven));
+                var lineDiscount = rounded.Sum(l => l.DiscountAmount);
+                var lineTax = rounded.Sum(l => l.TaxAmount);
+                var lineNet = rounded.Sum(l => l.LineTotal);
+
+                if (headerDiscount > lineNet)
+                {
+                    throw new ValidationException(
+                        $"Purchase discount amount ({headerDiscount:C2}) cannot exceed the purchase net amount ({lineNet:C2}).");
+                }
+
+                var netAmount = Math.Round(lineNet - headerDiscount + headerTax, 2, MidpointRounding.ToEven);
+                if (netAmount < 0m)
+                {
+                    throw new ValidationException("Purchase net amount cannot be negative.");
+                }
+
+                if (purchase.PaidAmount < 0m)
+                {
+                    throw new ValidationException("Paid amount must be non-negative.");
+                }
+
+                purchase.TotalAmount = Math.Round(lineSubTotal, 2, MidpointRounding.ToEven);
+                purchase.DiscountAmount = Math.Round(lineDiscount + headerDiscount, 2, MidpointRounding.ToEven);
+                purchase.TaxAmount = Math.Round(lineTax + headerTax, 2, MidpointRounding.ToEven);
+                purchase.NetAmount = netAmount;
+
+                // Only the unpaid portion becomes a payable. A cash purchase therefore leaves
+                // zero open AP (audit finding F-02). Any excess paid is a supplier prepayment
+                // (negative AP), not a payable.
+                var openPayable = Math.Round(Math.Max(0m, netAmount - purchase.PaidAmount), 2, MidpointRounding.ToEven);
+                var supplierCredit = Math.Round(Math.Max(0m, purchase.PaidAmount - netAmount), 2, MidpointRounding.ToEven);
+
                 if (purchase.PurchaseDate == default) purchase.PurchaseDate = DateTime.UtcNow;
-                if (string.IsNullOrWhiteSpace(purchase.Status)) purchase.Status = "Active";
+                // Creation with details is a goods receipt: stock is increased below, so the
+                // purchase and its lines are already fully received. This prevents a later
+                // ReceivePurchaseAsync call from incrementing the same stock again (F-02b).
+                purchase.Status = "Received";
 
                 // 3) Atomic stock increase per line. TryIncrementStockAsync returns
                 //    false only when the product does not exist; there is no
@@ -152,12 +194,14 @@ namespace MMNextPOS.Application.Services
                     }
                 }
 
-                // 4) Persist purchase header + details.
+                // 4) Persist purchase header + details. Each line is marked as fully
+                //    received because the stock was incremented above.
                 var created = await _repo.AddAsync(purchase, cancellationToken).ConfigureAwait(false);
                 foreach (var d in rounded)
                 {
                     d.PurchaseId = created.Id;
-                    d.LineTotal = d.Quantity * d.UnitPrice - d.DiscountAmount + d.TaxAmount;
+                    d.ReceivedQuantity = d.Quantity;
+                    d.LineTotal = Math.Round(d.Quantity * d.UnitPrice - d.DiscountAmount + d.TaxAmount, 2, MidpointRounding.ToEven);
                     await _detailRepo.AddAsync(d, cancellationToken).ConfigureAwait(false);
                 }
 
@@ -170,11 +214,10 @@ namespace MMNextPOS.Application.Services
                 created.InvoiceNo = poNo;
                 await _repo.UpdateAsync(created, cancellationToken).ConfigureAwait(false);
 
-                // 7) Supplier outstanding if NetAmount > PaidAmount.
-                //    SupplierOutstanding uses CreditAmount for "amount owed to
-                //    supplier" (opposite of CustomerOutstanding's AR convention).
-                var owed = created.NetAmount - created.PaidAmount;
-                if (created.SupplierId > 0 && owed > 0m)
+                // 7) Supplier payable for the UNPAID portion only.
+                //    SupplierOutstanding uses CreditAmount for "amount owed to supplier"
+                //    (opposite of CustomerOutstanding's AR convention).
+                if (created.SupplierId > 0 && openPayable > 0m)
                 {
                     await _outstandingService.AddSupplierOutstandingAsync(new SupplierOutstanding
                     {
@@ -182,10 +225,26 @@ namespace MMNextPOS.Application.Services
                         PurchaseId = created.Id,
                         TransactionDate = created.PurchaseDate,
                         DebitAmount = 0m,
-                        CreditAmount = owed,
-                        Balance = owed,
-                        Description = $"Auto from purchase {poNo}",
+                        CreditAmount = openPayable,
+                        Balance = openPayable,
+                        Description = $"Auto from purchase {poNo} (unpaid {openPayable:C2})",
                         Status = "Open"
+                    }, cancellationToken).ConfigureAwait(false);
+                }
+
+                // 7b) Supplier prepayment when the paid amount exceeds the net amount.
+                if (created.SupplierId > 0 && supplierCredit > 0m)
+                {
+                    await _outstandingService.AddSupplierOutstandingAsync(new SupplierOutstanding
+                    {
+                        SupplierId = created.SupplierId,
+                        PurchaseId = created.Id,
+                        TransactionDate = created.PurchaseDate,
+                        DebitAmount = supplierCredit,
+                        CreditAmount = 0m,
+                        Balance = -supplierCredit,
+                        Description = $"Prepayment on purchase {poNo} (overpaid {supplierCredit:C2})",
+                        Status = "Credit"
                     }, cancellationToken).ConfigureAwait(false);
                 }
 
@@ -200,18 +259,24 @@ namespace MMNextPOS.Application.Services
                         PurchaseId = created.Id,
                         PurchaseOrderNo = poNo,
                         SupplierId = created.SupplierId,
+                        SubTotal = created.TotalAmount,
+                        DiscountAmount = created.DiscountAmount,
+                        TaxAmount = created.TaxAmount,
                         NetAmount = created.NetAmount,
+                        PaidAmount = created.PaidAmount,
+                        OpenPayable = openPayable,
+                        SupplierCredit = supplierCredit,
                         LineCount = rounded.Count
                     },
                     userId: null,
                     userName: null,
-                    description: $"Purchase {poNo} posted: {rounded.Count} lines, total {created.NetAmount:C2}",
+                    description: $"Purchase {poNo} posted: {rounded.Count} lines, net {created.NetAmount:C2}, paid {created.PaidAmount:C2}, unpaid {openPayable:C2}",
                     cancellationToken: cancellationToken).ConfigureAwait(false);
 
-                // 9) Create payment record for the purchase amount (cash payment on receipt).
-                //    This links the payment to the purchase so the accountant can track
-                //    what was paid to suppliers.
-                if (created.NetAmount > 0m && created.SupplierId > 0)
+                // 9) Payment record for the amount actually paid. A credit purchase posts
+                //    no payment; only its payable is recorded. Previously the service posted
+                //    a full payment and a full payable for the same purchase (F-02).
+                if (created.PaidAmount > 0m && created.SupplierId > 0)
                 {
                     var payment = new Payment
                     {
@@ -219,7 +284,7 @@ namespace MMNextPOS.Application.Services
                         PaymentType = "Supplier",
                         PurchaseId = created.Id,
                         SupplierId = created.SupplierId,
-                        Amount = created.NetAmount,
+                        Amount = created.PaidAmount,
                         Method = "Cash",
                         PaymentDate = created.PurchaseDate,
                         Status = "Completed",
@@ -277,30 +342,70 @@ namespace MMNextPOS.Application.Services
                 var details = (await _detailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false))
                     .Where(d => d.PurchaseId == purchaseId).ToList();
 
+                // Receiving is delta-based and idempotent: posting the same received
+                // quantity twice must never increment stock twice (F-02b).
+                var receivedNow = new List<PurchaseDetail>();
                 foreach (var item in receivedItems)
                 {
                     var detail = details.FirstOrDefault(d => d.Id == item.detailId);
                     if (detail == null) continue;
 
+                    if (item.receivedQuantity < detail.ReceivedQuantity)
+                    {
+                        throw new ValidationException(
+                            $"Received quantity for line {detail.Id} cannot decrease ({detail.ReceivedQuantity} → {item.receivedQuantity}).");
+                    }
+                    if (item.receivedQuantity > detail.Quantity)
+                    {
+                        throw new ValidationException(
+                            $"Received quantity for line {detail.Id} cannot exceed the ordered quantity ({detail.Quantity}).");
+                    }
+
+                    var delta = item.receivedQuantity - detail.ReceivedQuantity;
+                    if (delta == 0)
+                    {
+                        continue;
+                    }
+
                     detail.ReceivedQuantity = item.receivedQuantity;
                     await _detailRepo.UpdateAsync(detail, cancellationToken).ConfigureAwait(false);
 
-                    // Atomic stock increase (Phase 3 hardening replaces the old
-                    // non-atomic AdjustStockAsync path used pre-Phase-2).
+                    // Atomic stock increase for the newly received quantity only.
                     var ok = await _productRepo.TryIncrementStockAsync(
-                        detail.ProductId, item.receivedQuantity, 1, $"Purchase Receive - {purchase.InvoiceNo}", cancellationToken).ConfigureAwait(false);
+                        detail.ProductId, delta, 1, $"Purchase Receive - {purchase.InvoiceNo}", cancellationToken).ConfigureAwait(false);
                     if (!ok)
                     {
                         throw new ValidationException($"Product {detail.ProductId} not found.");
                     }
+
+                    receivedNow.Add(new PurchaseDetail
+                    {
+                        Id = detail.Id,
+                        PurchaseId = detail.PurchaseId,
+                        ProductId = detail.ProductId,
+                        Quantity = delta,
+                        ReceivedQuantity = delta,
+                        UnitPrice = detail.UnitPrice,
+                        DiscountAmount = detail.DiscountAmount,
+                        TaxAmount = detail.TaxAmount,
+                        LineTotal = Math.Round(delta * detail.UnitPrice, 2, MidpointRounding.ToEven),
+                        Notes = detail.Notes
+                    });
                 }
 
                 purchase.Status = details.All(d => d.ReceivedQuantity >= d.Quantity) ? "Received" : "PartiallyReceived";
 
                 await _repo.UpdateAsync(purchase, cancellationToken).ConfigureAwait(false);
 
-                // Stock movement + audit inside the transaction.
-                await _stockMovementService.AddPurchaseMovementAsync(purchase, details, receivedByUserId, cancellationToken).ConfigureAwait(false);
+                // Stock movement + audit inside the transaction. Only the quantity
+                // received in this call is posted, never the full ordered quantity.
+                if (receivedNow.Count == 0)
+                {
+                    await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    return purchase;
+                }
+
+                await _stockMovementService.AddPurchaseMovementAsync(purchase, receivedNow, receivedByUserId, cancellationToken).ConfigureAwait(false);
                 await _auditService.LogAsync(
                     entityName: nameof(Purchase),
                     entityId: purchase.Id,
@@ -491,8 +596,8 @@ namespace MMNextPOS.Application.Services
 
         /// <summary>
         /// Combines repeated lines for the same product into one line. The
-        /// last-seen UnitPrice wins, and quantities are summed. Throws if any
-        /// line has a non-positive quantity.
+        /// last-seen UnitPrice wins, quantities and line money are summed, and
+        /// line discounts/taxes are validated before aggregation.
         /// </summary>
         internal static IList<PurchaseDetail> AggregateDuplicateLines(IList<PurchaseDetail> input)
         {
@@ -508,10 +613,27 @@ namespace MMNextPOS.Application.Services
                 {
                     throw new ValidationException("Line unit price must be non-negative.");
                 }
+                if (d.DiscountAmount < 0m)
+                {
+                    throw new ValidationException("Line discount amount must be non-negative.");
+                }
+                if (d.TaxAmount < 0m)
+                {
+                    throw new ValidationException("Line tax amount must be non-negative.");
+                }
+                // Reject >100% discount (discount exceeds line subtotal before tax)
+                var lineSubtotal = d.Quantity * d.UnitPrice;
+                if (d.DiscountAmount > lineSubtotal)
+                {
+                    throw new ValidationException($"Line discount amount ({d.DiscountAmount:C2}) cannot exceed line subtotal ({lineSubtotal:C2}).");
+                }
                 if (byProduct.TryGetValue(d.ProductId, out var existing))
                 {
                     existing.Quantity += d.Quantity;
                     existing.UnitPrice = d.UnitPrice;
+                    existing.DiscountAmount += d.DiscountAmount;
+                    existing.TaxAmount += d.TaxAmount;
+                    if (!string.IsNullOrWhiteSpace(d.Notes)) existing.Notes = d.Notes;
                 }
                 else
                 {
@@ -519,7 +641,10 @@ namespace MMNextPOS.Application.Services
                     {
                         ProductId = d.ProductId,
                         Quantity = d.Quantity,
-                        UnitPrice = d.UnitPrice
+                        UnitPrice = d.UnitPrice,
+                        DiscountAmount = d.DiscountAmount,
+                        TaxAmount = d.TaxAmount,
+                        Notes = d.Notes
                     };
                     order.Add(d.ProductId);
                 }
@@ -539,6 +664,7 @@ namespace MMNextPOS.Application.Services
                 d.UnitPrice = Math.Round(d.UnitPrice, 2, MidpointRounding.ToEven);
                 d.DiscountAmount = Math.Round(d.DiscountAmount, 2, MidpointRounding.ToEven);
                 d.TaxAmount = Math.Round(d.TaxAmount, 2, MidpointRounding.ToEven);
+                d.LineTotal = Math.Round(d.Quantity * d.UnitPrice - d.DiscountAmount + d.TaxAmount, 2, MidpointRounding.ToEven);
             }
             return input;
         }

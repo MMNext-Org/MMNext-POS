@@ -17,5 +17,12 @@ namespace MMNextPOS.Domain.Models
         public string? Website { get; set; }
         public string? LogoPath { get; set; }
         public bool IsActive { get; set; } = true;
+
+        /// <summary>
+        /// Product search matching behavior for sales forms.
+        /// "Contains" = keyword matches anywhere in Sku/Name/Barcode (default).
+        /// "StartsWith" = keyword must match the beginning of Sku/Name/Barcode.
+        /// </summary>
+        public string SearchMethod { get; set; } = "Contains";
     }
 }

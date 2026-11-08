@@ -135,8 +135,8 @@ namespace MMNextPOS.Infrastructure.Tests
             Assert.True(validation.IsValid);
             Assert.Empty(validation.MissingMigrations);
             Assert.Empty(validation.FailedMigrations);
-            Assert.Equal("017", validation.CurrentVersion);
-            Assert.Equal("017", validation.ExpectedVersion);
+            Assert.Equal("019", validation.CurrentVersion);
+            Assert.Equal("019", validation.ExpectedVersion);
         }
 
         [Fact]
@@ -158,7 +158,7 @@ namespace MMNextPOS.Infrastructure.Tests
 
             // Assert
             Assert.Null(versionBefore); // No migrations applied yet
-            Assert.Equal("017", versionAfter); // Latest version after full run
+            Assert.Equal("019", versionAfter); // Latest version after full run
         }
 
         [Fact]
@@ -176,16 +176,16 @@ namespace MMNextPOS.Infrastructure.Tests
             var history = await migrationRunner.GetMigrationHistoryAsync(20);
 
             // Assert
-            Assert.Equal(18, history.Count); // 18 migrations total (000-017)
+            Assert.Equal(20, history.Count); // 20 migrations total (000-019)
 
             // Should be ordered by AppliedAt DESC (newest first). Because DATETIME has second
             // precision, adjacent migrations can share a timestamp, so verify the set and
             // relative order robustly rather than asserting a single exact sequence.
             var versions = history.Select(h => h.Version).ToList();
             Assert.Equal(
-                new[] { "017", "016", "015", "014", "013", "012", "011", "010", "009", "008", "007", "006", "005", "004", "003", "002", "001", "000" },
+                new[] { "019", "018", "017", "016", "015", "014", "013", "012", "011", "010", "009", "008", "007", "006", "005", "004", "003", "002", "001", "000" },
                 versions.OrderByDescending(v => v).ToArray());
-            Assert.Contains(versions, v => v == "017");
+            Assert.Contains(versions, v => v == "019");
 
             // All should be successful
             Assert.All(history, entry => Assert.True(entry.Success));

@@ -12,5 +12,17 @@ namespace MMNextPOS.Application.Services
         Task<Product> AddAsync(Product product, CancellationToken cancellationToken = default);
         Task UpdateAsync(Product product, CancellationToken cancellationToken = default);
         Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Search products by keyword across Sku, Name, and Barcode.
+        /// Empty or whitespace keyword falls back to all active, non-deleted products.
+        /// </summary>
+        Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Get a single product by exact barcode match.
+        /// Returns null if no active, non-deleted product has the given barcode.
+        /// </summary>
+        Task<Product?> GetByBarcodeAsync(string barcode, CancellationToken cancellationToken = default);
     }
 }

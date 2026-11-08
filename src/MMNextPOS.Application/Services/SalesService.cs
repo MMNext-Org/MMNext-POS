@@ -76,7 +76,12 @@ namespace MMNextPOS.Application.Services
             return Task.CompletedTask;
         }
 
-        public async Task<Sale> CreateSaleAsync(Sale sale, IEnumerable<SaleDetail> details, CancellationToken cancellationToken = default)
+        public Task<Sale> CreateSaleAsync(Sale sale, IEnumerable<SaleDetail> details, CancellationToken cancellationToken = default)
+        {
+            return CreateSaleAsync(sale, details, null, cancellationToken);
+        }
+
+        public async Task<Sale> CreateSaleAsync(Sale sale, IEnumerable<SaleDetail> details, SalePaymentRequest? payment, CancellationToken cancellationToken = default)
         {
             if (sale == null) throw new ArgumentNullException(nameof(sale));
             if (details == null) throw new ArgumentNullException(nameof(details));
@@ -86,6 +91,13 @@ namespace MMNextPOS.Application.Services
             {
                 throw new ValidationException("A sale must have at least one line item.");
             }
+
+            // Header-level adjustments are captured before the header is normalised.
+            // Line-level discounts/taxes live on the details and are summed below.
+            var headerDiscount = sale.DiscountAmount;
+            var headerTax = sale.TaxAmount;
+            if (headerDiscount < 0m) throw new ValidationException("Sale discount amount must be non-negative.");
+            if (headerTax < 0m) throw new ValidationException("Sale tax amount must be non-negative.");
 
             await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
@@ -116,7 +128,54 @@ namespace MMNextPOS.Application.Services
                     }
                 }
 
-                // 3) Atomic stock reservation per line. InsufficientStockException
+                // 3) Round money per line (banker's half-even) and derive the header money breakdown.
+                //    All pure validation happens BEFORE stock is touched, so invalid money input
+                //    fails without a database round-trip.
+                var rounded = RoundLines(aggregated);
+
+                var lineSubTotal = rounded.Sum(l => Math.Round(l.Quantity * l.UnitPrice, 2, MidpointRounding.ToEven));
+                var lineDiscount = rounded.Sum(l => l.DiscountAmount);
+                var lineTax = rounded.Sum(l => l.TaxAmount);
+                var lineNet = rounded.Sum(l => l.LineTotal);
+
+                if (headerDiscount > lineNet)
+                {
+                    throw new ValidationException(
+                        $"Sale discount amount ({headerDiscount:C2}) cannot exceed the sale net amount ({lineNet:C2}).");
+                }
+
+                var netAmount = Math.Round(lineNet - headerDiscount + headerTax, 2, MidpointRounding.ToEven);
+                if (netAmount < 0m)
+                {
+                    throw new ValidationException("Sale net amount cannot be negative.");
+                }
+
+                // 4) Payment allocation. Only the amount actually applied to this sale is
+                //    revenue; any excess is change. The unpaid remainder is the receivable.
+                var tendered = payment?.AmountTendered ?? sale.PaidAmount;
+                if (tendered < 0m)
+                {
+                    throw new ValidationException("Tendered amount must be non-negative.");
+                }
+
+                var appliedAmount = Math.Min(tendered, netAmount);
+                var changeAmount = Math.Max(0m, tendered - netAmount);
+                var unpaidAmount = Math.Round(netAmount - appliedAmount, 2, MidpointRounding.ToEven);
+
+                sale.SubTotal = Math.Round(lineSubTotal, 2, MidpointRounding.ToEven);
+                sale.DiscountAmount = Math.Round(lineDiscount + headerDiscount, 2, MidpointRounding.ToEven);
+                sale.TaxAmount = Math.Round(lineTax + headerTax, 2, MidpointRounding.ToEven);
+                sale.NetAmount = netAmount;
+                // TotalAmount is the legacy column name and is kept as an exact alias of NetAmount
+                // so existing queries, reports, and tests remain correct.
+                sale.TotalAmount = netAmount;
+                sale.PaidAmount = appliedAmount;
+                sale.ChangeAmount = changeAmount;
+                sale.PaymentMethod = payment?.Method
+                    ?? sale.PaymentMethod
+                    ?? (appliedAmount > 0m ? "Cash" : "Credit");
+
+                // 5) Atomic stock reservation per line. InsufficientStockException
                 //    on any line rolls the whole transaction back; no later lines run.
                 foreach (var d in aggregated)
                 {
@@ -132,9 +191,6 @@ namespace MMNextPOS.Application.Services
                     }
                 }
 
-                // 3) Round money per line (banker's half-even) and sum for the header.
-                var rounded = RoundLines(aggregated);
-                sale.TotalAmount = rounded.Sum(l => l.LineTotal);
                 if (sale.SaleDate == default)
                 {
                     sale.SaleDate = DateTime.UtcNow;
@@ -144,13 +200,14 @@ namespace MMNextPOS.Application.Services
                     sale.Status = "Completed";
                 }
 
-                // 4) Persist sale header + details.
+                // 6) Persist sale header + details.
                 var createdSale = await _saleRepo.CreateSaleWithDetailsAsync(sale, rounded, cancellationToken).ConfigureAwait(false);
 
-                // 5) Stock movement header + one detail per sale line.
+                // 7) Stock movement header + one detail per sale line.
                 await _stockMovementService.AddSaleMovementAsync(createdSale, (IReadOnlyList<SaleDetail>)rounded, createdByUserId: null, cancellationToken).ConfigureAwait(false);
 
-                // 6) Auto-generated invoice number + Invoice row, linked back to the sale.
+                // 8) Auto-generated invoice number + Invoice row, linked back to the sale.
+                //    AmountDue is only the unpaid portion; a paid cash sale has zero due.
                 var invoiceNo = await _invoiceNumberGenerator.NextAsync("INV", cancellationToken).ConfigureAwait(false);
                 var invoice = new Invoice
                 {
@@ -158,33 +215,34 @@ namespace MMNextPOS.Application.Services
                     SaleId = createdSale.Id,
                     CustomerId = createdSale.CustomerId,
                     InvoiceDate = createdSale.SaleDate,
-                    AmountDue = createdSale.TotalAmount,
-                    Status = "Active"
+                    AmountDue = unpaidAmount,
+                    Status = unpaidAmount > 0m ? "Active" : "Paid"
                 };
                 await _invoiceService.AddAsync(invoice, cancellationToken).ConfigureAwait(false);
                 // The Sale entity does not currently carry InvoiceId; the link is
                 // preserved via the Invoice row's SaleId FK. Tests verify the
                 // Invoice.SaleId, not a back-reference on Sale.
 
-                // 7) Customer outstanding for non-cash sales (CustomerId set).
-                if (createdSale.CustomerId > 0 && createdSale.TotalAmount > 0m)
+                // 9) Customer outstanding for the UNPAID portion only. A fully paid
+                //    cash sale must leave zero open receivable (audit finding F-01).
+                if (createdSale.CustomerId > 0 && unpaidAmount > 0m)
                 {
                     var open = new CustomerOutstanding
                     {
                         CustomerId = createdSale.CustomerId,
                         SaleId = createdSale.Id,
                         TransactionDate = createdSale.SaleDate,
-                        DebitAmount = createdSale.TotalAmount,
+                        DebitAmount = unpaidAmount,
                         CreditAmount = 0m,
-                        Balance = createdSale.TotalAmount,
-                        Description = $"Auto from sale {createdSale.Id} / invoice {invoiceNo}",
+                        Balance = unpaidAmount,
+                        Description = $"Auto from sale {createdSale.Id} / invoice {invoiceNo} (unpaid {unpaidAmount:C2})",
                         Status = "Open"
                     };
                     await _outstandingService.AddCustomerOutstandingAsync(open, cancellationToken).ConfigureAwait(false);
                 }
 
-                // 8) Audit INSIDE the transaction. A failure here rolls back the sale,
-                //    so the audit row and the business write are atomic.
+                // 10) Audit INSIDE the transaction. A failure here rolls back the sale,
+                //     so the audit row and the business write are atomic.
                 await _auditService.LogAsync(
                     entityName: nameof(Sale),
                     entityId: createdSale.Id,
@@ -195,32 +253,39 @@ namespace MMNextPOS.Application.Services
                         SaleId = createdSale.Id,
                         InvoiceNo = invoiceNo,
                         CustomerId = createdSale.CustomerId,
-                        TotalAmount = createdSale.TotalAmount,
+                        SubTotal = createdSale.SubTotal,
+                        DiscountAmount = createdSale.DiscountAmount,
+                        TaxAmount = createdSale.TaxAmount,
+                        NetAmount = createdSale.NetAmount,
+                        PaidAmount = createdSale.PaidAmount,
+                        ChangeAmount = createdSale.ChangeAmount,
+                        PaymentMethod = createdSale.PaymentMethod,
+                        UnpaidAmount = unpaidAmount,
                         LineCount = rounded.Count
                     },
                     userId: null,
                     userName: null,
-                    description: $"Sale {invoiceNo} posted: {rounded.Count} lines, total {createdSale.TotalAmount:C2}",
+                    description: $"Sale {invoiceNo} posted: {rounded.Count} lines, net {createdSale.NetAmount:C2}, paid {createdSale.PaidAmount:C2}, unpaid {unpaidAmount:C2}",
                     cancellationToken: cancellationToken).ConfigureAwait(false);
 
-                // 9) Create payment record for the sale amount (cash payment on completion).
-                //    This links the payment to the sale so the cashier can track
-                //    what was paid vs. what is still outstanding.
-                if (createdSale.TotalAmount > 0m && createdSale.CustomerId > 0)
+                // 11) Payment record for the applied amount only (never the tendered excess).
+                if (appliedAmount > 0m && createdSale.CustomerId > 0)
                 {
-                    var payment = new Payment
+                    var paymentRecord = new Payment
                     {
                         PaymentNo = $"PAY-{invoiceNo}",
                         PaymentType = "Customer",
                         SaleId = createdSale.Id,
                         CustomerId = createdSale.CustomerId,
-                        Amount = createdSale.TotalAmount,
-                        Method = "Cash",
+                        Amount = appliedAmount,
+                        Method = createdSale.PaymentMethod ?? "Cash",
+                        ReferenceNo = payment?.ReferenceNo,
                         PaymentDate = createdSale.SaleDate,
                         Status = "Completed",
+                        Notes = payment?.Notes,
                         Description = $"Payment for sale {invoiceNo}"
                     };
-                    await _paymentService.AddAsync(payment, cancellationToken).ConfigureAwait(false);
+                    await _paymentService.AddAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
                 }
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);

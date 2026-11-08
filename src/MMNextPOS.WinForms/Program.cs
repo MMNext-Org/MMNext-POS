@@ -61,6 +61,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<LoginForm>();
                     services.AddTransient<MainForm>();
                     services.AddTransient<NewSaleForm>();
+                    services.AddTransient<LiveSaleForm>();
                     services.AddTransient<OutstandingForm>();
                     services.AddTransient<ReportsViewerForm>(); // Reports viewer
                     services.AddTransient<ChangePasswordForm>();

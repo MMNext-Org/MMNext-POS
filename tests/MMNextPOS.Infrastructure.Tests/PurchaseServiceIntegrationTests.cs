@@ -252,6 +252,13 @@ LIMIT 1", new { Id = productId });
 
             // Reset the stock to a known state (the create flow already incremented it 50→55)
             await ScalarAsync<int>("UPDATE Products SET StockQuantity = 50 WHERE Id = @Id", new { Id = productId });
+
+            // Creation with details is a goods receipt and therefore writes Status = 'Received'.
+            // This test exercises the separate order → receive path, so reset the header and
+            // line back to an unreceived order state before receiving.
+            await ScalarAsync<int>("UPDATE Purchases SET Status = 'Active' WHERE Id = @Id", new { Id = purchaseId });
+            await ScalarAsync<int>("UPDATE PurchaseDetails SET ReceivedQuantity = 0 WHERE PurchaseId = @Id", new { Id = purchaseId });
+
             var movementCountBefore = await CountAsync("SELECT COUNT(*) FROM StockMovements");
 
             // Act — receive 3 of the 5 units ordered

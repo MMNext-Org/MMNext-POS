@@ -182,5 +182,157 @@ namespace MMNextPOS.Application.Tests
             // Act & Assert
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetByIdAsync(1));
         }
+
+        #region SearchAsync
+
+        [Fact]
+        public async Task SearchAsync_EmptyKeyword_FallsBackToAllProducts()
+        {
+            // Arrange
+            var allProducts = new List<Product>
+            {
+                new() { Id = 1, Sku = "SKU001", Name = "Product A", Price = 10m, StockQuantity = 50 },
+                new() { Id = 2, Sku = "SKU002", Name = "Product B", Price = 20m, StockQuantity = 30 }
+            };
+            _productRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(allProducts);
+
+            var service = CreateService();
+
+            // Act
+            var result = await service.SearchAsync("", 0, 10);
+
+            // Assert
+            Assert.Equal(2, result.Count);
+            _productRepoMock.Verify(r => r.GetAllAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _productRepoMock.Verify(r => r.SearchAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task SearchAsync_WhitespaceKeyword_FallsBackToAllProducts()
+        {
+            // Arrange
+            var allProducts = new List<Product>
+            {
+                new() { Id = 1, Sku = "SKU001", Name = "Product A", Price = 10m, StockQuantity = 50 }
+            };
+            _productRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(allProducts);
+
+            var service = CreateService();
+
+            // Act
+            var result = await service.SearchAsync("   ", 0, 10);
+
+            // Assert
+            Assert.Single(result);
+            _productRepoMock.Verify(r => r.GetAllAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task SearchAsync_WithKeyword_PassesThroughToRepository()
+        {
+            // Arrange
+            var keyword = "widget";
+            var results = new List<Product>
+            {
+                new() { Id = 1, Sku = "WIDGET001", Name = "Blue Widget", Price = 10m, StockQuantity = 50 }
+            };
+            _productRepoMock.Setup(r => r.SearchAsync(keyword, 0, 10, It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(results);
+
+            var service = CreateService();
+
+            // Act
+            var result = await service.SearchAsync(keyword, 0, 10);
+
+            // Assert
+            Assert.Single(result);
+            Assert.Equal("WIDGET001", result.First().Sku);
+            _productRepoMock.Verify(r => r.SearchAsync(keyword, 0, 10, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task SearchAsync_PassesPaginationArgumentsUnchanged()
+        {
+            // Arrange
+            _productRepoMock.Setup(r => r.SearchAsync(It.IsAny<string>(), 5, 20, It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(new List<Product>());
+
+            var service = CreateService();
+
+            // Act
+            await service.SearchAsync("test", 5, 20);
+
+            // Assert
+            _productRepoMock.Verify(r => r.SearchAsync("test", 5, 20, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        #endregion
+
+        #region GetByBarcodeAsync
+
+        [Fact]
+        public async Task GetByBarcodeAsync_BarcodeHit_ReturnsProduct()
+        {
+            // Arrange
+            var product = new Product { Id = 1, Sku = "SKU001", Name = "Product A", Barcode = "123456789", Price = 10m, StockQuantity = 50 };
+            _productRepoMock.Setup(r => r.GetByBarcodeAsync("123456789", It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(product);
+
+            var service = CreateService();
+
+            // Act
+            var result = await service.GetByBarcodeAsync("123456789");
+
+            // Assert
+            Assert.NotNull(result);
+            Assert.Equal("123456789", result.Barcode);
+            _productRepoMock.Verify(r => r.GetByBarcodeAsync("123456789", It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetByBarcodeAsync_BarcodeMiss_ReturnsNull()
+        {
+            // Arrange
+            _productRepoMock.Setup(r => r.GetByBarcodeAsync("000000000", It.IsAny<CancellationToken>()))
+                            .ReturnsAsync((Product?)null!);
+
+            var service = CreateService();
+
+            // Act
+            var result = await service.GetByBarcodeAsync("000000000");
+
+            // Assert
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public async Task GetByBarcodeAsync_EmptyBarcode_ReturnsNullWithoutRepositoryCall()
+        {
+            var service = CreateService();
+
+            // Act
+            var result = await service.GetByBarcodeAsync("");
+
+            // Assert
+            Assert.Null(result);
+            _productRepoMock.Verify(r => r.GetByBarcodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetByBarcodeAsync_WhitespaceBarcode_ReturnsNullWithoutRepositoryCall()
+        {
+            var service = CreateService();
+
+            // Act
+            var result = await service.GetByBarcodeAsync("   ");
+
+            // Assert
+            Assert.Null(result);
+            _productRepoMock.Verify(r => r.GetByBarcodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        #endregion
     }
 }

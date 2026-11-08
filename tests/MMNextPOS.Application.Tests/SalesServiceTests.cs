@@ -937,5 +937,265 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal(3m, capturedDetails[0].TaxAmount); // Explicit 3m preserved
             Assert.Equal(23m, capturedSale!.TotalAmount); // 20m + 3m explicit tax = 23m
         }
+
+        // ───────────────────────── WP1.1 — money allocation (findings F-01, F-21) ─────────────────────────
+
+        private sealed class PostedEntities
+        {
+            public Sale? Sale;
+            public Invoice? Invoice;
+            public Payment? Payment;
+            public CustomerOutstanding? Outstanding;
+        }
+
+        private PostedEntities CapturePostedEntities()
+        {
+            var captured = new PostedEntities();
+
+            _saleRepoMock.Setup(r => r.CreateSaleWithDetailsAsync(It.IsAny<Sale>(), It.IsAny<IEnumerable<SaleDetail>>(), It.IsAny<CancellationToken>()))
+                         .Callback<Sale, IEnumerable<SaleDetail>, CancellationToken>((s, _, _) => { s.Id = 42; captured.Sale = s; })
+                         .ReturnsAsync((Sale s, IEnumerable<SaleDetail> d, CancellationToken ct) => s);
+            _invoiceServiceMock.Setup(i => i.AddAsync(It.IsAny<Invoice>(), It.IsAny<CancellationToken>()))
+                               .Callback<Invoice, CancellationToken>((inv, _) => captured.Invoice = inv)
+                               .ReturnsAsync((Invoice inv, CancellationToken _) => inv);
+            _paymentServiceMock.Setup(p => p.AddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()))
+                               .Callback<Payment, CancellationToken>((p, _) => captured.Payment = p)
+                               .ReturnsAsync((Payment p, CancellationToken _) => p);
+            _outstandingMock.Setup(o => o.AddCustomerOutstandingAsync(It.IsAny<CustomerOutstanding>(), It.IsAny<CancellationToken>()))
+                            .Callback<CustomerOutstanding, CancellationToken>((o, _) => captured.Outstanding = o)
+                            .ReturnsAsync((CustomerOutstanding o, CancellationToken _) => o);
+
+            return captured;
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_FullyPaidCashSale_LeavesZeroOpenReceivable()
+        {
+            // Arrange
+            SetupHappyPath();
+            var capture = CapturePostedEntities();
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1, PaymentMethod = "Cash" };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 2, UnitPrice = 50m } // net 100
+            };
+
+            // Act
+            await service.CreateSaleAsync(sale, details, new SalePaymentRequest { AmountTendered = 100m, Method = "Cash" });
+
+            // Assert — no phantom receivable, payment recorded for the exact net.
+            _outstandingMock.Verify(o => o.AddCustomerOutstandingAsync(It.IsAny<CustomerOutstanding>(), It.IsAny<CancellationToken>()), Times.Never);
+            _paymentServiceMock.Verify(p => p.AddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()), Times.Once);
+
+            Assert.NotNull(capture.Sale);
+            Assert.Equal(100m, capture.Sale!.SubTotal);
+            Assert.Equal(0m, capture.Sale.DiscountAmount);
+            Assert.Equal(0m, capture.Sale.TaxAmount);
+            Assert.Equal(100m, capture.Sale.NetAmount);
+            Assert.Equal(100m, capture.Sale.PaidAmount);
+            Assert.Equal(0m, capture.Sale.ChangeAmount);
+            Assert.Equal("Cash", capture.Sale.PaymentMethod);
+
+            Assert.NotNull(capture.Payment);
+            Assert.Equal(100m, capture.Payment!.Amount);
+            Assert.Equal("Customer", capture.Payment.PaymentType);
+            Assert.Equal(42, capture.Payment.SaleId);
+
+            Assert.NotNull(capture.Invoice);
+            Assert.Equal(0m, capture.Invoice!.AmountDue);
+            Assert.Equal("Paid", capture.Invoice.Status);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_Overpayment_RecordsChangeAndNeverPostsTenderedAsRevenue()
+        {
+            // Arrange
+            SetupHappyPath();
+            var capture = CapturePostedEntities();
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1 };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 1, UnitPrice = 100m }
+            };
+
+            // Act — customer hands over 120 for a 100 sale.
+            await service.CreateSaleAsync(sale, details, new SalePaymentRequest { AmountTendered = 120m, Method = "Cash" });
+
+            // Assert
+            _outstandingMock.Verify(o => o.AddCustomerOutstandingAsync(It.IsAny<CustomerOutstanding>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.NotNull(capture.Sale);
+            Assert.Equal(100m, capture.Sale!.PaidAmount);
+            Assert.Equal(20m, capture.Sale.ChangeAmount);
+            Assert.NotNull(capture.Payment);
+            Assert.Equal(100m, capture.Payment!.Amount); // applied, not tendered
+            Assert.NotNull(capture.Invoice);
+            Assert.Equal(0m, capture.Invoice!.AmountDue);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_PartialPayment_PostsOutstandingForUnpaidPortionOnly()
+        {
+            // Arrange
+            SetupHappyPath();
+            var capture = CapturePostedEntities();
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 7 };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 1, UnitPrice = 100m }
+            };
+
+            // Act — 30 paid, 70 left on account.
+            await service.CreateSaleAsync(sale, details, new SalePaymentRequest { AmountTendered = 30m, Method = "Card" });
+
+            // Assert
+            _outstandingMock.Verify(o => o.AddCustomerOutstandingAsync(
+                It.Is<CustomerOutstanding>(co =>
+                    co.CustomerId == 7 &&
+                    co.SaleId == 42 &&
+                    co.DebitAmount == 70m &&
+                    co.Balance == 70m &&
+                    co.Status == "Open"),
+                It.IsAny<CancellationToken>()), Times.Once);
+
+            Assert.NotNull(capture.Sale);
+            Assert.Equal(30m, capture.Sale!.PaidAmount);
+            Assert.Equal(0m, capture.Sale.ChangeAmount);
+            Assert.Equal("Card", capture.Sale.PaymentMethod);
+            Assert.NotNull(capture.Payment);
+            Assert.Equal(30m, capture.Payment!.Amount);
+            Assert.Equal("Card", capture.Payment.Method);
+            Assert.NotNull(capture.Invoice);
+            Assert.Equal(70m, capture.Invoice!.AmountDue);
+            Assert.Equal("Active", capture.Invoice.Status);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_CreditSaleWithNoPayment_PostsFullOutstandingAndNoPayment()
+        {
+            // Arrange
+            SetupHappyPath();
+            var capture = CapturePostedEntities();
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 3 };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 2, UnitPrice = 25m }
+            };
+
+            // Act — no payment instruction = credit sale.
+            await service.CreateSaleAsync(sale, details);
+
+            // Assert
+            _paymentServiceMock.Verify(p => p.AddAsync(It.IsAny<Payment>(), It.IsAny<CancellationToken>()), Times.Never);
+            _outstandingMock.Verify(o => o.AddCustomerOutstandingAsync(
+                It.Is<CustomerOutstanding>(co => co.DebitAmount == 50m && co.Balance == 50m),
+                It.IsAny<CancellationToken>()), Times.Once);
+            Assert.Equal(0m, capture.Sale!.PaidAmount);
+            Assert.Equal("Credit", capture.Sale.PaymentMethod);
+            Assert.Equal(50m, capture.Invoice!.AmountDue);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_LineMoneyFields_ArePersistedOnHeaderAndLines()
+        {
+            // Arrange
+            SetupHappyPath();
+            Sale? capturedSale = null;
+            List<SaleDetail>? capturedDetails = null;
+            _saleRepoMock.Setup(r => r.CreateSaleWithDetailsAsync(It.IsAny<Sale>(), It.IsAny<IEnumerable<SaleDetail>>(), It.IsAny<CancellationToken>()))
+                         .Callback<Sale, IEnumerable<SaleDetail>, CancellationToken>((s, d, _) => { capturedSale = s; capturedDetails = d.ToList(); })
+                         .ReturnsAsync((Sale s, IEnumerable<SaleDetail> d, CancellationToken ct) => s);
+
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1 };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 2, UnitPrice = 10m, DiscountAmount = 5m, TaxAmount = 2m }
+            };
+
+            // Act
+            await service.CreateSaleAsync(sale, details, new SalePaymentRequest { AmountTendered = 17m });
+
+            // Assert — line: 2 × 10 − 5 + 2 = 17
+            Assert.NotNull(capturedDetails);
+            Assert.Equal(5m, capturedDetails![0].DiscountAmount);
+            Assert.Equal(2m, capturedDetails[0].TaxAmount);
+            Assert.Equal(17m, capturedDetails[0].LineTotal);
+
+            Assert.NotNull(capturedSale);
+            Assert.Equal(20m, capturedSale!.SubTotal);
+            Assert.Equal(5m, capturedSale.DiscountAmount);
+            Assert.Equal(2m, capturedSale.TaxAmount);
+            Assert.Equal(17m, capturedSale.NetAmount);
+            Assert.Equal(17m, capturedSale.TotalAmount); // legacy alias
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_HeaderDiscountAndTax_AdjustNetAmount()
+        {
+            // Arrange
+            SetupHappyPath();
+            Sale? capturedSale = null;
+            _saleRepoMock.Setup(r => r.CreateSaleWithDetailsAsync(It.IsAny<Sale>(), It.IsAny<IEnumerable<SaleDetail>>(), It.IsAny<CancellationToken>()))
+                         .Callback<Sale, IEnumerable<SaleDetail>, CancellationToken>((s, _, _) => capturedSale = s)
+                         .ReturnsAsync((Sale s, IEnumerable<SaleDetail> d, CancellationToken ct) => s);
+
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1, DiscountAmount = 3m, TaxAmount = 1.5m };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 2, UnitPrice = 10m } // line net 20
+            };
+
+            // Act
+            await service.CreateSaleAsync(sale, details, new SalePaymentRequest { AmountTendered = 18.5m });
+
+            // Assert — 20 − 3 + 1.5 = 18.5
+            Assert.NotNull(capturedSale);
+            Assert.Equal(20m, capturedSale!.SubTotal);
+            Assert.Equal(3m, capturedSale.DiscountAmount);
+            Assert.Equal(1.5m, capturedSale.TaxAmount);
+            Assert.Equal(18.5m, capturedSale.NetAmount);
+            Assert.Equal(18.5m, capturedSale.PaidAmount);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_HeaderDiscountExceedingNet_ThrowsValidationException()
+        {
+            // Arrange
+            SetupHappyPath();
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1, DiscountAmount = 25m };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 1, UnitPrice = 20m }
+            };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<ValidationException>(() => service.CreateSaleAsync(sale, details));
+
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _saleRepoMock.Verify(r => r.CreateSaleWithDetailsAsync(It.IsAny<Sale>(), It.IsAny<IEnumerable<SaleDetail>>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_NegativeTenderedAmount_ThrowsValidationException()
+        {
+            // Arrange
+            SetupHappyPath();
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1 };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 1, UnitPrice = 20m }
+            };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                service.CreateSaleAsync(sale, details, new SalePaymentRequest { AmountTendered = -1m }));
+        }
     }
 }

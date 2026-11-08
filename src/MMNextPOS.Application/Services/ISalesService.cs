@@ -9,6 +9,19 @@ namespace MMNextPOS.Application.Services
     public interface ISalesService
     {
         Task<Sale> CreateSaleAsync(Sale sale, IEnumerable<SaleDetail> details, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Creates a sale with an explicit payment instruction.
+        /// </summary>
+        /// <remarks>
+        /// The unpaid portion of <see cref="Sale.NetAmount"/> becomes an open
+        /// <c>CustomerOutstanding</c>; the paid portion is recorded as a <c>Payment</c>.
+        /// A fully paid cash sale therefore leaves <b>zero</b> open receivable. When
+        /// <paramref name="payment"/> is null the sale's own <see cref="Sale.PaidAmount"/>
+        /// and <see cref="Sale.PaymentMethod"/> are used, and an unset paid amount is
+        /// treated as a credit sale.
+        /// </remarks>
+        Task<Sale> CreateSaleAsync(Sale sale, IEnumerable<SaleDetail> details, SalePaymentRequest? payment, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<Sale>> GetRecentSalesAsync(int count = 20, CancellationToken cancellationToken = default);
         Task<SaleDetail> AddSaleDetailAsync(int saleId, SaleDetail detail, CancellationToken cancellationToken = default);
         Task<Sale?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
@@ -67,6 +80,30 @@ namespace MMNextPOS.Application.Services
         /// </summary>
         /// <param name="details">The sale details to round.</param>
         Task RoundLines(IEnumerable<SaleDetail> details);
+    }
+
+    /// <summary>
+    /// Payment instruction supplied when a sale is created.
+    /// </summary>
+    public class SalePaymentRequest
+    {
+        /// <summary>
+        /// Amount handed over by the customer. May exceed the net amount; the excess is
+        /// returned as change and is never posted as revenue or as a receivable credit.
+        /// </summary>
+        public decimal AmountTendered { get; set; }
+
+        /// <summary>
+        /// Payment method: Cash, Card, Bank Transfer, QR, Credit.
+        /// </summary>
+        public string Method { get; set; } = "Cash";
+
+        /// <summary>
+        /// Card/bank/QR reference or approval code.
+        /// </summary>
+        public string? ReferenceNo { get; set; }
+
+        public string? Notes { get; set; }
     }
 
     /// <summary>

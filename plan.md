@@ -8,6 +8,55 @@
 
 ---
 
+## 0. Full POS Completion Program (authoritative, 2026-11-08)
+
+> **This section supersedes every earlier status claim in this file.** Where an earlier phase
+> narrative says a capability is “Verified” or “complete”, and the 2026-11-08 audit says
+> `Partial`, `Placeholder`, or `Missing`, the audit wins.
+
+A full re-audit of the repository on **2026-11-08** found that the layer surface is broad but the
+**workflow-level completion is approximately 30–35%**. The application is not releasable as a
+complete POS: the cashier loop, product master, stock operations, purchasing, reporting, vouchers,
+and administration are not end-to-end. There is also a confirmed **financial double-count** in both
+sale and purchase posting (a full payment *and* a full open outstanding are created for the same
+transaction, and the payment is never applied).
+
+### Program documents
+
+| Document | Role |
+|---|---|
+| [FULL-POS-AUDIT-2026-11-08.md](docs/parity/FULL-POS-AUDIT-2026-11-08.md) | Authoritative gap audit: corrected module status, findings F-01–F-21, scorecard, evidence index, limitations. |
+| [FULL-POS-COMPLETION-PLAN.md](docs/parity/FULL-POS-COMPLETION-PLAN.md) | Execution plan: work packages WP0–WP13, file-level tasks, acceptance criteria, release tiers R0–R3, estimates, first-10-days plan. |
+| [AUDIT-REVIEW-OBJECTIVES.md](docs/parity/AUDIT-REVIEW-OBJECTIVES.md) | Review objectives AO-01–AO-19, gates G0–G5, evidence levels E0–E4, sampling rules, defect severity, sign-off matrix. |
+| [REPORT-VOUCHER-CATALOG.md](docs/parity/REPORT-VOUCHER-CATALOG.md) | All 166 legacy report/voucher templates with T1/T2/T3 tiering and delivery checklists. |
+
+### Program shape
+
+- **Work packages:** WP0 baseline freeze → WP1 financial integrity + master data + stock operations →
+  WP2 cashier sales loop → then WP3–WP13 in parallel where dependencies allow.
+- **Release tiers:** **R0** data-safe internal (WP0+WP1), **R1** cashier MVP (R0 + WP2 + Tier 1
+  reports/vouchers), **R2** single-store complete, **R3** full parity (Starman, mobile/API, all
+  reports and vouchers).
+- **Estimate:** ≈160–204 person-days (≈3.5–4.5 months for three engineers; ≈8–9 months solo),
+  including tests and audit evidence.
+- **Rule:** a work package is complete only when its acceptance criteria and audit evidence exist;
+  code presence alone is not completion.
+
+### Immediate next actions
+
+1. **WP0** — commit the approved Phase 2b search work, tag `baseline-2026-11-08`, refresh the
+   build/test baseline, and mark stale parity rows as superseded.
+2. **WP1.1** — add sale money columns (`DiscountAmount`, `TaxAmount`, `NetAmount`, `PaidAmount`,
+   `ChangeAmount`, `PaymentMethod`) plus `SaleDetails` money columns via migration `019`; persist
+   them; post outstanding only for the unpaid portion and apply the paid portion; add reconciliation
+   tests.
+3. **WP1.2–WP1.5** — the same correction for purchases, then `ProductEditForm` + product CRUD, stock
+   form wiring, and truthful backup/restore.
+
+**Do not start a new screen on top of the broken posting path.** WP1 must land before WP2.
+
+---
+
 ## 1. Verified Current State
 
 | Area | Verified state | Planning consequence |
@@ -57,6 +106,7 @@ The parity matrix should be maintained under `docs/parity/` and linked from this
 | Repositories | Generic and many specialized repositories exist. | Test every registered repository, standardize cancellation/paging/transactions, and review parameterization and soft-delete behavior. | Critical |
 | Application services | Broad service registration exists. | Complete business-rule tests for stock, returns, payments, invoice numbering, audit logs, and failure rollback. | Critical |
 | WinForms UI | Main shell and numerous list pages/forms exist. | Verify navigation permissions, disposal, loading/error states, edit dialogs, keyboard/barcode flows, and screen-by-screen parity. | High |
+| Search | Phase 2b implements memory-first filtering, server-side `SearchAsync`/`GetByBarcodeAsync`, company `SearchMethod`, and barcode quick-add. | Search parity is complete pending commit (WP0). Mobile autocomplete API remains deferred to WP12. | Done (R1) |
 | Reports and vouchers | Report service, report viewer, and receipt/voucher repositories exist. | Inventory all legacy reports/vouchers, prioritize the business-critical set, then validate output with PDF/image comparisons. | High |
 | Licensing | License repositories/services and startup guard infrastructure exist. | Test registration, device binding, expiry, offline behavior, failure messaging, and upgrade compatibility. | High |
 | Observability | Serilog and health-check infrastructure are configured. | Define structured event fields, correlation identifiers, log retention, sensitive-data redaction, and operational runbooks. | Medium |
@@ -113,6 +163,36 @@ This replaces the previous “create the foundation” step because the foundati
 - `SalesService.VoidSaleAsync` and `ProcessReturnAsync` are implemented in the **current working tree** (`src/MMNextPOS.Application/Services/SalesService.cs`) and exercised by the extended `SalesServiceTests`; the dedicated MigrationIdempotenceTests assert the `000`–`009` (10-migration) chain. (Note: these two methods are in the working tree; the `009` migration is also in the working tree. Both await commit to HEAD.)
 - Current migration count: **10 migrations (000–009)**, all idempotent, version `"009"`.
 - See `docs/baseline/BUILD-TEST-BASELINE.md` and `docs/parity/Sales-Hardening-Parity.md` (to be created) for the scenario catalogue.
+
+### Phase 2b — Search Parity (REA-verified, approved 2026-11-08)
+
+Scope: reproduce the legacy app's product-search behavior for cashier workflows. Approved scope: desktop in-memory search, server-side keyword search, company `SearchMethod` setting, and barcode quick-add. The legacy mobile autocomplete API (`getStocks` endpoint) is **deferred** — the new project has no HTTP host yet; `SearchAsync` is the foundation to expose it later. Approved UX: memory-first filter with DB fallback (typing filters the preloaded product list; "Search all" or an empty memory result runs the paginated DB query).
+
+**Legacy evidence — REA static analysis of `J:\FusionPOS\Debug\FusionPOS.exe`, 2026-11-08** (shipped-artifact authority, no code executed):
+
+| Artifact | SHA-256 | MVID | Classification |
+|---|---|---|---|
+| `FusionPOS.exe` | `00bb11812b331982961f7c6ed46035bb8163d631e7846c84d88a7852f341d994` | `36305172-2497-4885-a625-4edec7b84a68` | .NET Framework v4.5.2, CIL, AnyCPU-prefer-32; 1,203 TypeDefs / 11,578 MethodDefs; metadata coverage complete |
+| `business.respository.inventory.dll` | `c61e6d7772a9399d1a70b2570dbc9600ce4109bd8b09b49941fe18460cc52bfa` | `4319d267-21d9-4a64-a48f-b26c7074b171` | 42 types, 508 methods, 657 `#US` literals; `StockRepositoryImpl` loads `sp_stock_searchStockInfo` / `?param_keyword` |
+
+Legacy behavior (verified in decompiled source `J:\Project 1\FusionPOS` and `DBScript\updatescript.sql`):
+
+- **Desktop sales screen (in-memory):** `frmSalesEdit.cs` loads all stock once (`stockService.getAllStockInfoForSale()` → `sp_stock_getAllForSale`), binds it to the tile view, and typing sets `gvTileViewStock.FindFilterText`; `bindSearchMethod()` maps `UIUtils.company.SearchMethod` ("Contains"/"StartsWith") to the grid find condition; Enter runs an exact-barcode LINQ match and auto-selects a single hit.
+- **Keyword search (DB, paginated):** `AutoCompleteController.getStocks(startLimit, endLimit, query, deviceSerialNo)` → `getSearchStockInfo` → `sp_stock_searchStockInfo(param_keyword, startLimit, endLimit)`: `WHERE isdeleted=0 AND (stockcode LIKE CONCAT('%',kw,'%') OR stockname LIKE ... OR barcode LIKE ...)` `ORDER BY stockcode LIMIT startLimit,endLimit`.
+- **Config:** `t_config_company.searchmethod VARCHAR(45)`, default `'Contains'` (`updatescript.sql` ~line 29252/29268).
+
+**Implementation tasks:**
+
+1. `src/MMNextPOS.Infrastructure/Repositories/ProductRepository.cs` — `SearchAsync(keyword, skip, take, ct)`: parameterized `SELECT * FROM Products WHERE IsDeleted = 0 AND IsActive = 1 AND (Sku LIKE @kw OR Name LIKE @kw OR Barcode LIKE @kw) ORDER BY Sku LIMIT @skip, @take`; add `GetByBarcodeAsync(barcode, ct)`.
+2. `src/MMNextPOS.Infrastructure/Repositories/IProductRepository.cs` — add both signatures.
+3. `src/MMNextPOS.Application/Services/ProductService.cs` + `IProductService.cs` — expose `SearchAsync` / `GetByBarcodeAsync` (thin pass-through plus null/empty-keyword handling).
+4. `src/MMNextPOS.Domain/Models/Company.cs` + next ordered `IMigrationRunner` migration — add `SearchMethod` (default `"Contains"`).
+5. `src/MMNextPOS.WinForms/CompanyEditForm.cs` — Contains/StartsWith selector persisted to `Company.SearchMethod`.
+6. `src/MMNextPOS.WinForms/LiveSaleForm.cs` and `NewSaleForm.cs` — product `LookUpEdit` (`SearchMode.AutoFilter`) over the existing `_allProducts`; debounced `TextChanged` in-memory filter honoring `SearchMethod`; "Search all"/F3 → debounced `SearchAsync` with pagination; Enter with barcode input → `GetByBarcodeAsync` exact match auto-adds the line; `AsyncFormBase`, `CancellationToken`, `Dispose(bool)` per AGENTS.md.
+7. `tests/MMNextPOS.Application.Tests` — service tests with mocked repository: empty keyword falls back to all products; barcode hit/miss; pagination arguments pass through unchanged.
+8. `tests/MMNextPOS.Infrastructure.Tests` — Testcontainers MySQL 8.0: seed products; assert LIKE matching across Sku/Name/Barcode, `ORDER BY Sku`, `LIMIT` paging, and `IsDeleted`/`IsActive` filtering.
+
+**Exit criteria:** A cashier can find a product by partial SKU/name/barcode in the sales forms; exact barcode input auto-selects; the company `SearchMethod` setting changes match behavior; unit and integration suites pass; registry entry added to `docs/parity/` with test scenario names.
 
 ### Phase 3 — Purchasing, Contacts, Payments, and Expenses
 
@@ -459,9 +539,19 @@ No single individual should approve both an emergency data correction and the ev
 
 ## 8. Next Immediate Step
 
-Phase A (AR ageing, connection tester, health-check), Phase B (Journal Voucher double-entry accounting), Phase C (obfuscation config fix), and Phase D (Journal Voucher service fixes, tests, UI, docs) are complete on `main` (3 commits + 4 Phase D commits, not yet pushed after D4/D5).
+Phase A (AR ageing, connection tester, health-check), Phase B (Journal Voucher double-entry accounting), Phase C (obfuscation config fix), and Phase D (Journal Voucher service fixes, tests, UI, docs) are complete on `main`.
 
-Next: **push all commits to origin/main** and confirm CI (Windows build/format/unit tests + Ubuntu infrastructure tests via Docker Testcontainers) is green. Then evaluate remaining backlog from `docs/parity/` (recurring expenses, delivery tracking, loyalty points, etc.).
+**Phase 2b (search parity) is implemented in the working tree and awaiting the WP0 commit.**
+
+Next, in order:
+
+1. **WP0** — commit the Phase 2b search work (12 modified + 3 untracked files, including migration `018_AddCompanySearchMethod.sql`), tag `baseline-2026-11-08`, refresh `docs/baseline/BUILD-TEST-BASELINE.md`, and confirm CI is green.
+2. **WP1.1** — correct sale posting: sale/detail money columns via migration `019`, persist them, apply the paid amount, and create outstanding only for the unpaid portion.
+3. **WP1.2–WP1.5** — purchase posting correction, `ProductEditForm` + product CRUD, stock form wiring, and truthful backup/restore.
+
+The full sequence, estimates, and acceptance criteria are in
+[FULL-POS-COMPLETION-PLAN.md](docs/parity/FULL-POS-COMPLETION-PLAN.md). The current gap list is in
+[FULL-POS-AUDIT-2026-11-08.md](docs/parity/FULL-POS-AUDIT-2026-11-08.md).
 
 ### Verification commands
 
@@ -473,4 +563,4 @@ dotnet test tests/MMNextPOS.Application.Tests/MMNextPOS.Application.Tests.csproj
 dotnet test tests/MMNextPOS.Infrastructure.Tests/MMNextPOS.Infrastructure.Tests.csproj --configuration Release
 ```
 
-*Last updated after repository inspection and comparison with `Discovery-Report.md`.*
+*Last updated after repository inspection and comparison with `Discovery-Report.md`. Updated 2026-11-08: added Phase 2b search-parity plan, verified against `J:\FusionPOS\Debug\FusionPOS.exe` and `business.respository.inventory.dll` via REA static analysis (digests recorded above) plus the decompiled legacy source in `J:\Project 1\FusionPOS` and `J:\FusionPOS\Debug\DBScript\updatescript.sql`.*

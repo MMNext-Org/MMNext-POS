@@ -34,13 +34,18 @@ namespace MMNextPOS.Infrastructure.Repositories
             // Insert sale header using GenericRepository to ensure audit fields are handled consistently
             await AddAsync(sale, cancellationToken);
 
-            // Insert sale details using the now-populated sale.Id
-            const string detailSql = @"INSERT INTO SaleDetails (SaleId, ProductId, Quantity, UnitPrice) VALUES (@SaleId, @ProductId, @Quantity, @UnitPrice);
+            // Insert sale details using the now-populated sale.Id.
+            // All money fields must be persisted: line discount/tax/line total are part of the
+            // transaction record and are required for receipts, reports, and tax audit.
+            const string detailSql = @"INSERT INTO SaleDetails (SaleId, ProductId, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal) VALUES (@SaleId, @ProductId, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal);
                                            SELECT LAST_INSERT_ID();";
 
             foreach (var detail in details)
             {
                 detail.SaleId = sale.Id;
+                // Recompute defensively so a caller that bypasses RoundLines cannot persist
+                // a stale or zero line total.
+                detail.LineTotal = detail.CalculateLineTotal();
                 var detailId = await Connection.ExecuteScalarAsync<long>(detailSql, detail, Transaction).ConfigureAwait(false);
                 detail.Id = (int)detailId;
             }
@@ -50,8 +55,9 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task AddDetailAsync(SaleDetail detail, CancellationToken cancellationToken = default)
         {
-            const string sql = @"INSERT INTO SaleDetails (SaleId, ProductId, Quantity, UnitPrice) VALUES (@SaleId, @ProductId, @Quantity, @UnitPrice);
+            const string sql = @"INSERT INTO SaleDetails (SaleId, ProductId, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal) VALUES (@SaleId, @ProductId, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal);
                                  SELECT LAST_INSERT_ID();";
+            detail.LineTotal = detail.CalculateLineTotal();
             var id = await Connection.ExecuteScalarAsync<long>(sql, detail, Transaction).ConfigureAwait(false);
             detail.Id = (int)id;
         }

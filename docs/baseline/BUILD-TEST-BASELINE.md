@@ -1,4 +1,50 @@
-# MMNext POS Phase 1+2 — Build & Test Baseline
+# MMNext POS — Build & Test Baseline
+
+> **Current baseline (2026-11-08)** — read this section first. Everything below it is the
+> historical 2026-09-08 Phase 1+2 baseline and is retained only as a change record.
+
+## Baseline 2026-11-08
+
+| Item | Value |
+|---|---|
+| Commit | `ba38f97` plus uncommitted Phase 2b search + WP1.1/WP1.2 financial-integrity work |
+| Target tag | `baseline-2026-11-08` (applied by WP0) |
+| Build | `dotnet build MMNextPOS.slnx --configuration Release` → **0 warnings, 0 errors** |
+| Application unit tests | `MMNextPOS.Application.Tests` → **357 passed, 0 failed** |
+| Infrastructure tests | **Not executed locally** — Docker/Testcontainers unavailable. Do not record as passing. |
+| Migrations | **20 files, `000`–`019`** (last: `019_SalesMoneyColumns.sql`) |
+| Domain model files | 81 |
+| Repository-layer files | 146 |
+| Application service implementations | ~75 |
+| WinForms source files | 101 (33 list pages, 46 forms) |
+| Report source files | 14 (12 concrete report classes) |
+| Database tables | 82 |
+| Legacy MySQL on `localhost:3309` | Not running — live schema/data inspection unavailable |
+
+**Workflow-level completion ≈ 30–35%.** See
+[FULL-POS-AUDIT-2026-11-08.md](../parity/FULL-POS-AUDIT-2026-11-08.md) for the authoritative gap
+list and [FULL-POS-COMPLETION-PLAN.md](../parity/FULL-POS-COMPLETION-PLAN.md) for the execution
+plan.
+
+### Local limitations
+
+1. **No Docker.** `MMNextPOS.Infrastructure.Tests` (MySQL 8.0 Testcontainers) cannot run on this
+   machine. Its current result is unknown, not green.
+2. **No legacy database.** `J:\FusionPOS\MySQLDB` is not running on port 3309, so legacy schema and
+   data reconciliation are deferred to WP13.
+3. **No UI automation.** WinForms behavior is verified by source inspection and manual smoke only.
+
+### Reproduce
+
+```powershell
+dotnet restore MMNextPOS.slnx
+dotnet build MMNextPOS.slnx --configuration Release
+dotnet test tests/MMNextPOS.Application.Tests/MMNextPOS.Application.Tests.csproj --configuration Release --no-build
+```
+
+---
+
+## Historical baseline (2026-09-08)
 
 **Date**: 2026-09-08  
 **Objective**: Schema initialization covering all legacy FusionPOS Value Objects → new POCO entities, with idempotent MySQL 8.0 migrations 000‑009; Phase 2 Sales MVP hardening (audit logging, invoice numbering, void/return flows).

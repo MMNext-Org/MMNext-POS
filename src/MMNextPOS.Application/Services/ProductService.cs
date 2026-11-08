@@ -44,5 +44,22 @@ namespace MMNextPOS.Application.Services
         {
             return _productRepo.DeleteAsync(id, cancellationToken);
         }
+
+        public async Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(keyword))
+            {
+                // Empty keyword falls back to all active, non-deleted products
+                return await _productRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
+            }
+            return await _productRepo.SearchAsync(keyword, skip, take, cancellationToken).ConfigureAwait(false);
+        }
+
+        public Task<Product?> GetByBarcodeAsync(string barcode, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(barcode))
+                return Task.FromResult<Product?>(null);
+            return _productRepo.GetByBarcodeAsync(barcode, cancellationToken);
+        }
     }
 }

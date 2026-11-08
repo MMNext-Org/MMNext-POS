@@ -90,6 +90,40 @@ WHERE Id = @ProductId AND StockQuantity >= @Quantity";
             return rows == 1;
         }
 
+        public async Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, CancellationToken cancellationToken = default)
+        {
+            var kw = $"%{keyword}%";
+            const string sql = @"
+SELECT * FROM Products
+WHERE IsDeleted = 0
+  AND IsActive = 1
+  AND (Sku LIKE @kw OR Name LIKE @kw OR Barcode LIKE @kw)
+ORDER BY Sku
+LIMIT @skip, @take";
+
+            var result = await Connection.QueryAsync<Product>(
+                new CommandDefinition(sql, new { kw, skip, take }, transaction: Transaction,
+                    cancellationToken: cancellationToken)).ConfigureAwait(false);
+            return result.AsList();
+        }
+
+        public async Task<Product?> GetByBarcodeAsync(string barcode, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(barcode))
+                return null;
+
+            const string sql = @"
+SELECT * FROM Products
+WHERE IsDeleted = 0
+  AND IsActive = 1
+  AND Barcode = @barcode
+LIMIT 1";
+
+            return await Connection.QuerySingleOrDefaultAsync<Product>(
+                new CommandDefinition(sql, new { barcode }, transaction: Transaction,
+                    cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+
         public async Task<bool> TryIncrementStockAsync(int productId, int quantity, int adjustedBy, string reason, CancellationToken cancellationToken = default)
         {
             if (quantity <= 0)

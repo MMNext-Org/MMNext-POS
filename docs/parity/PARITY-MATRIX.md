@@ -1,7 +1,14 @@
 # MMNext POS — Parity Matrix (Legacy → New)
 
+> **⚠ SUPERSEDED FOR CURRENT STATUS (2026-11-08).** The authoritative gap record is
+> [FULL-POS-AUDIT-2026-11-08.md](FULL-POS-AUDIT-2026-11-08.md), and the execution plan is
+> [FULL-POS-COMPLETION-PLAN.md](FULL-POS-COMPLETION-PLAN.md). This matrix is retained as
+> historical traceability and to preserve owner/priority assignments. Any row below that the audit
+> reclassifies as `Partial`, `Placeholder`, or `Missing` is **superseded** and must not be quoted
+> as current status. Status taxonomy additionally includes `Placeholder` and `Deferred`.
+
 **Source:** [Legacy-Module-Inventory.md](../Legacy-Module-Inventory.md)  
-**Status Taxonomy:** `Verified` | `Implemented—needs QA` | `Partial` | `Missing` | `Not in scope`  
+**Status Taxonomy:** `Verified` | `Implemented—needs QA` | `Partial` | `Placeholder` | `Missing` | `Deferred` | `Not in scope`  
 **Priority:** `P0` (Critical) | `P1` (High) | `P2` (Medium) | `P3` (Low)  
 
 ---
@@ -13,7 +20,9 @@
 | **Verified** | Code exists, tested against intended behavior, parity evidence recorded. |
 | **Implemented—needs QA** | Code exists but lacks documented scenario coverage or parity evidence. |
 | **Partial** | Main path works; one or more workflows, validations, permissions, or print/export paths missing. |
+| **Placeholder** | Control or method exists but returns fake/static data, throws, or does nothing. |
 | **Missing** | No usable replacement exists. |
+| **Deferred** | Postponed with an owner-approved reason and target work package. |
 | **Not in scope** | Explicitly excluded with owner-approved reason. |
 
 ---

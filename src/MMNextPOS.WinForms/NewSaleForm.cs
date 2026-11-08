@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
@@ -23,6 +24,7 @@ namespace MMNextPOS.WinForms
         private readonly ISaleTempService _saleTempService;
         private readonly IProductService _productService;
         private readonly ICustomerService _customerService;
+        private readonly ICompanyService _companyService;
 
         // UI Controls
         private LookUpEdit _customerLookup = null!;
@@ -35,11 +37,16 @@ namespace MMNextPOS.WinForms
         private SimpleButton _holdButton = null!;
         private SimpleButton _printButton = null!;
         private LabelControl _totalLabel = null!;
-        private TextEdit _searchProductBox = null!;
+        private LookUpEdit _productLookup = null!;
         private BindingList<SaleDetailViewModel> _lineItems = new();
 
         // Cache for products (for lookup)
         private List<Product> _allProducts = new();
+
+        // Debounce timer for in-memory product search filter
+        private System.Windows.Forms.Timer _searchDebounceTimer = null!;
+        private string _lastSearchText = string.Empty;
+        private string _searchMethod = "Contains";
 
         // SaleTemp integration
         private SaleTemp? _currentDraft = null;
@@ -49,15 +56,25 @@ namespace MMNextPOS.WinForms
             ISalesService salesService,
             ISaleTempService saleTempService,
             IProductService productService,
-            ICustomerService customerService)
+            ICustomerService customerService,
+            ICompanyService companyService)
         {
             _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
             _saleTempService = saleTempService ?? throw new ArgumentNullException(nameof(saleTempService));
             _productService = productService ?? throw new ArgumentNullException(nameof(productService));
             _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
+            _companyService = companyService ?? throw new ArgumentNullException(nameof(companyService));
 
             InitializeComponent();
             this.Load += async (s, e) => await LoadReferenceDataAsync();
+
+            // Debounce timer for in-memory product search filter (~250ms)
+            _searchDebounceTimer = new System.Windows.Forms.Timer { Interval = 250 };
+            _searchDebounceTimer.Tick += (s, e) =>
+            {
+                _searchDebounceTimer.Stop();
+                ApplyInMemoryProductFilter();
+            };
         }
 
         // Overload for resuming a draft
@@ -66,7 +83,8 @@ namespace MMNextPOS.WinForms
             ISaleTempService saleTempService,
             IProductService productService,
             ICustomerService customerService,
-            SaleTemp draft) : this(salesService, saleTempService, productService, customerService)
+            ICompanyService companyService,
+            SaleTemp draft) : this(salesService, saleTempService, productService, customerService, companyService)
         {
             _currentDraft = draft ?? throw new ArgumentNullException(nameof(draft));
             _isResumingDraft = true;
@@ -148,18 +166,33 @@ namespace MMNextPOS.WinForms
                 Size = new Size(80, 25)
             };
 
-            _searchProductBox = new TextEdit
+            _productLookup = new LookUpEdit
             {
                 Location = new Point(500, 12),
                 Width = 300,
-                Properties = { NullValuePrompt = "Type product name or SKU..." }
+                Properties =
+                {
+                    DisplayMember = "Name",
+                    ValueMember = "Id",
+                    NullText = "Type product name or SKU...",
+                    SearchMode = SearchMode.AutoFilter,
+                    AutoSearchColumnIndex = 0,
+                    ImmediatePopup = false
+                }
             };
-            _searchProductBox.EditValueChanged += (s, e) => FilterProducts();
+            _productLookup.Properties.Columns.Add(new LookUpColumnInfo("Name", "Product"));
+            _productLookup.Properties.Columns.Add(new LookUpColumnInfo("Sku", "SKU"));
+            _productLookup.Properties.Columns.Add(new LookUpColumnInfo("Barcode", "Barcode"));
+            _productLookup.EditValueChanged += (s, e) =>
+            {
+                // Debounced in-memory filter on text change
+                RestartSearchDebounce();
+            };
 
             headerPanel.Controls.Add(customerLabel);
             headerPanel.Controls.Add(_customerLookup);
             headerPanel.Controls.Add(productSearchLabel);
-            headerPanel.Controls.Add(_searchProductBox);
+            headerPanel.Controls.Add(_productLookup);
 
             // Details Grid
             _detailsGrid = new DevExpress.XtraGrid.GridControl
@@ -355,6 +388,12 @@ namespace MMNextPOS.WinForms
 
                 // Load products for lookup
                 _allProducts = (await _productService.GetAllAsync(CancellationToken)).ToList();
+                BindProductLookup();
+
+                // Load company search method preference
+                var company = await _companyService.GetAllAsync(CancellationToken);
+                var activeCompany = company.FirstOrDefault(c => c.IsActive);
+                _searchMethod = activeCompany?.SearchMethod ?? "Contains";
 
                 // If resuming a draft, load it
                 if (_isResumingDraft && _currentDraft != null)
@@ -403,24 +442,83 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private void FilterProducts()
+        private void RestartSearchDebounce()
         {
-            // Could implement a dropdown popup with filtered products
-            // For now, we'll use a simple approach - the user types and presses Enter or clicks Add Product
+            _searchDebounceTimer.Stop();
+            _searchDebounceTimer.Start();
+        }
+
+        private void ApplyInMemoryProductFilter()
+        {
+            var text = _productLookup.EditValue?.ToString()?.Trim() ?? string.Empty;
+            if (text == _lastSearchText) return;
+            _lastSearchText = text;
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                // Reset to full list
+                _productLookup.Properties.DataSource = _allProducts;
+                return;
+            }
+
+            var useStartsWith = string.Equals(_searchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase);
+
+            var matches = _allProducts.Where(p =>
+            {
+                var name = p.Name ?? string.Empty;
+                var sku = p.Sku ?? string.Empty;
+                var barcode = p.Barcode ?? string.Empty;
+
+                if (useStartsWith)
+                {
+                    return name.StartsWith(text, StringComparison.OrdinalIgnoreCase) ||
+                           sku.StartsWith(text, StringComparison.OrdinalIgnoreCase) ||
+                           barcode.StartsWith(text, StringComparison.OrdinalIgnoreCase);
+                }
+                return name.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                       sku.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                       barcode.Contains(text, StringComparison.OrdinalIgnoreCase);
+            }).ToList();
+
+            _productLookup.Properties.DataSource = matches;
         }
 
         private async Task AddProductLineAsync()
         {
-            var searchText = _searchProductBox.EditValue?.ToString()?.Trim();
+            var searchText = _productLookup.EditValue?.ToString()?.Trim();
             if (string.IsNullOrEmpty(searchText))
             {
                 ShowInfo("Please enter a product name or SKU to search.");
                 return;
             }
 
+            // First try exact barcode match (Enter with barcode input)
+            var barcodeMatch = await _productService.GetByBarcodeAsync(searchText, CancellationToken);
+            if (barcodeMatch != null)
+            {
+                AddProductToLine(barcodeMatch);
+                _productLookup.EditValue = null;
+                return;
+            }
+
+            // Fall back to in-memory filtered search
+            var useStartsWith = string.Equals(_searchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase);
             var matches = _allProducts.Where(p =>
-                p.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                p.Sku.Contains(searchText, StringComparison.OrdinalIgnoreCase)).ToList();
+            {
+                var name = p.Name ?? string.Empty;
+                var sku = p.Sku ?? string.Empty;
+                var barcode = p.Barcode ?? string.Empty;
+
+                if (useStartsWith)
+                {
+                    return name.StartsWith(searchText, StringComparison.OrdinalIgnoreCase) ||
+                           sku.StartsWith(searchText, StringComparison.OrdinalIgnoreCase) ||
+                           barcode.StartsWith(searchText, StringComparison.OrdinalIgnoreCase);
+                }
+                return name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                       sku.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                       barcode.Contains(searchText, StringComparison.OrdinalIgnoreCase);
+            }).ToList();
 
             if (!matches.Any())
             {
@@ -442,8 +540,16 @@ namespace MMNextPOS.WinForms
                 selectedProduct = selector.SelectedProduct;
             }
 
+            AddProductToLine(selectedProduct);
+            _productLookup.EditValue = null;
+            _detailsView.BestFitColumns();
+            UpdateTotal();
+        }
+
+        private void AddProductToLine(Product product)
+        {
             // Check if already in lines
-            var existing = _lineItems.FirstOrDefault(l => l.ProductId == selectedProduct.Id);
+            var existing = _lineItems.FirstOrDefault(l => l.ProductId == product.Id);
             if (existing != null)
             {
                 existing.Quantity++;
@@ -455,18 +561,15 @@ namespace MMNextPOS.WinForms
             // Add new line
             var line = new SaleDetailViewModel
             {
-                ProductId = selectedProduct.Id,
-                ProductName = selectedProduct.Name,
-                Sku = selectedProduct.Sku,
+                ProductId = product.Id,
+                ProductName = product.Name,
+                Sku = product.Sku,
                 Quantity = 1,
-                UnitPrice = selectedProduct.Price,
-                AvailableStock = selectedProduct.StockQuantity
+                UnitPrice = product.Price,
+                AvailableStock = product.StockQuantity
             };
 
             _lineItems.Add(line);
-            _searchProductBox.EditValue = null;
-            _detailsView.BestFitColumns();
-            UpdateTotal();
         }
 
         private void RemoveSelectedLine()
@@ -748,12 +851,61 @@ namespace MMNextPOS.WinForms
                 _ = HoldDraftAsync();
                 return true;
             }
-            if (keyData == Keys.Enter && _searchProductBox.Focused)
+            if (keyData == Keys.F3)
+            {
+                _ = SearchAllProductsAsync();
+                return true;
+            }
+            if (keyData == Keys.Enter && _productLookup.Focused)
             {
                 _ = AddProductLineAsync();
                 return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private async Task SearchAllProductsAsync()
+        {
+            var keyword = _productLookup.EditValue?.ToString()?.Trim();
+            try
+            {
+                SetWaitCursor(true);
+                var results = await _productService.SearchAsync(keyword ?? string.Empty, 0, 50, CancellationToken);
+                if (!results.Any())
+                {
+                    ShowInfo("No products found.");
+                    return;
+                }
+
+                if (results.Count == 1)
+                {
+                    AddProductToLine(results[0]);
+                    _productLookup.EditValue = null;
+                }
+                else
+                {
+                    using var selector = new ProductSelectorForm(results);
+                    if (selector.ShowDialog(this) == DialogResult.OK && selector.SelectedProduct != null)
+                    {
+                        AddProductToLine(selector.SelectedProduct);
+                        _productLookup.EditValue = null;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Search failed: {ex.Message}");
+            }
+            finally
+            {
+                SetWaitCursor(false);
+            }
+        }
+
+        private void BindProductLookup()
+        {
+            _productLookup.Properties.DataSource = _allProducts;
+            _productLookup.EditValue = null;
         }
 
         #region ViewModel

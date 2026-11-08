@@ -21,6 +21,52 @@ namespace MMNextPOS.Domain.Models
 
         public DateTime SaleDate { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Gross value of all lines before discounts and taxes
+        /// (sum of quantity × unit price).
+        /// </summary>
+        [Range(0, double.MaxValue)]
+        public decimal SubTotal { get; set; }
+
+        /// <summary>
+        /// Total discount applied to the sale: line discounts plus any header discount.
+        /// </summary>
+        [Range(0, double.MaxValue)]
+        public decimal DiscountAmount { get; set; }
+
+        /// <summary>
+        /// Total tax applied to the sale: line taxes plus any header tax.
+        /// </summary>
+        [Range(0, double.MaxValue)]
+        public decimal TaxAmount { get; set; }
+
+        /// <summary>
+        /// Amount payable after discounts and taxes (SubTotal − DiscountAmount + TaxAmount).
+        /// Always equal to <see cref="TotalAmount"/>, which is retained for backward
+        /// compatibility with existing queries and reports.
+        /// </summary>
+        [Range(0, double.MaxValue)]
+        public decimal NetAmount { get; set; }
+
+        /// <summary>
+        /// Amount tendered/applied by the customer at the point of sale.
+        /// Zero means a credit sale with the full net amount left outstanding.
+        /// </summary>
+        [Range(0, double.MaxValue)]
+        public decimal PaidAmount { get; set; }
+
+        /// <summary>
+        /// Change returned to the customer when the tendered amount exceeds the net amount.
+        /// </summary>
+        [Range(0, double.MaxValue)]
+        public decimal ChangeAmount { get; set; }
+
+        /// <summary>
+        /// Payment method for the amount tendered: Cash, Card, Bank Transfer, QR, Credit.
+        /// </summary>
+        [MaxLength(50)]
+        public string? PaymentMethod { get; set; }
+
         [Range(0, double.MaxValue)]
         public decimal TotalAmount { get; set; }
 

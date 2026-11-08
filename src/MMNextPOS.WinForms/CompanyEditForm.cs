@@ -23,6 +23,7 @@ namespace MMNextPOS.WinForms
         private TextEdit _websiteEdit = null!;
         private TextEdit _logoPathEdit = null!;
         private CheckEdit _isActiveCheck = null!;
+        private ComboBoxEdit _searchMethodCombo = null!;
 
         public CompanyEditForm() : this(new Company()) { }
 
@@ -54,7 +55,7 @@ namespace MMNextPOS.WinForms
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 13; i++)
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -120,6 +121,13 @@ namespace MMNextPOS.WinForms
             _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 11);
 
+            // Search Method
+            mainLayout.Controls.Add(CreateLabel("Search Method:"), 0, 12);
+            _searchMethodCombo = new ComboBoxEdit { Dock = DockStyle.Fill };
+            _searchMethodCombo.Properties.Items.AddRange(new[] { "Contains", "StartsWith" });
+            _searchMethodCombo.SelectedIndexChanged += (s, e) => ValidateForm();
+            mainLayout.Controls.Add(_searchMethodCombo, 1, 12);
+
             Controls.Add(mainLayout);
         }
 
@@ -152,6 +160,7 @@ namespace MMNextPOS.WinForms
             _websiteEdit.Text = company.Website ?? string.Empty;
             _logoPathEdit.Text = company.LogoPath ?? string.Empty;
             _isActiveCheck.Checked = company.IsActive;
+            _searchMethodCombo.Text = company.SearchMethod ?? "Contains";
 
             ValidateForm();
         }
@@ -171,6 +180,7 @@ namespace MMNextPOS.WinForms
             company.Website = string.IsNullOrWhiteSpace(_websiteEdit.Text) ? null : _websiteEdit.Text.Trim();
             company.LogoPath = string.IsNullOrWhiteSpace(_logoPathEdit.Text) ? null : _logoPathEdit.Text.Trim();
             company.IsActive = _isActiveCheck.Checked;
+            company.SearchMethod = string.IsNullOrWhiteSpace(_searchMethodCombo.Text) ? "Contains" : _searchMethodCombo.Text;
         }
 
         private LabelControl CreateLabel(string text)

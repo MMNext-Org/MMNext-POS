@@ -1,5 +1,13 @@
 # Legacy Module Inventory Report - MMNext POS vs FusionPOS
 
+> **⚠ SUPERSEDED (2026-11-08).** This inventory was generated 2026-09-04 and its counts and
+> status marks are historical. The authoritative current-state record is
+> [docs/parity/FULL-POS-AUDIT-2026-11-08.md](docs/parity/FULL-POS-AUDIT-2026-11-08.md); the
+> execution plan is
+> [docs/parity/FULL-POS-COMPLETION-PLAN.md](docs/parity/FULL-POS-COMPLETION-PLAN.md). Legacy
+> component names in this file remain useful as the scope reference (213 primary UI files, 165
+> unique report class names, 62 voucher files). Do not quote its completion percentages as current.
+
 **Generated**: 2026-09-04  
 **Source**: Plan.md (Full Module Inventory) + Current Codebase Analysis
 
