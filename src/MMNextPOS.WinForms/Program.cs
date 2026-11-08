@@ -118,6 +118,7 @@ namespace MMNextPOS.WinForms
                     // Edit forms resolved via IServiceProvider from list pages
                     services.AddTransient<CategoryEditForm>();
                     services.AddTransient<CompanyEditForm>();
+                    services.AddTransient<ProductEditForm>();
                     services.AddTransient<CurrencyEditForm>();
                     services.AddTransient<CustomerEditForm>();
                     services.AddTransient<DiscountEditForm>();

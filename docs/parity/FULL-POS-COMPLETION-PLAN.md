@@ -193,6 +193,8 @@ Target behavior mirrors WP1.1 for the AP convention:
 
 #### WP1.3 — Product master CRUD (2–3 days)
 
+**Status:** ✅ Implemented — `ProductEditForm` (create/edit, unique SKU/barcode guards, stock-only-on-create), `ProductsListPage` wired with New/Edit/Deactivate + SKU/Name/Barcode search, registered in `Program.cs`. Build + 357 tests green. UI smoke verified by source; manual smoke pending (no UI automation locally).
+
 **New:** `src/MMNextPOS.WinForms/ProductEditForm.cs`
 Fields: SKU, name, barcode, price, stock quantity (only on create), min stock alert, reorder point,
 max stock, serial tracked, batch tracked, shelf life, active. Validation: required SKU/name,
@@ -206,6 +208,8 @@ SKU/name/barcode. Register `ProductEditForm` in `Program.cs`.
 duplicate SKU/barcode is rejected with a clear message.
 
 #### WP1.4 — Wire stock operations (2 days)
+
+**Status:** Not started — `StockEntryForm`/`StockIssueForm`/`StockAdjustmentForm` exist but are unregistered/unreferenced; toolbar buttons not wired to `ProductsListPage`.
 
 **Modified:** `ProductsListPage.cs` — toolbar buttons `Stock Entry`, `Stock Issue`, `Adjust`,
 `Movements`; pass the focused product to the form via
