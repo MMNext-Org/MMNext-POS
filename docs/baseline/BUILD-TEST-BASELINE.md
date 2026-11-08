@@ -7,8 +7,8 @@
 
 | Item | Value |
 |---|---|
-| Commit | `ba38f97` plus uncommitted Phase 2b search + WP1.1/WP1.2 financial-integrity work |
-| Target tag | `baseline-2026-11-08` (applied by WP0) |
+| Commit | `6675633` WP1.4 stock operations wiring |
+| Target tags | `baseline-2026-11-08` (WP0), `baseline-2026-11-08-wp14` (WP1.4) |
 | Build | `dotnet build MMNextPOS.slnx --configuration Release` → **0 warnings, 0 errors** |
 | Application unit tests | `MMNextPOS.Application.Tests` → **357 passed, 0 failed** |
 | Infrastructure tests | **Not executed locally** — Docker/Testcontainers unavailable. Do not record as passing. |
