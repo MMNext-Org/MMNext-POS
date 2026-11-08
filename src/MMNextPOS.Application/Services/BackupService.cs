@@ -15,13 +15,16 @@ namespace MMNextPOS.Application.Services
     {
         private readonly IBackupSettingRepository _repo;
         private readonly IAuditService _auditService;
+        private readonly IDatabaseDumpService _dumpService;
 
         public BackupService(
             IBackupSettingRepository repo,
-            IAuditService auditService)
+            IAuditService auditService,
+            IDatabaseDumpService dumpService)
         {
             _repo = repo ?? throw new ArgumentNullException(nameof(repo));
             _auditService = auditService ?? throw new ArgumentNullException(nameof(auditService));
+            _dumpService = dumpService ?? throw new ArgumentNullException(nameof(dumpService));
         }
 
         public Task<BackupSetting?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -140,9 +143,74 @@ namespace MMNextPOS.Application.Services
                 return false;
             }
 
-            // In a real implementation, this would restore from a backup file
-            // For now, return true as placeholder
-            await Task.CompletedTask;
+            // Find the latest backup zip for this setting
+            var backupDir = Path.GetDirectoryName(setting.BackupPath) ?? Path.GetTempPath();
+            var backupFiles = Directory.GetFiles(backupDir, $"{setting.Name}*.zip")
+                .OrderByDescending(f => File.GetCreationTime(f))
+                .ToList();
+
+            var latestBackup = backupFiles.FirstOrDefault();
+            if (latestBackup == null)
+            {
+                setting.LastStatus = "Failed";
+                setting.LastErrorMessage = "No backup file found to restore from.";
+                await _repo.UpdateAsync(setting, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogAsync(nameof(BackupSetting), setting.Id, "Restore", null, null, 1, "System", "Restore failed: no backup file found", cancellationToken).ConfigureAwait(false);
+                return false;
+            }
+
+            // Extract database.sql from the zip
+            string? sqlFilePath = null;
+            try
+            {
+                using var zipArchive = ZipFile.OpenRead(latestBackup);
+                var databaseEntry = zipArchive.GetEntry("database.sql");
+                if (databaseEntry == null)
+                {
+                    setting.LastStatus = "Failed";
+                    setting.LastErrorMessage = "Backup zip does not contain database.sql.";
+                    await _repo.UpdateAsync(setting, cancellationToken).ConfigureAwait(false);
+                    await _auditService.LogAsync(nameof(BackupSetting), setting.Id, "Restore", null, null, 1, "System", "Restore failed: database.sql missing from zip", cancellationToken).ConfigureAwait(false);
+                    return false;
+                }
+
+                sqlFilePath = Path.Combine(Path.GetTempPath(), $"MMNextPOS_Restore_{setting.Id}_{DateTime.UtcNow:yyyyMMdd_HHmmss}.sql");
+                using var entryStream = databaseEntry.Open();
+                using var fileStream = File.Create(sqlFilePath);
+                await entryStream.CopyToAsync(fileStream, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                if (sqlFilePath != null && File.Exists(sqlFilePath)) File.Delete(sqlFilePath);
+                setting.LastStatus = "Failed";
+                setting.LastErrorMessage = $"Failed to extract backup: {ex.Message}";
+                await _repo.UpdateAsync(setting, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogAsync(nameof(BackupSetting), setting.Id, "Restore", null, null, 1, "System", $"Restore failed: {ex.Message}", cancellationToken).ConfigureAwait(false);
+                return false;
+            }
+
+            // Restore and verify against scratch database
+            var restoreResult = await _dumpService.RestoreAndVerifyAsync(sqlFilePath, cancellationToken).ConfigureAwait(false);
+
+            // Cleanup temp SQL file
+            try { File.Delete(sqlFilePath); } catch { }
+
+            if (!restoreResult.Success)
+            {
+                setting.LastStatus = "Failed";
+                setting.LastErrorMessage = restoreResult.ErrorMessage ?? "Restore verification failed.";
+                await _repo.UpdateAsync(setting, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogAsync(nameof(BackupSetting), setting.Id, "Restore", null, restoreResult, 1, "System", $"Restore failed: {restoreResult.ErrorMessage}", cancellationToken).ConfigureAwait(false);
+                return false;
+            }
+
+            setting.LastRunAt = DateTime.UtcNow;
+            setting.LastStatus = "Success";
+            setting.LastErrorMessage = string.Empty;
+            await _repo.UpdateAsync(setting, cancellationToken).ConfigureAwait(false);
+
+            await _auditService.LogAsync(nameof(BackupSetting), setting.Id, "Restore", null, restoreResult, 1, "System", $"Restore verified: tables={restoreResult.ScratchTableCount}, rows={restoreResult.ScratchRowCount}", cancellationToken).ConfigureAwait(false);
+
             return true;
         }
 
@@ -159,13 +227,21 @@ namespace MMNextPOS.Application.Services
 
             using var zipArchive = ZipFile.Open(backupPath, ZipArchiveMode.Create);
 
-            // Backup database - placeholder implementation
-            var databaseEntry = zipArchive.CreateEntry("database.sql");
-            using (var entryStream = databaseEntry.Open())
-            using (var writer = new StreamWriter(entryStream))
+            // Backup database - real mysqldump
+            var sqlFile = await _dumpService.DumpDatabaseAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                await writer.WriteLineAsync("-- Backup created at " + DateTime.UtcNow);
-                await writer.WriteLineAsync("-- This is a placeholder for database dump");
+                var databaseEntry = zipArchive.CreateEntry("database.sql");
+                using (var entryStream = databaseEntry.Open())
+                using (var sqlStream = File.OpenRead(sqlFile))
+                {
+                    await sqlStream.CopyToAsync(entryStream, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                // Clean up the temporary SQL file
+                try { File.Delete(sqlFile); } catch { }
             }
 
             // Backup files if enabled

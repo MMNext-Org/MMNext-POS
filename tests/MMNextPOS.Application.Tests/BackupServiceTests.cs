@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
@@ -16,10 +18,11 @@ namespace MMNextPOS.Application.Tests
     {
         private readonly Mock<IBackupSettingRepository> _repoMock = new();
         private readonly Mock<IAuditService> _auditServiceMock = new();
+        private readonly Mock<IDatabaseDumpService> _dumpServiceMock = new();
 
         private IBackupService CreateService()
         {
-            return new BackupService(_repoMock.Object, _auditServiceMock.Object);
+            return new BackupService(_repoMock.Object, _auditServiceMock.Object, _dumpServiceMock.Object);
         }
 
         private void SetupHappyPath()
@@ -58,10 +61,22 @@ namespace MMNextPOS.Application.Tests
                 It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Returns(Task.CompletedTask);
 
-            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(),
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
+            // Default dump service: return a temp SQL file with valid content
+            var tempSql = Path.Combine(Path.GetTempPath(), $"MMNextPOS_TestDump_{Guid.NewGuid():N}.sql");
+            File.WriteAllText(tempSql, "-- test dump\nCREATE TABLE t (id INT);\nINSERT INTO t VALUES (1);\n");
+            _dumpServiceMock.Setup(d => d.DumpDatabaseAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(tempSql);
+
+            _dumpServiceMock.Setup(d => d.RestoreAndVerifyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DumpRestoreResult
+                {
+                    Success = true,
+                    SourceTableCount = 1,
+                    ScratchTableCount = 1,
+                    SourceRowCount = 1,
+                    ScratchRowCount = 1,
+                    CountsMatch = true
+                });
         }
 
         [Fact]
@@ -181,12 +196,58 @@ namespace MMNextPOS.Application.Tests
         [Fact]
         public async Task RestoreAsync_ValidBackupSetting_ReturnsTrue()
         {
-            SetupHappyPath();
-            var service = CreateService();
+            // Arrange — set up mocks manually to avoid SetupHappyPath interference
+            var backupDir = Path.Combine(Path.GetTempPath(), $"MMNextPOS_TestRestore_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(backupDir);
+            var zipPath = Path.Combine(backupDir, "DailyBackup_Test.zip");
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                var entry = zip.CreateEntry("database.sql");
+                using var s = entry.Open();
+                using var w = new StreamWriter(s);
+                w.Write("-- test restore\nCREATE TABLE t (id INT);\nINSERT INTO t VALUES (1);\n");
+            }
+            try
+            {
+                var backupSetting = new BackupSetting
+                {
+                    Id = 1,
+                    Name = "DailyBackup",
+                    IsActive = true,
+                    BackupPath = zipPath
+                };
+                _repoMock.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(backupSetting);
+                _repoMock.Setup(r => r.UpdateAsync(It.IsAny<BackupSetting>(), It.IsAny<CancellationToken>()))
+                    .Returns(Task.CompletedTask);
+                _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
+                    It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(),
+                    It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .Returns(Task.CompletedTask);
+                _dumpServiceMock.Setup(d => d.RestoreAndVerifyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new DumpRestoreResult
+                    {
+                        Success = true,
+                        SourceTableCount = 1,
+                        ScratchTableCount = 1,
+                        SourceRowCount = 1,
+                        ScratchRowCount = 1,
+                        CountsMatch = true
+                    });
 
-            var result = await service.RestoreAsync(1);
+                var service = new BackupService(_repoMock.Object, _auditServiceMock.Object, _dumpServiceMock.Object);
 
-            Assert.True(result);
+                // Act
+                var result = await service.RestoreAsync(1);
+
+                // Assert
+                Assert.True(result);
+                _dumpServiceMock.Verify(d => d.RestoreAndVerifyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            }
+            finally
+            {
+                try { Directory.Delete(backupDir, true); } catch { }
+            }
         }
 
         [Fact]
@@ -211,6 +272,96 @@ namespace MMNextPOS.Application.Tests
 
             Assert.NotNull(result);
             Assert.Empty(result);
+        }
+
+        // ───────────────────────── WP1.5 — real dump/restore failure paths ─────────────────────────
+
+        [Fact]
+        public async Task RunBackupAsync_DumpServiceThrows_ReturnsFalse()
+        {
+            // Arrange
+            var backupSetting = new BackupSetting
+            {
+                Id = 1,
+                Name = "DailyBackup",
+                IsActive = true,
+                BackupPath = Path.GetTempPath()
+            };
+            _repoMock.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(backupSetting);
+            _dumpServiceMock.Setup(d => d.DumpDatabaseAsync(It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("mysqldump not found"));
+
+            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
+                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+
+            var service = new BackupService(_repoMock.Object, _auditServiceMock.Object, _dumpServiceMock.Object);
+
+            // Act
+            var result = await service.RunBackupAsync(1);
+
+            // Assert
+            Assert.False(result);
+            _dumpServiceMock.Verify(d => d.DumpDatabaseAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task RestoreAsync_RestoreVerificationFails_ReturnsFalse()
+        {
+            // Arrange
+            var backupDir = Path.Combine(Path.GetTempPath(), $"MMNextPOS_TestRestore_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(backupDir);
+            var zipPath = Path.Combine(backupDir, "DailyBackup_Test.zip");
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                var entry = zip.CreateEntry("database.sql");
+                using var s = entry.Open();
+                using var w = new StreamWriter(s);
+                w.Write("-- test restore\nCREATE TABLE t (id INT);\n");
+            }
+
+            var backupSetting = new BackupSetting
+            {
+                Id = 1,
+                Name = "DailyBackup",
+                IsActive = true,
+                BackupPath = zipPath
+            };
+            _repoMock.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(backupSetting);
+            _repoMock.Setup(r => r.UpdateAsync(It.IsAny<BackupSetting>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+
+            _dumpServiceMock.Setup(d => d.RestoreAndVerifyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DumpRestoreResult
+                {
+                    Success = false,
+                    ErrorMessage = "Row count mismatch",
+                    SourceTableCount = 1,
+                    ScratchTableCount = 1,
+                    SourceRowCount = 10,
+                    ScratchRowCount = 5,
+                    CountsMatch = false
+                });
+
+            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
+                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+
+            var service = new BackupService(_repoMock.Object, _auditServiceMock.Object, _dumpServiceMock.Object);
+
+            // Act
+            var result = await service.RestoreAsync(1);
+
+            // Assert
+            Assert.False(result);
+            _dumpServiceMock.Verify(d => d.RestoreAndVerifyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+
+            // Cleanup
+            try { Directory.Delete(backupDir, true); } catch { }
         }
     }
 }

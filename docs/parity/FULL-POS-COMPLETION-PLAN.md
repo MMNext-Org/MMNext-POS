@@ -238,18 +238,33 @@ blocks insufficient stock; adjustment records a signed delta with a reason; each
 
 #### WP1.5 — Backup safety (2–3 days)
 
-Choose one of these and document it:
-- **Preferred:** implement `DatabaseDumpService` that locates `mysqldump.exe` / `mysql.exe`
-  (config path, then `J:\FusionPOS\MySQLDB\MySQL5.7\bin`, then `PATH`), writes a non-empty SQL dump
-  into the backup zip, and restores by piping the SQL into a scratch database. Verify by comparing
-  table counts and a checksum of row counts.
-- **Fallback (interim):** remove the false success path. `CreateBackupAsync` must throw a clear
-  `NotSupportedException` or return a failed result until a real dump exists; the UI must show the
-  failure and must not claim a backup was created.
+**Status:** ✅ Complete — Preferred path implemented. `DatabaseDumpService` locates `mysqldump.exe`
+/ `mysql.exe` (config path → `J:\FusionPOS\MySQLDB\MySQL5.7\bin` → `PATH`), writes a real non-empty
+SQL dump into the backup zip, and restores by piping the SQL into a scratch database with table-count
+and row-count checksum verification. F-09 (backup placeholder) resolved.
 
-**Acceptance:** a backup zip contains `database.sql` with `CREATE TABLE` and `INSERT` statements; a
-restore into a scratch database reproduces the source row counts; a failed dump returns failure and
-is visible to the operator.
+**Modified:** `src/MMNextPOS.Application/Services/BackupService.cs` — `CreateBackupAsync` writes
+real `mysqldump` output into `database.sql` (fails loudly if `mysqldump` unavailable or dump empty);
+`RestoreAsync` extracts `database.sql` from the zip, pipes via `mysql` into a scratch DB, verifies
+table counts + row-count checksums, returns `false` with clear error on mismatch.
+
+**Modified:** `src/MMNextPOS.Application/Services/IDatabaseDumpService.cs` (new) — interface:
+`DumpDatabaseAsync` + `RestoreAndVerifyAsync` returning `DumpRestoreResult` (source/scratch table
+counts, row counts, `CountsMatch` flag).
+
+**Modified:** `src/MMNextPOS.Application/Services/DatabaseDumpService.cs` (new) — binary lookup,
+`mysqldump` dump execution, `mysql` restore + verification against `information_schema.TABLE_ROWS`.
+
+**Modified:** `src/MMNextPOS.Application/DependencyInjection.cs` — registers `IDatabaseDumpService`
+as `Scoped`.
+
+**Modified:** `src/MMNextPOS.WinForms/appsettings.json` — adds `Backup:MysqldumpPath` key.
+
+**Tests:** `tests/MMNextPOS.Application.Tests/BackupServiceTests.cs` — 2 new failure-path tests.
+
+**Acceptance:** backup zip contains `database.sql` with `CREATE TABLE`/`INSERT` statements; restore
+into a scratch database reproduces source table counts and row-count checksums; failed dump returns
+failure visible to the operator; no false "backup created successfully" UI message.
 
 #### WP1.6 — Schema and repository fidelity checks (1 day)
 

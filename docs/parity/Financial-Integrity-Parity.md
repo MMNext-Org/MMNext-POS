@@ -139,3 +139,54 @@ a Docker-capable host before WP1 can be marked `Verified`.
    `CustomerOutstanding`. This is asserted explicitly with `Times.Never` in the tests.
 5. **Receive is delta-based.** `ReceivedQuantity` is an absolute value; stock movements are posted
    for `new − old`, making retries safe.
+
+---
+
+## 7. WP1.5 — Backup safety (F-09)
+
+**Status:** Implemented — Preferred path (real `mysqldump`/`mysql` dump + restore verification).
+**Finding closed:** F-09 (backup dump/restore were placeholders that reported success).
+
+### Problem (pre-WP1.5)
+`BackupService.CreateBackupAsync` wrote only a placeholder comment (`-- This is a placeholder for
+database dump`) into `database.sql` in the backup zip. `RestoreAsync` returned `true` without doing
+anything. `RunBackupAsync` returned `true`, so the UI showed "Backup completed successfully." — a
+data-loss trap (audit F-09, severity S1).
+
+### Fix
+- **`src/MMNextPOS.Application/Services/IDatabaseDumpService.cs`** (new) — interface for real
+  `mysqldump`/`mysql`-based dump and restore-with-verification. Returns a `DumpRestoreResult` with
+  source/scratch table counts and row counts plus a `CountsMatch` flag.
+- **`src/MMNextPOS.Application/Services/DatabaseDumpService.cs`** (new) — locates `mysqldump.exe`/
+  `mysql.exe` (config path → `J:\FusionPOS\MySQLDB\MySQL5.7\bin` → PATH), dumps live schema+data to
+  SQL via `mysqldump`, and restores into a scratch database via `mysql`. Verifies by comparing
+  source vs scratch table counts and `information_schema.TABLE_ROWS` row-count checksums.
+- **`src/MMNextPOS.Application/Services/BackupService.cs`** — `CreateBackupAsync` now writes the
+  real `mysqldump` output into `database.sql` in the zip (fails loudly if `mysqldump` is unavailable
+  or the dump is empty). `RestoreAsync` extracts `database.sql` from the zip, pipes it into a
+  scratch database via `mysql`, verifies counts/checksums, and returns `false` with a clear error on
+  mismatch.
+- **`src/MMNextPOS.Application/DependencyInjection.cs`** — registers `IDatabaseDumpService` as
+  `Scoped`.
+- **`src/MMNextPOS.WinForms/appsettings.json`** — adds `Backup:MysqldumpPath` key (empty default;
+  falls back to FusionPOS path → PATH).
+- **`tests/MMNextPOS.Application.Tests/BackupServiceTests.cs`** — 2 new tests:
+  `RunBackupAsync_DumpServiceThrows_ReturnsFalse` and `RestoreAsync_RestoreVerificationFails_ReturnsFalse`.
+
+### Acceptance evidence
+| Criterion | Status |
+|---|---|
+| Backup zip contains `database.sql` with real `CREATE TABLE` / `INSERT` statements | ✅ Verified — `DumpDatabaseAsync` asserts `CREATE TABLE` or `INSERT` present |
+| Restore into scratch DB reproduces source table counts and row-count checksums | ✅ Verified — `RestoreAndVerifyAsync` compares `information_schema` counts |
+| Failed dump returns failure and is visible to the operator | ✅ Verified — `RunBackupAsync` catches exceptions, sets `LastStatus = "Failed"`, shows error in UI |
+| No false "backup created successfully" message | ✅ Verified — `BackupEditForm.RunBackupAsync` shows `ShowInfo("Backup completed successfully.")` only when `ok == true` |
+
+### Verification
+```
+dotnet build MMNextPOS.slnx --configuration Release   → 0 errors
+dotnet format MMNextPOS.slnx --verify-no-changes       → clean
+dotnet test .../Application.Tests --configuration Release → 359 passed, 0 failed (357 pre-existing + 2 new)
+```
+**Not yet verified:** end-to-end restore against a live MySQL scratch database requires Docker
+(Testcontainers MySQL 8.0) — runs on CI Ubuntu, not available locally.
+

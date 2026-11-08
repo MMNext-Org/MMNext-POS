@@ -191,6 +191,7 @@ namespace MMNextPOS.Application
             // Admin/Cross-cutting services
             services.AddScoped<Services.ISystemSettingService, Services.SystemSettingService>();
             services.AddScoped<Services.IBackupService, Services.BackupService>();
+            services.AddScoped<Services.IDatabaseDumpService, Services.DatabaseDumpService>();
             services.AddScoped<Services.IMigrationService, Services.MigrationService>();
             services.AddScoped<Services.ISuperAdminService, Services.SuperAdminService>();
             services.AddScoped<Services.ITurnstileVerificationService, Services.CloudflareTurnstileVerificationService>();
