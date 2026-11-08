@@ -37,6 +37,10 @@ namespace MMNextPOS.WinForms
         private SimpleButton _holdButton = null!;
         private SimpleButton _printButton = null!;
         private LabelControl _totalLabel = null!;
+        private SpinEdit _tenderedEdit = null!;
+        private ComboBoxEdit _paymentMethodCombo = null!;
+        private LabelControl _changeDueLabel = null!;
+        private int _lastCompletedSaleId = 0;
         private LookUpEdit _productLookup = null!;
         private BindingList<SaleDetailViewModel> _lineItems = new();
 
@@ -119,12 +123,13 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 4,
+                RowCount = 5,
                 Padding = new Padding(10)
             };
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Header
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));  // Payment
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
 
             // Header panel (Customer + Product search)
@@ -317,6 +322,67 @@ namespace MMNextPOS.WinForms
             };
             totalPanel.Controls.Add(_totalLabel);
 
+            // Payment panel
+            var paymentPanel = new PanelControl
+            {
+                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyles.NoBorder
+            };
+            var tenderedLabel = new LabelControl
+            {
+                Text = "Tendered:",
+                Location = new Point(10, 12),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(70, 22)
+            };
+            _tenderedEdit = new SpinEdit
+            {
+                Location = new Point(85, 8),
+                Width = 120,
+                Height = 30,
+                Properties = { MinValue = 0, MaxValue = 999999, Increment = 0.01m }
+            };
+            var methodLabel = new LabelControl
+            {
+                Text = "Method:",
+                Location = new Point(215, 12),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(55, 22)
+            };
+            _paymentMethodCombo = new ComboBoxEdit
+            {
+                Location = new Point(275, 8),
+                Width = 130,
+                Height = 30,
+                Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
+            };
+            _paymentMethodCombo.Properties.Items.AddRange(new[] { "Cash", "Card", "Bank Transfer", "QR", "Credit" });
+            _paymentMethodCombo.SelectedIndex = 0;
+            var changeLabel = new LabelControl
+            {
+                Text = "Change due:",
+                Location = new Point(415, 12),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(75, 22)
+            };
+            _changeDueLabel = new LabelControl
+            {
+                Text = "0.00",
+                Location = new Point(495, 8),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(100, 22),
+                Appearance = { Font = new Font("Segoe UI", 10, FontStyle.Bold) }
+            };
+            _tenderedEdit.EditValueChanged += (s, e) => UpdateChangeDue();
+            _paymentMethodCombo.SelectedIndexChanged += (s, e) => UpdateChangeDue();
+
+            paymentPanel.Controls.Add(tenderedLabel);
+            paymentPanel.Controls.Add(_tenderedEdit);
+            paymentPanel.Controls.Add(methodLabel);
+            paymentPanel.Controls.Add(_paymentMethodCombo);
+            paymentPanel.Controls.Add(changeLabel);
+            paymentPanel.Controls.Add(_changeDueLabel);
+
             // Bottom buttons
             var buttonPanel = new PanelControl
             {
@@ -370,7 +436,8 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(headerPanel, 0, 0);
             mainLayout.Controls.Add(_detailsGrid, 0, 1);
             mainLayout.Controls.Add(totalPanel, 0, 2);
-            mainLayout.Controls.Add(buttonPanel, 0, 3);
+            mainLayout.Controls.Add(paymentPanel, 0, 3);
+            mainLayout.Controls.Add(buttonPanel, 0, 4);
 
             this.Controls.Add(mainLayout);
             this.Controls.Add(lineButtonsPanel);
@@ -626,6 +693,16 @@ namespace MMNextPOS.WinForms
         {
             decimal total = _lineItems.Sum(l => l.LineTotal);
             _totalLabel.Text = $"Total: {total:C2}";
+            UpdateChangeDue();
+        }
+
+        private void UpdateChangeDue()
+        {
+            if (_tenderedEdit == null || _changeDueLabel == null) return;
+            var total = _lineItems.Sum(l => l.LineTotal);
+            var tendered = (decimal)_tenderedEdit.Value;
+            var change = Math.Max(0m, tendered - total);
+            _changeDueLabel.Text = change.ToString("C2");
         }
 
         private async Task SaveSaleAsync()
@@ -678,8 +755,20 @@ namespace MMNextPOS.WinForms
                     UnitPrice = l.UnitPrice
                 }).ToList();
 
+                // Build payment instruction from the payment panel.
+                var netAmount = _lineItems.Sum(l => l.LineTotal);
+                var tendered = (decimal)_tenderedEdit.Value;
+                var payment = new SalePaymentRequest
+                {
+                    AmountTendered = tendered,
+                    Method = _paymentMethodCombo.Text,
+                    ReferenceNo = null,
+                    Notes = null
+                };
+
                 // Create sale via service
-                var createdSale = await _salesService.CreateSaleAsync(sale, details, CancellationToken);
+                var createdSale = await _salesService.CreateSaleAsync(sale, details, payment, CancellationToken);
+                _lastCompletedSaleId = createdSale.Id;
 
                 // If we had a draft, delete it
                 if (_currentDraft != null)
@@ -688,7 +777,9 @@ namespace MMNextPOS.WinForms
                     _currentDraft = null;
                 }
 
-                ShowInfo($"Sale #{createdSale.Id} created successfully!");
+                ShowInfo($"Sale #{createdSale.Id} created successfully!\n" +
+                         $"Paid: {createdSale.PaidAmount:C2} | Change: {createdSale.ChangeAmount:C2} | " +
+                         $"Outstanding: {createdSale.NetAmount - createdSale.PaidAmount:C2}");
                 _printButton.Enabled = true;
                 this.DialogResult = DialogResult.OK;
             }
