@@ -141,7 +141,7 @@ This replaces the previous “create the foundation” step because the foundati
 **Exit criteria:** Schema initialization is idempotent, transactional workflows roll back correctly, and a representative legacy dataset can be mapped without data loss assumptions.
 
 **Status (2026-09-08): Items 1–4 complete.**
-- Migration/version tracking: `IMigrationRunner` + ordered migrations `000_BaselineSchemaVersions` through `009_AddInvoiceNoToSales` (9 tracked in HEAD `000`–`008`, 10 with `009` in the current working tree) are idempotent, version-tracked, and checksum-verified. The Phase 2 precursors `008_InvoiceSequences` and `009_AddInvoiceNoToSales` are committed at HEAD and the working tree respectively. The 13 `MigrationIdempotenceTests` `[Fact]`s pass against the `000`–`009` chain (version `"009"`, 10 skipped, 0 failed) via a shared xUnit CollectionFixture running a single MySQL testcontainer per test session.
+- Migration/version tracking: `IMigrationRunner` + ordered migrations `000_BaselineSchemaVersions` through `019_SalesMoneyColumns.sql` (20 files, `000`–`019`) are idempotent, version-tracked, and checksum-verified. All 20 migrations are registered in `MigrationRunner.LoadMigrations()`; current chain version is `"019"`.
 - Application tests: count not audited in this pass (needs verification); see `docs/baseline/BUILD-TEST-BASELINE.md`.
 
 ### Phase 2 — Sales MVP Hardening
@@ -160,8 +160,8 @@ This replaces the previous “create the foundation” step because the foundati
   - `ISalesService` now exposes `ProcessReturnAsync`, `VoidSaleAsync`, `RoundLines`, and `AggregateDuplicateLines`; `IStockMovementService`/`StockMovementService` emit `Purchase`/`Return`/`Void` movements.
   - `IInvoiceNumberGenerator` + `DbInvoiceNumberGenerator` + `InvoiceNumberFormat` give atomic per-year numbering, and `IOutstandingService` records `CustomerOutstanding` for credit sales.
 - `IProductRepository.TryDecrementStockAsync` (guarded `UPDATE Products SET StockQuantity = StockQuantity - @Quantity WHERE Id = @Id AND StockQuantity >= @Quantity`, returns affected rows) is present in HEAD.
-- `SalesService.VoidSaleAsync` and `ProcessReturnAsync` are implemented in the **current working tree** (`src/MMNextPOS.Application/Services/SalesService.cs`) and exercised by the extended `SalesServiceTests`; the dedicated MigrationIdempotenceTests assert the `000`–`009` (10-migration) chain. (Note: these two methods are in the working tree; the `009` migration is also in the working tree. Both await commit to HEAD.)
-- Current migration count: **10 migrations (000–009)**, all idempotent, version `"009"`.
+- `SalesService.VoidSaleAsync` and `ProcessReturnAsync` are implemented in `src/MMNextPOS.Application/Services/SalesService.cs` and exercised by the extended `SalesServiceTests`; committed at HEAD `92aec37`. MigrationIdempotenceTests assert the `000`–`019` chain.
+- Current migration count: **20 migrations (000–019)**, all idempotent, version `"019"`.
 - See `docs/baseline/BUILD-TEST-BASELINE.md` and `docs/parity/Sales-Hardening-Parity.md` (to be created) for the scenario catalogue.
 
 ### Phase 2b — Search Parity (REA-verified, approved 2026-11-08)
@@ -178,7 +178,7 @@ Scope: reproduce the legacy app's product-search behavior for cashier workflows.
 Legacy behavior (verified in decompiled source `J:\Project 1\FusionPOS` and `DBScript\updatescript.sql`):
 
 - **Desktop sales screen (in-memory):** `frmSalesEdit.cs` loads all stock once (`stockService.getAllStockInfoForSale()` → `sp_stock_getAllForSale`), binds it to the tile view, and typing sets `gvTileViewStock.FindFilterText`; `bindSearchMethod()` maps `UIUtils.company.SearchMethod` ("Contains"/"StartsWith") to the grid find condition; Enter runs an exact-barcode LINQ match and auto-selects a single hit.
-- **Keyword search (DB, paginated):** `AutoCompleteController.getStocks(startLimit, endLimit, query, deviceSerialNo)` → `getSearchStockInfo` → `sp_stock_searchStockInfo(param_keyword, startLimit, endLimit)`: `WHERE isdeleted=0 AND (stockcode LIKE CONCAT('%',kw,'%') OR stockname LIKE ... OR barcode LIKE ...)` `ORDER BY stockcode LIMIT startLimit,endLimit`.
+- **Keyword search (DB, paginated):** `AutoCompleteController.getStocks(startLimit, endLimit, query, deviceSerialNo)` → `getSearchStockInfo` → `sp_stock_searchStockInfo(param_keyword, startLimit, endLimit)`. The shipped `DBScript\updatescript.sql` (SHA-256 `ba14934f…733e4ce`) redefines this procedure six times; the final definition (~line 68540) wins on a fresh install and adds: `IsActive = 1` filter, `UseOutStock` stock rule, `SearchMethod`-aware LIKE (`Contains` → `%kw%`, `StartsWith` → `kw%`), active discount-price join, and `ORDER BY stockcode LIMIT startLimit,endLimit`. MMNext POS implements the `SearchMethod`-aware LIKE and `IsDeleted`/`IsActive` filtering; `UseOutStock`, discount pricing, and extra columns are documented accepted differences (see `docs/parity/Search-Parity.md`).
 - **Config:** `t_config_company.searchmethod VARCHAR(45)`, default `'Contains'` (`updatescript.sql` ~line 29252/29268).
 
 **Implementation tasks:**

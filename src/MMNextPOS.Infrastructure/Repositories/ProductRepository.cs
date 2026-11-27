@@ -90,9 +90,11 @@ WHERE Id = @ProductId AND StockQuantity >= @Quantity";
             return rows == 1;
         }
 
-        public async Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, string searchMethod = "Contains", CancellationToken cancellationToken = default)
         {
-            var kw = $"%{keyword}%";
+            // "Contains" -> %keyword% ; "StartsWith" -> keyword%
+            var useStartsWith = string.Equals(searchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase);
+            var kw = useStartsWith ? $"{keyword}%" : $"%{keyword}%";
             const string sql = @"
 SELECT * FROM Products
 WHERE IsDeleted = 0

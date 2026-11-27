@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="MMNext POS"
+           Language="1033"
+           Version="2.0.0"
+           Manufacturer="MMNext-Org"
+           UpgradeCode="{1EEDA6ED-5C2C-485F-84E7-C7EF329ADFF8}">
+
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"/>
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of MMNext POS is already installed." />
+
+    <Media Id="1" Cabinet="MMNextPOS.cab" EmbedCab="yes"/>
+
+    <!-- Application directory -->
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder" Name="PFiles">
+        <Directory Id="APPLICATIONFOLDER" Name="MMNext POS">
+          <Directory Id="BINDIR" Name="bin"/>
+          <Directory Id="FONTSDIR" Name="Fonts"/>
+          <Directory Id="LANGUAGESDIR" Name="Languages"/>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" Name="Programs">
+        <Directory Id="MMNextPOSProgramMenu" Name="MMNext POS"/>
+      </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop"/>
+    </Directory>
+
+    <!-- Binaries -->
+    <Component Id="BinFiles" Guid="*" Directory="BINDIR">
+      <File Id="MMNextPOS.WinForms.exe"
+            Name="MMNextPOS.WinForms.exe"
+            DiskId="1"
+            Source="$(var.PublishDir)\MMNextPOS.WinForms.exe"
+            KeyPath="yes"/>
+      <File Id="MMNextPOS.Domain.dll"
+            Name="MMNextPOS.Domain.dll"
+            DiskId="1"
+            Source="$(var.PublishDir)\MMNextPOS.Domain.dll"/>
+      <File Id="MMNextPOS.Infrastructure.dll"
+            Name="MMNextPOS.Infrastructure.dll"
+            DiskId="1"
+            Source="$(var.PublishDir)\MMNextPOS.Infrastructure.dll"/>
+      <File Id="MMNextPOS.Application.dll"
+            Name="MMNextPOS.Application.dll"
+            DiskId="1"
+            Source="$(var.PublishDir)\MMNextPOS.Application.dll"/>
+      <File Id="appsettings.json"
+            Name="appsettings.json"
+            DiskId="1"
+            Source="$(var.PublishDir)\appsettings.json"/>
+    </Component>
+
+    <!-- All DLLs -->
+    <Component Id="DllFiles" Guid="*" Directory="BINDIR">
+      <File Id="BCrypt.Net-Next.dll"
+            Name="BCrypt-Net-Next.dll"
+            DiskId="1"
+            Source="$(var.PublishDir)\BCrypt-Net-Next.dll"/>
+    </Component>
+
+    <!-- Fonts -->
+    <Component Id="FontFiles" Guid="*" Directory="FONTSDIR">
+      <File Id="Pyidaungsu-Regular.ttf"
+            Name="Pyidaungsu-2.5.3_Regular.ttf"
+            DiskId="1"
+            Source="$(var.PublishDir)\Fonts\Pyidaungsu-2.5.3_Regular.ttf"/>
+      <File Id="Pyidaungsu-Bold.ttf"
+            Name="Pyidaungsu-2.5.3_Bold.ttf"
+            DiskId="1"
+            Source="$(var.PublishDir)\Fonts\Pyidaungsu-2.5.3_Bold.ttf"/>
+      <File Id="Pyidaungsu-Numbers.ttf"
+            Name="Pyidaungsu-2.5.3_Numbers.ttf"
+            DiskId="1"
+            Source="$(var.PublishDir)\Fonts\Pyidaungsu-2.5.3_Numbers.ttf"/>
+    </Component>
+
+    <!-- Start Menu shortcut -->
+    <Component Id="StartMenuShortcut" Guid="*" Directory="MMNextPOSProgramMenu">
+      <Shortcut Id="StartMenuShortcut"
+                Name="MMNext POS"
+                Description="MMNext POS Point-of-Sale Application"
+                Target="[APPLICATIONFOLDER]MMNextPOS.WinForms.exe"
+                WorkingDirectory="APPLICATIONFOLDER"/>
+      <RemoveFolder Id="MMNextPOSProgramMenu" On="uninstall"/>
+      <RegistryValue Root="HKCU"
+                     Key="Software\MMNext-Org\MMNext POS"
+                     Name="installed"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes"/>
+    </Component>
+
+    <!-- Desktop shortcut -->
+    <Component Id="DesktopShortcut" Guid="*" Directory="DesktopFolder">
+      <Shortcut Id="DesktopShortcut"
+                Name="MMNext POS"
+                Description="MMNext POS Point-of-Sale Application"
+                Target="[APPLICATIONFOLDER]MMNextPOS.WinForms.exe"
+                WorkingDirectory="APPLICATIONFOLDER"/>
+    </Component>
+
+    <Feature Id="MainFeature"
+             Title="MMNext POS"
+             Description="MMNext POS Point-of-Sale Application"
+             Display="expand"
+             Level="1"
+             Absent="disallow">
+      <ComponentRef Id="BinFiles"/>
+      <ComponentRef Id="DllFiles"/>
+      <ComponentRef Id="FontFiles"/>
+      <ComponentRef Id="StartMenuShortcut"/>
+      <ComponentRef Id="DesktopShortcut"/>
+    </Feature>
+
+  </Product>
+</Wix>

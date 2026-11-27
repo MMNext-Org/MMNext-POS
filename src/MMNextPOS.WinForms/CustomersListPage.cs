@@ -21,9 +21,12 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public partial class CustomersListPage : ListPage<Customer, ICustomerService>
     {
-        public CustomersListPage(ICustomerService service, IServiceProvider serviceProvider)
+        private readonly ISalesService _salesService;
+
+        public CustomersListPage(ICustomerService service, ISalesService salesService, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
         {
+            _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
         }
 
         /// <summary>
@@ -67,6 +70,7 @@ namespace MMNextPOS.WinForms
         protected override async Task OnNewAsync()
         {
             using var dialog = _serviceProvider.GetRequiredService<CustomerEditForm>();
+            dialog.SalesService = _salesService;
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 var entity = new Customer();
@@ -79,6 +83,7 @@ namespace MMNextPOS.WinForms
         protected override async Task OnEditAsync(Customer entity)
         {
             using var dialog = _serviceProvider.GetRequiredService<CustomerEditForm>();
+            dialog.SalesService = _salesService;
             dialog.LoadEntityData(entity);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {

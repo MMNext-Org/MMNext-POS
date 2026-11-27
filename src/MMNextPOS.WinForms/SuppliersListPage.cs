@@ -19,9 +19,12 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public partial class SuppliersListPage : ListPage<Supplier, ISupplierService>
     {
-        public SuppliersListPage(ISupplierService service, IServiceProvider serviceProvider)
+        private readonly IPurchaseService _purchaseService;
+
+        public SuppliersListPage(ISupplierService service, IPurchaseService purchaseService, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
         {
+            _purchaseService = purchaseService ?? throw new ArgumentNullException(nameof(purchaseService));
         }
 
         /// <summary>
@@ -70,6 +73,7 @@ namespace MMNextPOS.WinForms
         protected override async Task OnNewAsync()
         {
             using var dialog = _serviceProvider.GetRequiredService<SupplierEditForm>();
+            dialog.PurchaseService = _purchaseService;
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 var entity = new Supplier();
@@ -82,6 +86,7 @@ namespace MMNextPOS.WinForms
         protected override async Task OnEditAsync(Supplier entity)
         {
             using var dialog = _serviceProvider.GetRequiredService<SupplierEditForm>();
+            dialog.PurchaseService = _purchaseService;
             dialog.LoadEntityData(entity);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {

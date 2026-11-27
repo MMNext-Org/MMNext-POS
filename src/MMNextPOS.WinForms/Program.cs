@@ -116,8 +116,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<PaymentsListPage>();
 
                     // Edit forms resolved via IServiceProvider from list pages
-                    services.AddTransient<CategoryEditForm>();
-                    services.AddTransient<CompanyEditForm>();
+                    services.AddTransient<CategoryEditForm>(); services.AddTransient<CompanyEditForm>();
                     services.AddTransient<ProductEditForm>();
                     services.AddTransient<StockEntryForm>();
                     services.AddTransient<StockIssueForm>();
@@ -144,6 +143,35 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<ThemeEditForm>();
                     services.AddTransient<UnitEditForm>();
                     services.AddTransient<UserEditForm>();
+
+                    // Import dialogs
+                    services.AddTransient<CustomerImportDialog>();
+                    services.AddTransient<SupplierImportDialog>();
+
+                    // Dashboards
+                    services.AddTransient<QuickSummaryDashboardPage>();
+                    services.AddTransient<DataViewDashboardPage>();
+                    services.AddTransient<FinancialViewDashboardPage>();
+                    services.AddTransient<DashboardWidgetsListPage>();
+                    services.AddTransient<DashboardWidgetEditForm>();
+
+                    // Printers
+                    services.AddTransient<PrinterSettingsListPage>();
+                    services.AddTransient<PrinterSettingEditForm>();
+
+                    // Inventory & menu registers
+                    services.AddTransient<SerialNumbersListPage>();
+                    services.AddTransient<SalePriceHistoryListPage>();
+                    services.AddTransient<MenuRolesListPage>();
+                    services.AddTransient<MenuRoleEditForm>();
+
+                    // Starman multi-site
+                    services.AddTransient<RemoteWarehousesListPage>();
+                    services.AddTransient<RemoteWarehouseEditForm>();
+                    services.AddTransient<StarStockTransfersReceivedListPage>();
+                    services.AddTransient<StarStockTransferReceivedEditForm>();
+                    services.AddTransient<StarSalePriceTransfersListPage>();
+                    services.AddTransient<StarSalePriceTransferEditForm>();
 
                     // Build provider
                     using var serviceProvider = services.BuildServiceProvider();

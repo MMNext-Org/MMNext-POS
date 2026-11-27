@@ -144,3 +144,62 @@ jobs:
           name: infrastructure-test-results
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Job 3: WiX MSI Installer (Windows)
+  #
+  # Builds the WiX v3.14 setup project (installer/MMNextPOS_Setup.wixproj) and
+  # publishes the resulting .msi as a workflow artifact. Runs on Windows because
+  # WiX Toolset v3.14 (candle.exe / light.exe) is Windows-only.
+  #
+  # Depends on nothing; builds the WinForms project itself since the .wixproj
+  # BeforeBuild target requires bin\Release\net8.0-windows\MMNextPOS.WinForms.exe.
+  # ─────────────────────────────────────────────────────────────────────────────
+  msi-installer:
+    name: WiX MSI Installer (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CONFIGURATION: Release
+      WIX_VERSION: 3.14
+      WIX_INSTALLER_URL: https://github.com/wixtoolset/wix3/releases/download/wix314rtm/wix314.exe
+      WIX_INSTALLER_PATH: ${{ runner.temp }}\wix314.exe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8.0.x
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Download WiX Toolset v3.14 installer
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri ${{ env.WIX_INSTALLER_URL }} -OutFile ${{ env.WIX_INSTALLER_PATH }}
+
+      - name: Install WiX Toolset v3.14 (silent)
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath ${{ env.WIX_INSTALLER_PATH }} -ArgumentList '/install /quiet /norestart' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { exit $proc.ExitCode }
+
+      - name: Build WinForms project (produces exe for WiX BeforeBuild check)
+        shell: pwsh
+        run: |
+          $null = New-Item -ItemType Directory -Force -Path "$env:APPDATA\DevExpress"
+          Set-Content -Path "$env:APPDATA\DevExpress\DevExpress_License.txt" -Value "evaluation"
+          dotnet build src/MMNextPOS.WinForms/MMNextPOS.WinForms.csproj --configuration ${{ env.DOTNET_CONFIGURATION }} -p:DevExpressLicenseKey=evaluation
+
+      - name: Build WiX MSI
+        shell: pwsh
+        run: |
+          dotnet msbuild installer/MMNextPOS_Setup.wixproj /p:Configuration=${{ env.DOTNET_CONFIGURATION }} /p:Platform=x64
+
+      - name: Upload MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MMNextPOS-Setup-MSI
+          path: installer/MMNextPOS_Setup.msi
+          if-no-files-found: error

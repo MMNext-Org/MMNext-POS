@@ -51,6 +51,8 @@ namespace MMNextPOS.WinForms
         private System.Windows.Forms.Timer _searchDebounceTimer = null!;
         private string _lastSearchText = string.Empty;
         private string _searchMethod = "Contains";
+        // Suppresses ApplyInMemoryProductFilter while we programmatically clear the editor.
+        private bool _suppressSearch;
 
         // Current draft being displayed
         private SaleTemp? _currentDraft = null;
@@ -181,7 +183,11 @@ namespace MMNextPOS.WinForms
             };
             _productLookup.Properties.Columns.Add(new LookUpColumnInfo("Name", "Product"));
             _productLookup.Properties.Columns.Add(new LookUpColumnInfo("Sku", "SKU"));
-            _productLookup.EditValueChanged += (s, e) => RestartSearchDebounce();
+            _productLookup.TextChanged += (s, e) =>
+            {
+                if (_suppressSearch) return;
+                RestartSearchDebounce();
+            };
 
             headerPanel.Controls.Add(productLabel);
             headerPanel.Controls.Add(_productLookup);
@@ -317,8 +323,10 @@ namespace MMNextPOS.WinForms
                 var customers = await _customerService.GetAllAsync(CancellationToken);
                 _customerLookup.Properties.DataSource = customers;
 
-                // Load products for reference
-                _allProducts = (await _productService.GetAllAsync(CancellationToken)).ToList();
+                // Load products for reference (active only, so memory filter matches DB search)
+                _allProducts = (await _productService.GetAllAsync(CancellationToken))
+                    .Where(p => p.IsActive)
+                    .ToList();
                 BindProductLookup();
 
                 // Load company search method preference
@@ -506,7 +514,7 @@ namespace MMNextPOS.WinForms
 
         private void ApplyInMemoryProductFilter()
         {
-            var text = _productLookup.EditValue?.ToString()?.Trim() ?? string.Empty;
+            var text = _productLookup.Text?.Trim() ?? string.Empty;
             if (text == _lastSearchText) return;
             _lastSearchText = text;
 
@@ -540,7 +548,7 @@ namespace MMNextPOS.WinForms
 
         private async Task AddProductLineAsync()
         {
-            var searchText = _productLookup.EditValue?.ToString()?.Trim();
+            var searchText = _productLookup.Text?.Trim();
             if (string.IsNullOrEmpty(searchText)) return;
 
             // Exact barcode match
@@ -548,7 +556,7 @@ namespace MMNextPOS.WinForms
             if (barcodeMatch != null)
             {
                 AddProductToLine(barcodeMatch);
-                _productLookup.EditValue = null;
+                ClearProductLookup();
                 return;
             }
 
@@ -578,16 +586,30 @@ namespace MMNextPOS.WinForms
             }
 
             AddProductToLine(matches[0]);
+            ClearProductLookup();
+        }
+
+        /// <summary>
+        /// Clears the product lookup editor without triggering the debounced in-memory filter.
+        /// </summary>
+        private void ClearProductLookup()
+        {
+            _searchDebounceTimer.Stop();
+            _suppressSearch = true;
             _productLookup.EditValue = null;
+            _productLookup.Text = string.Empty;
+            _suppressSearch = false;
+            _lastSearchText = string.Empty;
+            _productLookup.Properties.DataSource = _allProducts;
         }
 
         private async Task SearchAllProductsAsync()
         {
-            var keyword = _productLookup.EditValue?.ToString()?.Trim();
+            var keyword = _productLookup.Text?.Trim();
             try
             {
                 SetWaitCursor(true);
-                var results = await _productService.SearchAsync(keyword ?? string.Empty, 0, 50, CancellationToken);
+                var results = await _productService.SearchAsync(keyword ?? string.Empty, 0, 50, _searchMethod, CancellationToken);
                 if (!results.Any())
                 {
                     ShowInfo("No products found.");

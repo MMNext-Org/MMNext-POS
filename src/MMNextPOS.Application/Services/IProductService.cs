@@ -15,9 +15,10 @@ namespace MMNextPOS.Application.Services
 
         /// <summary>
         /// Search products by keyword across Sku, Name, and Barcode.
-        /// Empty or whitespace keyword falls back to all active, non-deleted products.
+        /// <paramref name="searchMethod"/> is "Contains" (default) or "StartsWith" and
+        /// controls whether the keyword matches anywhere or only at the start.
         /// </summary>
-        Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<Product>> SearchAsync(string keyword, int skip, int take, string searchMethod = "Contains", CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get a single product by exact barcode match.

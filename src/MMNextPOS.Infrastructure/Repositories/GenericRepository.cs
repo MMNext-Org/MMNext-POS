@@ -197,7 +197,7 @@ namespace MMNextPOS.Infrastructure.Repositories
             {
                 Items = result.AsList(),
                 TotalCount = totalCount,
-                Page = page,
+                PageIndex = page,
                 PageSize = pageSize
             };
         }

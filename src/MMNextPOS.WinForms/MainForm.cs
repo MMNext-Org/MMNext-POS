@@ -104,6 +104,25 @@ namespace MMNextPOS.WinForms
         private JournalVouchersListPage _journalVouchersListPage = null!;
         private PaymentsListPage _paymentsListPage = null!;
 
+        // Dashboards
+        private QuickSummaryDashboardPage _quickSummaryDashboardPage = null!;
+        private DataViewDashboardPage _dataViewDashboardPage = null!;
+        private FinancialViewDashboardPage _financialViewDashboardPage = null!;
+        private DashboardWidgetsListPage _dashboardWidgetsListPage = null!;
+
+        // Printers
+        private PrinterSettingsListPage _printerSettingsListPage = null!;
+
+        // Inventory & menu registers
+        private SerialNumbersListPage _serialNumbersListPage = null!;
+        private SalePriceHistoryListPage _salePriceHistoryListPage = null!;
+        private MenuRolesListPage _menuRolesListPage = null!;
+
+        // Starman multi-site
+        private RemoteWarehousesListPage _remoteWarehousesListPage = null!;
+        private StarStockTransfersReceivedListPage _starStockTransfersReceivedListPage = null!;
+        private StarSalePriceTransfersListPage _starSalePriceTransfersListPage = null!;
+
         private ReportsViewerForm _reportsViewerForm = null!;
 
         // Navigation
@@ -297,7 +316,7 @@ namespace MMNextPOS.WinForms
         {
             // Core modules
             _productsListPage = new ProductsListPage(_productService, _serviceProvider);
-            _customersListPage = new CustomersListPage(_customerService, _serviceProvider);
+            _customersListPage = new CustomersListPage(_customerService, _salesService, _serviceProvider);
             _salesListPage = new SalesListPage(_salesService, _saleTempService, _serviceProvider);
             _outstandingListPage = new OutstandingListPage(_outstandingService, _serviceProvider, _supplierService, _customerService);
 
@@ -314,7 +333,7 @@ namespace MMNextPOS.WinForms
             _rolesListPage = new RolesListPage(_roleService, _serviceProvider);
             _reportMenusListPage = new ReportMenusListPage(_reportMenusService, _serviceProvider);
             _emailSettingsListPage = new EmailSettingsListPage(_emailSettingService, _serviceProvider);
-            _suppliersListPage = new SuppliersListPage(_supplierService, _serviceProvider);
+            _suppliersListPage = new SuppliersListPage(_supplierService, _purchaseService, _serviceProvider);
             _themesListPage = new ThemesListPage(_themeService, _serviceProvider);
             _languagesListPage = new LanguagesListPage(_languageService, _serviceProvider);
 
@@ -330,6 +349,22 @@ namespace MMNextPOS.WinForms
             _expenseTypesListPage = new ExpenseTypesListPage(_expenseTypeService, _serviceProvider);
             _journalVouchersListPage = _serviceProvider.GetRequiredService<JournalVouchersListPage>();
             _paymentsListPage = new PaymentsListPage(_paymentService, _serviceProvider);
+
+            // Dashboards
+            _quickSummaryDashboardPage = new QuickSummaryDashboardPage(
+                _salesService, _productService, _outstandingService, _customerService, _supplierService);
+            _dataViewDashboardPage = new DataViewDashboardPage(
+                _salesService, _purchaseService, _expenseService, _productService, _customerService, _supplierService);
+            _financialViewDashboardPage = new FinancialViewDashboardPage(
+                _salesService, _purchaseService, _expenseService, _outstandingService, _customerService, _supplierService);
+            _dashboardWidgetsListPage = _serviceProvider.GetRequiredService<DashboardWidgetsListPage>();
+            _printerSettingsListPage = _serviceProvider.GetRequiredService<PrinterSettingsListPage>();
+            _serialNumbersListPage = _serviceProvider.GetRequiredService<SerialNumbersListPage>();
+            _salePriceHistoryListPage = _serviceProvider.GetRequiredService<SalePriceHistoryListPage>();
+            _menuRolesListPage = _serviceProvider.GetRequiredService<MenuRolesListPage>();
+            _remoteWarehousesListPage = _serviceProvider.GetRequiredService<RemoteWarehousesListPage>();
+            _starStockTransfersReceivedListPage = _serviceProvider.GetRequiredService<StarStockTransfersReceivedListPage>();
+            _starSalePriceTransfersListPage = _serviceProvider.GetRequiredService<StarSalePriceTransfersListPage>();
 
             // Reports
             _reportsViewerForm = new ReportsViewerForm(_reportService, _serviceProvider);
@@ -376,6 +411,9 @@ namespace MMNextPOS.WinForms
             // Products - visible to all roles
             AddNavigationPage("Products", _productsListPage);
 
+            // Dashboards - visible to all roles
+            AddNavigationPage("Dashboard", _quickSummaryDashboardPage);
+
             // Customers - visible to all roles
             AddNavigationPage("Customers", _customersListPage);
 
@@ -411,6 +449,14 @@ namespace MMNextPOS.WinForms
             if (isAdmin || isManager)
             {
                 AddNavigationPage("Outstanding", _outstandingListPage);
+                AddNavigationPage("Data View", _dataViewDashboardPage);
+                AddNavigationPage("Financial View", _financialViewDashboardPage);
+            }
+
+            // Dashboard widget configuration - Admin only
+            if (isAdmin)
+            {
+                AddNavigationPage("Dashboard Widgets", _dashboardWidgetsListPage);
             }
 
             // ============ MASTER DATA ============
@@ -436,7 +482,9 @@ namespace MMNextPOS.WinForms
                 AddNavigationPage("Roles", _rolesListPage);
                 AddNavigationPage("Themes", _themesListPage);
                 AddNavigationPage("Languages", _languagesListPage);
+                AddNavigationPage("Printers", _printerSettingsListPage);
                 AddNavigationPage("Report Menus", _reportMenusListPage);
+                AddNavigationPage("Menu Permissions", _menuRolesListPage);
                 AddNavigationPage("Email Settings", _emailSettingsListPage);
                 AddNavigationPage("Backups", _backupsListPage);
                 AddNavigationPage("Data Migrations", _migrationsListPage);
@@ -460,6 +508,8 @@ namespace MMNextPOS.WinForms
                 AddNavigationPage("Purchases", _purchasesListPage);
                 AddNavigationPage("Purchase Returns", _purchaseReturnsListPage);
                 AddNavigationPage("Stock Movements", _stockMovementsListPage);
+                AddNavigationPage("Serial Numbers", _serialNumbersListPage);
+                AddNavigationPage("Sale Price History", _salePriceHistoryListPage);
                 AddNavigationPage("Assemblies (BOM)", _assembliesListPage);
                 AddNavigationPage("Stock Transfers", _stockTransfersListPage);
                 AddNavigationPage("Expenses", _expensesListPage);
@@ -472,6 +522,22 @@ namespace MMNextPOS.WinForms
             {
                 AddNavigationPage("Stock Movements", _stockMovementsListPage);
                 AddNavigationPage("Stock Transfers", _stockTransfersListPage);
+            }
+
+            // Starman multi-site transfers — Admin and Warehouse roles
+            if (isAdmin || isWarehouse)
+            {
+                _starStockTransfersReceivedListPage.AddWorkflowButtons();
+                _starSalePriceTransfersListPage.AddWorkflowButtons();
+
+                AddNavigationPage("Received Transfers", _starStockTransfersReceivedListPage);
+                AddNavigationPage("Sale Price Transfers", _starSalePriceTransfersListPage);
+            }
+
+            // Remote warehouse registrations — Admin only
+            if (isAdmin)
+            {
+                AddNavigationPage("Remote Warehouses", _remoteWarehousesListPage);
             }
 
             // Select first page by default

@@ -78,6 +78,8 @@ namespace MMNextPOS.Application
             services.AddScoped<IReportMenusRepository, ReportMenusRepository>();
             services.AddScoped<IThemeRepository, ThemeRepository>();
             services.AddScoped<ILanguageRepository, LanguageRepository>();
+            services.AddScoped<IPrinterSettingRepository, PrinterSettingRepository>();
+            services.AddScoped<IRemoteWarehouseRepository, RemoteWarehouseRepository>();
             services.AddScoped<IChangeDateLogRepository, ChangeDateLogRepository>();
             services.AddScoped<ICustomerOutstandingRepository, CustomerOutstandingRepository>();
             services.AddScoped<ISupplierOutstandingRepository, SupplierOutstandingRepository>();
@@ -145,6 +147,9 @@ namespace MMNextPOS.Application
             // Theme & Language services
             services.AddScoped<Services.IThemeService, Services.ThemeService>();
             services.AddScoped<Services.ILanguageService, Services.LanguageService>();
+            services.AddScoped<Services.IPrinterSettingService, Services.PrinterSettingService>();
+            services.AddScoped<Services.ISalePriceHistoryService, Services.SalePriceHistoryService>();
+            services.AddScoped<Services.IRemoteWarehouseService, Services.RemoteWarehouseService>();
             services.AddSingleton<Services.ITranslationService, Services.TranslationService>();
 
             // Receipt/Voucher services
