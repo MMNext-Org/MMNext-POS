@@ -47,7 +47,7 @@ namespace MMNextPOS.WinForms.Reports
 
             var headerBand = new ReportHeaderBand { HeightF = 180 };
             var detailBand = new DetailBand { HeightF = 25 };
-            var footerBand = new ReportFooterBand { HeightF = 110 };
+            var footerBand = new ReportFooterBand { HeightF = 300 };
 
             Bands.Add(headerBand);
             Bands.Add(detailBand);
@@ -262,7 +262,7 @@ namespace MMNextPOS.WinForms.Reports
 
             _totalLabel = new XRLabel
             {
-                Text = $"{_translationService.GetText("Total")}: ",
+                Text = "Gross sale: ",
                 Font = _translationService.CurrentLanguage == LanguageType.Myanmar
                     ? FontHelper.CreateMyanmarFontBold(10)
                     : new Font("Segoe UI", 10, FontStyle.Bold),
@@ -273,22 +273,37 @@ namespace MMNextPOS.WinForms.Reports
             band.Controls.Add(_totalLabel);
             yPos += 22;
 
-            _paidLabel = new XRLabel
-            {
-                Text = $"{_translationService.GetText("Paid")}: ",
-                Font = _translationService.CurrentLanguage == LanguageType.Myanmar
-                    ? FontHelper.CreateMyanmarFont(8)
-                    : new Font("Segoe UI", 8),
-                LocationF = new PointF(0, yPos),
-                SizeF = new SizeF(280, 17),
-                TextAlignment = TextAlignment.MiddleRight
-            };
-            band.Controls.Add(_paidLabel);
+            _returnAmountLabel = CreateFooterLabel("Returns: ", yPos);
+            band.Controls.Add(_returnAmountLabel);
+            yPos += 17;
+
+            _netSaleLabel = CreateFooterLabel("Net sale: ", yPos, bold: true);
+            band.Controls.Add(_netSaleLabel);
+            yPos += 17;
+
+            _originalReceivedLabel = CreateFooterLabel("Originally received: ", yPos);
+            band.Controls.Add(_originalReceivedLabel);
+            yPos += 17;
+
+            _reversedLabel = CreateFooterLabel("Reversed (ledger only; no external refund): ", yPos, small: true);
+            band.Controls.Add(_reversedLabel);
+            yPos += 17;
+
+            _netPaidLabel = CreateFooterLabel("Net paid: ", yPos, bold: true);
+            band.Controls.Add(_netPaidLabel);
+            yPos += 17;
+
+            _balanceDueLabel = CreateFooterLabel("Balance due: ", yPos, bold: true, color: Color.FromArgb(200, 80, 80));
+            band.Controls.Add(_balanceDueLabel);
+            yPos += 17;
+
+            _saleStatusLabel = CreateFooterLabel("Sale status: ", yPos, bold: true);
+            band.Controls.Add(_saleStatusLabel);
             yPos += 17;
 
             _changeLabel = new XRLabel
             {
-                Text = $"{_translationService.GetText("Change")}: ",
+                Text = "Original change: ",
                 Font = _translationService.CurrentLanguage == LanguageType.Myanmar
                     ? FontHelper.CreateMyanmarFont(8)
                     : new Font("Segoe UI", 8),
@@ -297,6 +312,7 @@ namespace MMNextPOS.WinForms.Reports
                 TextAlignment = TextAlignment.MiddleRight
             };
             band.Controls.Add(_changeLabel);
+            yPos += 17;
             yPos += 10;
 
             var sep2 = new XRLine
@@ -339,7 +355,13 @@ namespace MMNextPOS.WinForms.Reports
         private XRLabel _discountLabel = null!;
         private XRLabel _taxLabel = null!;
         private XRLabel _totalLabel = null!;
-        private XRLabel _paidLabel = null!;
+        private XRLabel _returnAmountLabel = null!;
+        private XRLabel _netSaleLabel = null!;
+        private XRLabel _originalReceivedLabel = null!;
+        private XRLabel _reversedLabel = null!;
+        private XRLabel _netPaidLabel = null!;
+        private XRLabel _balanceDueLabel = null!;
+        private XRLabel _saleStatusLabel = null!;
         private XRLabel _changeLabel = null!;
 
         private Sale? _currentSale;
@@ -354,16 +376,19 @@ namespace MMNextPOS.WinForms.Reports
             _saleCodeLabel.Text = $"{_translationService.GetText("ReceiptNo")}: {_currentSale.Id}";
             _dateLabel.Text = $"{_translationService.GetText("Date")}: {FormatDateTime(_currentSale.SaleDate)}";
 
-            var customer = _currentSale.CustomerId > 0
-                ? await _customerService!.GetByIdAsync(_currentSale.CustomerId, cancellationToken)
+            var customer = _currentSale.CustomerId is > 0
+                ? await _customerService!.GetByIdAsync(_currentSale.CustomerId.Value, cancellationToken)
                 : null;
 
             var custName = customer?.Name ?? "Walk-in";
             _customerLabel.Text = $"{_translationService.GetText("Customer")}: {custName}";
 
-            _cashierLabel.Text = $"{_translationService.GetText("Advance")}: User #{_currentSale.Id}";
+            _cashierLabel.Text = "Cashier: Not recorded";
 
             _saleDetails = (await _salesService.GetSaleDetailsAsync(_currentSale.Id, cancellationToken)).ToList();
+            while (_detailTable.Rows.Count > 0)
+                _detailTable.Rows.RemoveAt(0);
+
             foreach (var detail in _saleDetails)
             {
                 var product = await _productService!.GetByIdAsync(detail.ProductId, cancellationToken);
@@ -375,33 +400,57 @@ namespace MMNextPOS.WinForms.Reports
                     ? FontHelper.CreateMyanmarFont(8)
                     : new Font("Segoe UI", 8);
 
-                var cell0 = new XRTableCell { Text = detail.Quantity.ToString(), Font = font, TextAlignment = TextAlignment.MiddleCenter };
-                var cell1 = new XRTableCell { Text = prodName, Font = font, TextAlignment = TextAlignment.MiddleLeft };
-                var cell2 = new XRTableCell { Text = detail.Quantity.ToString(), Font = font, TextAlignment = TextAlignment.MiddleCenter };
-                var cell3 = new XRTableCell { Text = FormatCurrency(detail.UnitPrice), Font = font, TextAlignment = TextAlignment.MiddleRight };
-                var cell4 = new XRTableCell { Text = FormatCurrency(detail.DiscountAmount), Font = font, TextAlignment = TextAlignment.MiddleRight };
-                var cell5 = new XRTableCell { Text = FormatCurrency(detail.TaxAmount), Font = font, TextAlignment = TextAlignment.MiddleRight };
-                var cell6 = new XRTableCell { Text = FormatCurrency(detail.Quantity * detail.UnitPrice - detail.DiscountAmount + detail.TaxAmount), Font = font, TextAlignment = TextAlignment.MiddleRight };
+                var lineTotal = detail.Quantity * detail.UnitPrice - detail.DiscountAmount + detail.TaxAmount;
+                var cell0 = new XRTableCell { Text = prodName, Font = font, TextAlignment = TextAlignment.MiddleLeft };
+                var cell1 = new XRTableCell { Text = detail.Quantity.ToString(), Font = font, TextAlignment = TextAlignment.MiddleCenter };
+                var cell2 = new XRTableCell { Text = FormatCurrency(detail.UnitPrice), Font = font, TextAlignment = TextAlignment.MiddleRight };
+                var cell3 = new XRTableCell { Text = FormatCurrency(lineTotal), Font = font, TextAlignment = TextAlignment.MiddleRight };
 
                 row.Cells.Add(cell0);
                 row.Cells.Add(cell1);
                 row.Cells.Add(cell2);
                 row.Cells.Add(cell3);
-                row.Cells.Add(cell4);
-                row.Cells.Add(cell5);
-                row.Cells.Add(cell6);
                 _detailTable.Rows.Add(row);
             }
 
             var subtotal = _saleDetails.Sum(d => d.Quantity * d.UnitPrice);
             var discount = _saleDetails.Sum(d => d.DiscountAmount);
             var tax = _saleDetails.Sum(d => d.TaxAmount);
-            var total = subtotal - discount + tax;
-
-            _subtotalLabel.Text = $"{_translationService.GetText("Total")}: {FormatCurrency(subtotal)}";
+            _subtotalLabel.Text = $"Subtotal: {FormatCurrency(subtotal)}";
             _discountLabel.Text = $"{_translationService.GetText("Discount")}: {FormatCurrency(discount)}";
             _taxLabel.Text = $"{_translationService.GetText("Tax")}: {FormatCurrency(tax)}";
-            _totalLabel.Text = $"{_translationService.GetText("Total")}: {FormatCurrency(total)}";
+
+            var paymentHistory = await _salesService.GetPaymentHistoryBySaleAsync(_currentSale.Id, cancellationToken);
+            var invoices = await _salesService.GetInvoicesBySaleAsync(_currentSale.Id, cancellationToken);
+            var returns = await _salesService.GetSalesReturnsBySaleAsync(_currentSale.Id, cancellationToken);
+            var financialSummary = SaleFinancialSummaryCalculator.Calculate(_currentSale, invoices, returns, paymentHistory);
+            var changeDue = await _salesService.GetSaleChangeDueAsync(_currentSale.Id, cancellationToken) ?? 0m;
+            _totalLabel.Text = $"Gross sale: {FormatCurrency(financialSummary.GrossSale)}";
+            _returnAmountLabel.Text = $"Returns: {FormatCurrency(financialSummary.ReturnedAmount)}";
+            _netSaleLabel.Text = $"Net sale: {FormatCurrency(financialSummary.NetSale)}";
+            _originalReceivedLabel.Text = $"Originally received: {FormatCurrency(financialSummary.AmountReceived)}";
+            _reversedLabel.Text = $"Reversed (ledger only; no external refund): {FormatCurrency(financialSummary.AmountReversed)}";
+            _netPaidLabel.Text = $"Net paid: {FormatCurrency(financialSummary.NetPaid)}";
+            _balanceDueLabel.Text = $"Balance due: {FormatCurrency(financialSummary.BalanceDue)}";
+            _saleStatusLabel.Text = $"Sale status: {financialSummary.SaleStatus}";
+            _changeLabel.Text = $"Original change: {FormatCurrency(changeDue)}";
+        }
+
+        private XRLabel CreateFooterLabel(string text, float yPosition, bool bold = false, bool small = false, Color? color = null)
+        {
+            var fontSize = small ? 7 : 8;
+            var font = _translationService.CurrentLanguage == LanguageType.Myanmar
+                ? (bold ? FontHelper.CreateMyanmarFontBold(fontSize) : FontHelper.CreateMyanmarFont(fontSize))
+                : new Font("Segoe UI", fontSize, bold ? FontStyle.Bold : FontStyle.Regular);
+            return new XRLabel
+            {
+                Text = text,
+                Font = font,
+                ForeColor = color ?? Color.Black,
+                LocationF = new PointF(0, yPosition),
+                SizeF = new SizeF(280, 17),
+                TextAlignment = TextAlignment.MiddleRight
+            };
         }
 
         public async Task<byte[]> GenerateReceiptAsync(int saleId, CancellationToken cancellationToken = default)

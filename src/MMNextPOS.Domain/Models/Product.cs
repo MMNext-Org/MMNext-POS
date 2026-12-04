@@ -48,7 +48,7 @@ namespace MMNextPOS.Domain.Models
         public int StockQuantity { get; set; }
 
         /// <summary>
-        /// Minimum stock alert level. When stock falls below this value,
+        /// Minimum stock alert level. When stock reaches or falls below this value,
         /// the product is considered low stock and alerts are triggered.
         /// </summary>
         public int? MinStockAlertLevel { get; set; }

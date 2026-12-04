@@ -23,6 +23,8 @@ namespace MMNextPOS.WinForms
         public ProductsListPage(IProductService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
         {
+            // Products retain sales history; use the Active field to stop sales rather than a no-op delete.
+            _deleteButton.Visible = false;
         }
 
         protected override string GetPageTitle() => "Products";
@@ -46,16 +48,65 @@ namespace MMNextPOS.WinForms
             return await _service.GetAllAsync(cancellationToken);
         }
 
-        protected override Task OnEditAsync(Product entity)
+        protected override IQueryable<Product> ApplySearchFilter(IQueryable<Product> query, string searchText)
         {
-            // Edit handled by derived forms
-            return Task.CompletedTask;
+            return ProductCatalogSearch.Apply(query, searchText);
+        }
+
+        protected override async Task OnNewAsync()
+        {
+            var product = new Product { StockQuantity = 0, IsActive = true };
+            using var form = new ProductEditForm(product);
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            form.SaveEntityData(product);
+            var saved = false;
+            await RunAsync(async cancellationToken =>
+            {
+                await _service.AddAsync(product, cancellationToken);
+                saved = true;
+            });
+            if (saved)
+                await LoadAsync();
+        }
+
+        protected override async Task OnEditAsync(Product entity)
+        {
+            Product? product = null;
+            var loaded = false;
+            await RunAsync(async cancellationToken =>
+            {
+                product = await _service.GetByIdAsync(entity.Id, cancellationToken);
+                loaded = true;
+            });
+            if (!loaded)
+                return;
+            if (product == null)
+            {
+                ShowError($"Product {entity.Id} no longer exists.");
+                return;
+            }
+
+            using var form = new ProductEditForm(product);
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            form.SaveEntityData(product);
+            var saved = false;
+            await RunAsync(async cancellationToken =>
+            {
+                await _service.UpdateAsync(product, cancellationToken);
+                saved = true;
+            });
+            if (saved)
+                await LoadAsync();
         }
 
         protected override Task DeleteAsync(int id, CancellationToken cancellationToken)
         {
-            // Delete handled by derived forms
-            return Task.CompletedTask;
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new NotSupportedException("Products are deactivated through the Active field to preserve sales history.");
         }
     }
 }

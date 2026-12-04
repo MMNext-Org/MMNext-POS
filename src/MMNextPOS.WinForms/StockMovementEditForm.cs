@@ -37,11 +37,15 @@ namespace MMNextPOS.WinForms
         private CheckEdit _isActiveCheck = null!;
         private MemoEdit _notesEdit = null!;
         private LabelControl _availableStockLabel = null!;
+        private GridControl _detailGrid = null!;
 
         // Data
         private StockMovement _movement = null!;
         private bool _isNew = true;
-        private List<StockMovementDetailViewModel> _detailLines = new();
+        private bool _detailsLoaded;
+        private bool _referenceDataLoaded;
+        private readonly List<Product> _availableProducts = new();
+        private readonly BindingList<StockMovementDetailViewModel> _detailLines = new();
 
         public StockMovementEditForm()
             : this(null, null, null, null, new StockMovement()) { }
@@ -67,7 +71,7 @@ namespace MMNextPOS.WinForms
         private void InitializeComponent()
         {
             this.Text = _isNew ? "New Stock Movement" : "Edit Stock Movement";
-            this.Size = new Size(700, 550);
+            this.Size = new Size(900, 700);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -85,9 +89,10 @@ namespace MMNextPOS.WinForms
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            for (int i = 0; i < 13; i++)
-                mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            for (int i = 0; i < 12; i++)
+                mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
 
             // Movement No
             mainLayout.Controls.Add(CreateLabel("Movement # *:"), 0, 0);
@@ -126,36 +131,66 @@ namespace MMNextPOS.WinForms
                 }
             };
             _locationLookup.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_locationLookup, 1, 3);
+            mainLayout.Controls.Add(_locationLookup, 1, 2);
+
+            // Movement Date
+            mainLayout.Controls.Add(CreateLabel("Date *:"), 0, 3);
+            _movementDateEdit = new DateEdit { Dock = DockStyle.Fill };
+            _movementDateEdit.EditValueChanged += (s, e) => ValidateForm();
+            mainLayout.Controls.Add(_movementDateEdit, 1, 3);
+
+            // Product (the persisted detail lines remain read-only in edit mode)
+            mainLayout.Controls.Add(CreateLabel("Product *:"), 0, 4);
+            _productLookup = new LookUpEdit
+            {
+                Dock = DockStyle.Fill,
+                Properties =
+                {
+                    DisplayMember = "Name",
+                    ValueMember = "Id",
+                    NullText = "Select product...",
+                    ShowHeader = false,
+                    AutoHeight = false,
+                    BestFitMode = BestFitMode.BestFitResizePopup,
+                    SearchMode = SearchMode.AutoFilter
+                }
+            };
+            _productLookup.EditValueChanged += (s, e) =>
+            {
+                if (_isNew)
+                    UpdateAvailableStock();
+                ValidateForm();
+            };
+            mainLayout.Controls.Add(_productLookup, 1, 4);
 
             // Quantity
-            mainLayout.Controls.Add(CreateLabel("Quantity *:"), 0, 4);
+            mainLayout.Controls.Add(CreateLabel("Quantity *:"), 0, 5);
             _quantityEdit = new SpinEdit
             {
                 Dock = DockStyle.Fill,
-                Properties = { MinValue = 1, MaxValue = 999999, IsFloatValue = true, Increment = 1m }
+                Properties = { MinValue = 1, MaxValue = 999999, IsFloatValue = false, Increment = 1m }
             };
             _quantityEdit.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_quantityEdit, 1, 4);
+            mainLayout.Controls.Add(_quantityEdit, 1, 5);
 
             // Available Stock (read-only)
-            mainLayout.Controls.Add(CreateLabel("Available Stock:"), 0, 5);
+            mainLayout.Controls.Add(CreateLabel("Available Stock:"), 0, 6);
             _availableStockLabel = new LabelControl
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = LabelAutoSizeMode.None,
                 Appearance = { ForeColor = Color.DarkGreen, Font = new Font("Segoe UI", 10, FontStyle.Bold) }
             };
-            mainLayout.Controls.Add(_availableStockLabel, 1, 5);
+            mainLayout.Controls.Add(_availableStockLabel, 1, 6);
 
             // Reason
-            mainLayout.Controls.Add(CreateLabel("Reason *:"), 0, 6);
-            _reasonEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            mainLayout.Controls.Add(CreateLabel("Reason *:"), 0, 7);
+            _reasonEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             _reasonEdit.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_reasonEdit, 1, 6);
+            mainLayout.Controls.Add(_reasonEdit, 1, 7);
 
             // Supplier (for Issue/Damaged/Lost movements)
-            mainLayout.Controls.Add(CreateLabel("Supplier:"), 0, 7);
+            mainLayout.Controls.Add(CreateLabel("Supplier:"), 0, 8);
             _supplierLookup = new LookUpEdit
             {
                 Dock = DockStyle.Fill,
@@ -170,10 +205,10 @@ namespace MMNextPOS.WinForms
                     SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
                 }
             };
-            mainLayout.Controls.Add(_supplierLookup, 1, 7);
+            mainLayout.Controls.Add(_supplierLookup, 1, 8);
 
             // Customer (for Issue movements)
-            mainLayout.Controls.Add(CreateLabel("Customer:"), 0, 8);
+            mainLayout.Controls.Add(CreateLabel("Customer:"), 0, 9);
             _customerLookup = new LookUpEdit
             {
                 Dock = DockStyle.Fill,
@@ -188,52 +223,46 @@ namespace MMNextPOS.WinForms
                     SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
                 }
             };
-            mainLayout.Controls.Add(_customerLookup, 1, 8);
+            mainLayout.Controls.Add(_customerLookup, 1, 9);
+            _movementTypeCombo.SelectedIndexChanged += (s, e) => OnMovementTypeChanged();
 
             // Status
-            mainLayout.Controls.Add(CreateLabel("Status *:"), 0, 9);
+            mainLayout.Controls.Add(CreateLabel("Status *:"), 0, 10);
             _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
-            mainLayout.Controls.Add(_isActiveCheck, 1, 9);
+            mainLayout.Controls.Add(_isActiveCheck, 1, 10);
 
             // Notes
-            mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 10);
+            mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 11);
             _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
-            mainLayout.Controls.Add(_notesEdit, 1, 10);
+            mainLayout.Controls.Add(_notesEdit, 1, 11);
 
             // Detail lines grid
-            mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 11);
-            var detailLayout = new TableLayoutPanel
+            mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 12);
+            _detailGrid = new GridControl { Dock = DockStyle.Fill };
+            var detailView = new GridView(_detailGrid)
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 6,
-                RowCount = 1,
-                Padding = new Padding(5)
+                OptionsView = { ShowGroupPanel = false, ColumnAutoWidth = false },
+                OptionsBehavior = { Editable = false }
             };
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
-
-            var detailView = new GridView(new GridControl { Dock = DockStyle.Fill }) { OptionsView = { ShowGroupPanel = false } };
             detailView.Columns.AddRange(new[]
             {
                 new GridColumn { FieldName = "ProductName", Caption = "Product", Width = 150 },
                 new GridColumn { FieldName = "Quantity", Caption = "Qty", Width = 80, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
-                new GridColumn { FieldName = "UnitPrice", Caption = "Price", Width = 100, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
+                new GridColumn { FieldName = "UnitPrice", Caption = "Unit Cost", Width = 100, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
                 new GridColumn { FieldName = "LineTotal", Caption = "Total", Width = 100, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
-                new GridColumn { FieldName = "AvailableStock", Caption = "Stock", Width = 100 },
-                new GridColumn { FieldName = "Actions", Caption = "", Width = 80 }
+                new GridColumn { FieldName = "SerialNumber", Caption = "Serial", Width = 100 },
+                new GridColumn { FieldName = "BatchNumber", Caption = "Batch", Width = 100 },
+                new GridColumn { FieldName = "ExpiryDate", Caption = "Expiry", Width = 90, DisplayFormat = { FormatString = "d", FormatType = DevExpress.Utils.FormatType.DateTime } },
+                new GridColumn { FieldName = "LocationId", Caption = "Location", Width = 75 },
+                new GridColumn { FieldName = "ReferenceDetailId", Caption = "Reference detail", Visible = false },
+                new GridColumn { FieldName = "Notes", Caption = "Notes", Width = 150 }
             });
-            var detailGrid = new GridControl { Dock = DockStyle.Fill };
-            detailView.GridControl = detailGrid;
-            detailGrid.MainView = detailView;
-            detailGrid.ViewCollection.Add(detailView);
-            mainLayout.Controls.Add(detailGrid, 1, 11);
+            _detailGrid.MainView = detailView;
+            _detailGrid.ViewCollection.Add(detailView);
+            _detailGrid.DataSource = _detailLines;
+            mainLayout.Controls.Add(_detailGrid, 1, 12);
 
             // Buttons
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             _okButton = new SimpleButton { Text = "Save", Dock = DockStyle.Right, Width = 100 };
             _okButton.Click += async (s, e) => { if (ValidateForm()) await SaveMovementAsync(); };
             _cancelButton = new SimpleButton { Text = "Cancel", Dock = DockStyle.Left, Width = 100 };
@@ -242,6 +271,82 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_cancelButton, 0, 13);
 
             Controls.Add(mainLayout);
+        }
+
+        public async Task LoadMovementDetailsAsync(CancellationToken cancellationToken = default)
+        {
+            if (_isNew)
+                return;
+
+            if (_inventoryService == null)
+                throw new InvalidOperationException("Inventory service is required to load stock movement details.");
+
+            var details = await _inventoryService.GetStockMovementDetailsAsync(_movement.Id, cancellationToken);
+            var productsById = new Dictionary<int, Product>();
+            var productIds = details.Select(detail => detail.ProductId)
+                .Append(_movement.ProductId ?? 0)
+                .Where(productId => productId > 0)
+                .Distinct();
+
+            foreach (var productId in productIds)
+            {
+                var product = _productService == null
+                    ? null
+                    : await _productService.GetByIdAsync(productId, cancellationToken);
+                productsById[productId] = product ?? new Product
+                {
+                    Id = productId,
+                    Name = $"Product #{productId}",
+                    Sku = string.Empty
+                };
+            }
+
+            _detailLines.Clear();
+            foreach (var detail in details)
+            {
+                if (!productsById.TryGetValue(detail.ProductId, out var product))
+                {
+                    product = new Product
+                    {
+                        Id = detail.ProductId,
+                        Name = $"Product #{detail.ProductId}",
+                        Sku = string.Empty
+                    };
+                }
+
+                _detailLines.Add(new StockMovementDetailViewModel
+                {
+                    ProductId = detail.ProductId,
+                    ProductName = product.Name,
+                    Sku = product.Sku,
+                    Quantity = detail.Quantity,
+                    UnitPrice = detail.UnitCost,
+                    LineTotal = detail.LineTotal,
+                    AvailableStock = product.StockQuantity,
+                    SerialNumber = detail.SerialNumber,
+                    BatchNumber = detail.BatchNumber,
+                    ExpiryDate = detail.ExpiryDate,
+                    LocationId = detail.LocationId,
+                    ReferenceDetailId = detail.ReferenceDetailId,
+                    Notes = detail.Notes
+                });
+            }
+
+            _productLookup.Properties.DataSource = productsById.Values.ToList();
+            _productLookup.Properties.ReadOnly = true;
+            _productLookup.EditValue = _movement.ProductId ?? _detailLines.FirstOrDefault()?.ProductId;
+            _quantityEdit.Properties.ReadOnly = true;
+            var displayedQuantity = _movement.Quantity > 0
+                ? _movement.Quantity
+                : _detailLines.Sum(detail => detail.Quantity);
+            if (displayedQuantity > 0)
+                _quantityEdit.Value = displayedQuantity;
+            _availableStockLabel.Text = _detailLines.Count > 0
+                ? $"Available: {_detailLines[0].AvailableStock:N0}"
+                : "Available: --";
+            _detailsLoaded = true;
+
+            ValidateForm();
         }
 
         private async Task UpdateAvailableStockAsync()
@@ -286,9 +391,15 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            if (_productLookup.EditValue == null)
+            if (_isNew && _productLookup.EditValue == null)
             {
                 ShowInfo("Please select a product.");
+                return;
+            }
+
+            if (!_isNew && !_detailsLoaded)
+            {
+                ShowInfo("The stock movement details have not finished loading.");
                 return;
             }
 
@@ -302,22 +413,18 @@ namespace MMNextPOS.WinForms
                 movement.MovementNo = _movementNoEdit.Text;
                 movement.MovementType = _movementTypeCombo.Text;
                 movement.MovementDate = _movementDateEdit.DateTime;
-                movement.LocationId = (int?)_locationLookup.EditValue;
+                if (_isNew || _locationLookup.EditValue != null)
+                    movement.LocationId = (int?)_locationLookup.EditValue;
                 movement.Reason = _reasonEdit.Text;
                 movement.IsActive = _isActiveCheck.Checked;
                 movement.Notes = _notesEdit.Text;
-
-                // Update detail lines
-                var details = _detailLines.Select(l => new StockMovementDetail
+                if (_isNew)
                 {
-                    ProductId = l.ProductId,
-                    Quantity = l.Quantity,
-                    UnitCost = l.UnitPrice,
-                    LineTotal = l.LineTotal
-                }).ToList();
+                    movement.ProductId = (int?)_productLookup.EditValue;
+                    movement.Quantity = (int)_quantityEdit.Value;
+                }
 
-                // Update stock movement
-                await _inventoryService!.AddStockMovementAsync(_movement, details, CancellationToken.None);
+                await PersistMovementAsync(movement, CancellationToken.None);
 
                 ShowInfo($"Stock movement {movement.MovementNo} saved successfully!");
                 DialogResult = DialogResult.OK;
@@ -334,19 +441,39 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        private async Task PersistMovementAsync(StockMovement movement, CancellationToken cancellationToken)
+        {
+            var details = _detailLines.Select(line => new StockMovementDetail
+            {
+                ProductId = line.ProductId,
+                Quantity = line.Quantity,
+                UnitCost = line.UnitPrice,
+                LineTotal = line.LineTotal,
+                SerialNumber = line.SerialNumber,
+                BatchNumber = line.BatchNumber,
+                ExpiryDate = line.ExpiryDate,
+                LocationId = line.LocationId,
+                ReferenceDetailId = line.ReferenceDetailId,
+                Notes = line.Notes
+            }).ToList();
+
+            if (movement.Id == 0)
+            {
+                await _inventoryService!.AddStockMovementAsync(movement, details, cancellationToken);
+            }
+            else
+            {
+                await _inventoryService!.UpdateStockMovementAsync(movement, details, cancellationToken);
+            }
+        }
+
         protected override bool ValidateForm()
         {
-            bool isValid = true;
-
-            if (string.IsNullOrWhiteSpace(_movementNoEdit.Text))
-                return false;
-
-            if (_productLookup.EditValue == null)
-                return false;
-
-            if (_movementTypeCombo.EditValue == null)
-                return false;
-
+            var isValid = !string.IsNullOrWhiteSpace(_movementNoEdit.Text)
+                && _movementTypeCombo.EditValue != null
+                && (_isNew
+                    ? _productLookup.EditValue != null
+                    : _detailsLoaded);
             _okButton.Enabled = isValid;
             return isValid;
         }
@@ -354,10 +481,26 @@ namespace MMNextPOS.WinForms
         public override void LoadEntityData(object entity)
         {
             var movement = (StockMovement)entity;
+            _movement = movement;
+            _isNew = movement.Id == 0;
+            _detailsLoaded = _isNew;
             _movementNoEdit.Text = movement.MovementNo;
-            _movementTypeCombo.Text = movement.MovementType;
+            if (!_movementTypeCombo.Properties.Items.Contains(movement.MovementType))
+                _movementTypeCombo.Properties.Items.Add(movement.MovementType);
+            _movementTypeCombo.EditValue = movement.MovementType;
             _movementDateEdit.EditValue = movement.MovementDate;
             _locationLookup.EditValue = movement.LocationId;
+            _locationLookup.Properties.ReadOnly = !_isNew;
+            _productLookup.EditValue = movement.ProductId;
+            _productLookup.Properties.ReadOnly = !_isNew;
+            _quantityEdit.Properties.ReadOnly = !_isNew;
+            if (movement.Quantity > 0)
+                _quantityEdit.Value = movement.Quantity;
+            _reasonEdit.Text = movement.Reason ?? string.Empty;
+            _supplierLookup.EditValue = movement.SupplierId;
+            _customerLookup.EditValue = movement.CustomerId;
+            _supplierLookup.Properties.ReadOnly = !_isNew;
+            _customerLookup.Properties.ReadOnly = !_isNew;
             _isActiveCheck.Checked = movement.IsActive;
             _notesEdit.Text = movement.Notes ?? string.Empty;
             ValidateForm();
@@ -388,7 +531,13 @@ namespace MMNextPOS.WinForms
         public string Sku { get; set; } = string.Empty;
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
+        public decimal LineTotal { get; set; }
         public int AvailableStock { get; set; }
-        public decimal LineTotal => Quantity * UnitPrice;
+        public string? SerialNumber { get; set; }
+        public string? BatchNumber { get; set; }
+        public DateTime? ExpiryDate { get; set; }
+        public int? LocationId { get; set; }
+        public int? ReferenceDetailId { get; set; }
+        public string? Notes { get; set; }
     }
 }

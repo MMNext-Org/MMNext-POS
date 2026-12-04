@@ -18,5 +18,7 @@ namespace MMNextPOS.Domain.Models
         public string? Notes { get; set; }
         public string Status { get; set; } = "Active";
         public int? CreatedByUserId { get; set; }
+        public int? RecurringExpenseTemplateId { get; set; }
+        public DateTime? RecurrenceDate { get; set; }
     }
 }

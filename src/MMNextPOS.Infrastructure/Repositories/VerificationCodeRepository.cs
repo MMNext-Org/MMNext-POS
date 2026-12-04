@@ -25,13 +25,17 @@ namespace MMNextPOS.Infrastructure.Repositories
                 INSERT INTO {TableName} (UserId, Code, CreatedAt, ExpiresAt)
                 VALUES (@UserId, @Code, @CreatedAt, @ExpiresAt)";
 
-            await _unitOfWork.Connection.ExecuteAsync(sql, new
-            {
-                UserId = userId,
-                Code = code,
-                CreatedAt = createdAt,
-                ExpiresAt = expiresAt
-            }, transaction: _unitOfWork.Transaction);
+            await _unitOfWork.Connection.ExecuteAsync(new CommandDefinition(
+                sql,
+                new
+                {
+                    UserId = userId,
+                    Code = code,
+                    CreatedAt = createdAt,
+                    ExpiresAt = expiresAt
+                },
+                transaction: _unitOfWork.Transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
 
             return code;
         }
@@ -46,8 +50,28 @@ namespace MMNextPOS.Infrastructure.Repositories
                   AND ExpiresAt > @Now";
 
             var parameters = new { userId, code, Now = DateTime.UtcNow };
-            var rows = await _unitOfWork.Connection.ExecuteAsync(sql, parameters, transaction: _unitOfWork.Transaction);
-            return rows > 0;
+            return await _unitOfWork.Connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                sql,
+                parameters,
+                transaction: _unitOfWork.Transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+        }
+
+        public async Task<bool> ConsumeCodeAsync(int userId, string code, CancellationToken ct)
+        {
+            var sql = $@"
+                DELETE FROM {TableName}
+                WHERE UserId = @UserId
+                  AND Code = @Code
+                  AND ExpiresAt > @Now";
+
+            var parameters = new { UserId = userId, Code = code, Now = DateTime.UtcNow };
+            var affectedRows = await _unitOfWork.Connection.ExecuteAsync(new CommandDefinition(
+                sql,
+                parameters,
+                transaction: _unitOfWork.Transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+            return affectedRows > 0;
         }
 
         public async Task DeleteExpiredAsync(CancellationToken ct)
@@ -57,7 +81,11 @@ namespace MMNextPOS.Infrastructure.Repositories
                 WHERE ExpiresAt < @Now";
 
             var parameters = new { Now = DateTime.UtcNow };
-            await _unitOfWork.Connection.ExecuteAsync(sql, parameters, transaction: _unitOfWork.Transaction);
+            await _unitOfWork.Connection.ExecuteAsync(new CommandDefinition(
+                sql,
+                parameters,
+                transaction: _unitOfWork.Transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
         }
     }
 }

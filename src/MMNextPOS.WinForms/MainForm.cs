@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraBars.Navigation;
@@ -37,7 +38,7 @@ namespace MMNextPOS.WinForms
         private readonly IExpenseTypeService _expenseTypeService;
         private readonly IPaymentService _paymentService = null!;
         private readonly IPaymentRepository _paymentRepository;
-        private readonly IPurchaseReturnRepository _purchaseReturnRepository;
+        private readonly IPurchaseReturnService _purchaseReturnService;
 
         // Master data services
         private readonly ICategoryService _categoryService;
@@ -101,15 +102,19 @@ namespace MMNextPOS.WinForms
         private StockTransfersListPage _stockTransfersListPage = null!;
         private ExpensesListPage _expensesListPage = null!;
         private ExpenseTypesListPage _expenseTypesListPage = null!;
+        private RecurringExpensesListPage _recurringExpensesListPage = null!;
         private JournalVouchersListPage _journalVouchersListPage = null!;
         private PaymentsListPage _paymentsListPage = null!;
 
         private ReportsViewerForm _reportsViewerForm = null!;
+        private DashboardPage _dashboardPage = null!;
 
         // Navigation
         private FluentDesignFormContainer _mainContainer = null!;
         private NavigationPane _navigationPane = null!;
         private LabelControl _userInfoLabel = null!;
+        private bool _navigationInitialized;
+        private bool _navigationCancellationRequested;
 
         public MainForm(
                     IServiceProvider serviceProvider,
@@ -130,7 +135,7 @@ namespace MMNextPOS.WinForms
                     IExpenseTypeService expenseTypeService,
                     IPaymentService paymentService,
                     IPaymentRepository paymentRepository,
-                    IPurchaseReturnRepository purchaseReturnRepository,
+                    IPurchaseReturnService purchaseReturnService,
                     ICategoryService categoryService,
                     IUnitService unitService,
                     IGroupService groupService,
@@ -168,7 +173,7 @@ namespace MMNextPOS.WinForms
             _expenseTypeService = expenseTypeService ?? throw new ArgumentNullException(nameof(expenseTypeService));
             _paymentService = paymentService ?? throw new ArgumentNullException(nameof(paymentService));
             _paymentRepository = paymentRepository ?? throw new ArgumentNullException(nameof(paymentRepository));
-            _purchaseReturnRepository = purchaseReturnRepository ?? throw new ArgumentNullException(nameof(purchaseReturnRepository));
+            _purchaseReturnService = purchaseReturnService ?? throw new ArgumentNullException(nameof(purchaseReturnService));
 
             _categoryService = categoryService ?? throw new ArgumentNullException(nameof(categoryService));
             _unitService = unitService ?? throw new ArgumentNullException(nameof(unitService));
@@ -191,9 +196,31 @@ namespace MMNextPOS.WinForms
 
             InitializeComponent();
             InitializeListPages();
-            InitializeNavigation();
             UpdateUserInfo();
             ApplyUserPreferences();
+        }
+
+        protected override async void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            var cancellationToken = CancellationToken;
+            try
+            {
+                await InitializeNavigationAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // The form is closing; do not continue initializing its navigation.
+            }
+            catch (Exception ex)
+            {
+                if (cancellationToken.IsCancellationRequested || IsDisposed || Disposing)
+                {
+                    return;
+                }
+
+                ShowError($"Failed to initialize navigation: {ex.Message}");
+            }
         }
 
         private void InitializeComponent()
@@ -295,6 +322,8 @@ namespace MMNextPOS.WinForms
 
         private void InitializeListPages()
         {
+            _dashboardPage = new DashboardPage(_serviceProvider.GetRequiredService<IDashboardService>());
+
             // Core modules
             _productsListPage = new ProductsListPage(_productService, _serviceProvider);
             _customersListPage = new CustomersListPage(_customerService, _serviceProvider);
@@ -322,12 +351,14 @@ namespace MMNextPOS.WinForms
             _saleTempsListPage = new SaleTempsListPage(_saleTempService, _serviceProvider);
             _salesReturnsListPage = new SalesReturnsListPage(_salesReturnService, _serviceProvider);
             _purchasesListPage = new PurchasesListPage(_purchaseService, _serviceProvider);
-            _purchaseReturnsListPage = new PurchaseReturnsListPage(_purchaseReturnRepository, _serviceProvider);
+            _purchaseReturnsListPage = new PurchaseReturnsListPage(_purchaseReturnService, _serviceProvider);
             _stockMovementsListPage = new StockMovementsListPage(_inventoryService, _serviceProvider);
             _assembliesListPage = new AssembliesListPage(_inventoryService, _serviceProvider);
             _stockTransfersListPage = new StockTransfersListPage(_stockTransferService, _serviceProvider);
             _expensesListPage = new ExpensesListPage(_expenseService, _serviceProvider);
             _expenseTypesListPage = new ExpenseTypesListPage(_expenseTypeService, _serviceProvider);
+            _recurringExpensesListPage = new RecurringExpensesListPage(
+                _serviceProvider.GetRequiredService<IRecurringExpenseService>(), _serviceProvider);
             _journalVouchersListPage = _serviceProvider.GetRequiredService<JournalVouchersListPage>();
             _paymentsListPage = new PaymentsListPage(_paymentService, _serviceProvider);
 
@@ -346,6 +377,11 @@ namespace MMNextPOS.WinForms
                 _customersListPage.AddImportButton();
                 _suppliersListPage.AddImportButton();
             }
+
+            if (HasExpenseSummaryNavigationAccess(_userSession))
+            {
+                _expensesListPage.AddSummaryButton();
+            }
         }
 
         private bool IsAdminOrManager()
@@ -360,10 +396,79 @@ namespace MMNextPOS.WinForms
                 string.Equals(r.Code, "Manager", StringComparison.OrdinalIgnoreCase));
         }
 
-        private void InitializeNavigation()
+        internal static bool HasDashboardNavigationAccess(IUserSession userSession)
         {
+            ArgumentNullException.ThrowIfNull(userSession);
+            return userSession.IsAuthenticated && userSession.Roles.Any(role =>
+                role.IsActive && !role.IsDeleted &&
+                (string.Equals(role.Code, "Admin", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(role.Code, "Manager", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        internal static bool HasExpenseSummaryNavigationAccess(IUserSession userSession)
+        {
+            ArgumentNullException.ThrowIfNull(userSession);
+            return userSession.IsAuthenticated && userSession.Roles.Any(role =>
+                role.IsActive && !role.IsDeleted &&
+                (string.Equals(role.Code, "Admin", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(role.Code, "Manager", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        private async Task<bool> CanNavigateToReportsAsync(System.Threading.CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await HasReportNavigationAccessAsync(_reportService, _userSession, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to check report navigation access: {ex.Message}");
+                return false;
+            }
+        }
+
+        internal static bool HasReportNavigationAccess(
+            IUserSession userSession,
+            IReadOnlyList<ReportMenus> accessibleReports)
+        {
+            return userSession.IsAuthenticated && accessibleReports.Count > 0;
+        }
+
+        internal static async Task<bool> HasReportNavigationAccessAsync(
+            WinFormsReportService reportService,
+            IUserSession userSession,
+            System.Threading.CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(reportService);
+            ArgumentNullException.ThrowIfNull(userSession);
+            if (!userSession.IsAuthenticated)
+            {
+                return false;
+            }
+
+            var accessibleReports = await reportService.GetReportMenusAsync(
+                includeReportsOnly: true,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return HasReportNavigationAccess(userSession, accessibleReports);
+        }
+
+        private async Task InitializeNavigationAsync(System.Threading.CancellationToken cancellationToken)
+        {
+            if (_navigationInitialized)
+            {
+                return;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
             if (!_userSession.IsAuthenticated)
                 return;
+
+            _navigationInitialized = true;
 
             // Get navigation pages based on user roles
             var roleCodes = _userSession.Roles.Select(r => r.Code).ToList();
@@ -371,6 +476,12 @@ namespace MMNextPOS.WinForms
             var isManager = roleCodes.Any(rc => string.Equals(rc, "Manager", StringComparison.OrdinalIgnoreCase));
             var isCashier = roleCodes.Any(rc => string.Equals(rc, "Cashier", StringComparison.OrdinalIgnoreCase));
             var isWarehouse = roleCodes.Any(rc => string.Equals(rc, "Warehouse", StringComparison.OrdinalIgnoreCase));
+            var canViewDashboard = HasDashboardNavigationAccess(_userSession);
+
+            if (canViewDashboard)
+            {
+                AddNavigationPage("Dashboard", _dashboardPage);
+            }
 
             // ============ CORE MODULES ============
             // Products - visible to all roles
@@ -445,8 +556,15 @@ namespace MMNextPOS.WinForms
             }
 
             // ============ REPORTS ============
-            // Reports - visible to Admin, Manager
-            if (isAdmin || isManager)
+            // The report service filters this list using the current session's explicit MenuRoles.CanView grants.
+            var canNavigateToReports = await CanNavigateToReportsAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
+            if (canNavigateToReports)
             {
                 AddNavigationPage("Reports", _reportsViewerForm);
             }
@@ -464,6 +582,7 @@ namespace MMNextPOS.WinForms
                 AddNavigationPage("Stock Transfers", _stockTransfersListPage);
                 AddNavigationPage("Expenses", _expensesListPage);
                 AddNavigationPage("Expense Types", _expenseTypesListPage);
+                AddNavigationPage("Recurring Expenses", _recurringExpensesListPage);
                 AddNavigationPage("Journal Vouchers", _journalVouchersListPage);
                 AddNavigationPage("Payments", _paymentsListPage);
             }
@@ -478,6 +597,10 @@ namespace MMNextPOS.WinForms
             if (_navigationPane.Pages.Count > 0)
             {
                 _navigationPane.SelectedPageIndex = 0;
+                if (canViewDashboard)
+                {
+                    await _dashboardPage.LoadAsync(_userSession.CurrentUser?.LocationId, cancellationToken);
+                }
             }
         }
 
@@ -607,6 +730,12 @@ namespace MMNextPOS.WinForms
 
         protected override void Dispose(bool disposing)
         {
+            if (disposing && !_navigationCancellationRequested)
+            {
+                _navigationCancellationRequested = true;
+                CancelAsync();
+            }
+
             if (disposing && _productsListPage != null)
             {
                 // Dispose core list pages
@@ -646,6 +775,7 @@ namespace MMNextPOS.WinForms
                 _paymentsListPage.Dispose();
 
                 // Dispose reports viewer
+                _dashboardPage?.Dispose();
                 _reportsViewerForm.Dispose();
 
                 // Dispose system administration screens
@@ -688,6 +818,7 @@ namespace MMNextPOS.WinForms
                 _journalVouchersListPage = null!;
                 _paymentsListPage = null!;
                 _reportsViewerForm = null!;
+                _dashboardPage = null!;
                 _backupsListPage = null!;
                 _migrationsListPage = null!;
                 _superAdminForm = null!;

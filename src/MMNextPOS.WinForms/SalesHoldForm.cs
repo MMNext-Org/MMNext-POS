@@ -317,7 +317,9 @@ namespace MMNextPOS.WinForms
                 _customerLookup.Properties.DataSource = customers;
 
                 // Load products for lookup
-                _allProducts = (await _productService.GetAllAsync(CancellationToken)).ToList();
+                _allProducts = (await _productService.GetAllAsync(CancellationToken))
+                    .Where(p => p.IsActive && !p.IsDeleted)
+                    .ToList();
 
                 // If there's a draft being held, load it
                 if (_currentDraft != null)
@@ -380,23 +382,24 @@ namespace MMNextPOS.WinForms
             // For now, we'll use a simple approach - the user types and presses Enter or clicks Add Product
         }
 
-        private Task AddProductLineAsync()
+        private async Task AddProductLineAsync()
         {
             var searchText = _searchProductBox.EditValue?.ToString()?.Trim();
             if (string.IsNullOrEmpty(searchText))
             {
                 ShowInfo("Please enter a product name or SKU to search.");
-                return Task.CompletedTask;
+                return;
             }
 
             var matches = _allProducts.Where(p =>
-                p.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                p.Sku.Contains(searchText, StringComparison.OrdinalIgnoreCase)).ToList();
+                p.IsActive && !p.IsDeleted &&
+                (p.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                p.Sku.Contains(searchText, StringComparison.OrdinalIgnoreCase))).ToList();
 
             if (!matches.Any())
             {
                 ShowInfo($"No product found matching '{searchText}'.");
-                return Task.CompletedTask;
+                return;
             }
 
             Product selectedProduct;
@@ -409,9 +412,31 @@ namespace MMNextPOS.WinForms
                 // Show selection dialog
                 using var selector = new ProductSelectorForm(matches);
                 if (selector.ShowDialog(this) != DialogResult.OK || selector.SelectedProduct == null)
-                    return Task.CompletedTask;
+                    return;
                 selectedProduct = selector.SelectedProduct;
             }
+
+            Product? currentProduct;
+            try
+            {
+                currentProduct = await _productService.GetByIdAsync(selectedProduct.Id, CancellationToken);
+            }
+            catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Unable to verify product availability: {ex.Message}");
+                return;
+            }
+
+            if (currentProduct == null || !currentProduct.IsActive || currentProduct.IsDeleted)
+            {
+                ShowInfo($"Product '{selectedProduct.Name}' is no longer available for sale.");
+                return;
+            }
+            selectedProduct = currentProduct;
 
             // Check if already in lines
             var existing = _lineItems.FirstOrDefault(l => l.ProductId == selectedProduct.Id);
@@ -420,7 +445,7 @@ namespace MMNextPOS.WinForms
                 existing.Quantity++;
                 _detailsView.RefreshData();
                 UpdateTotal();
-                return Task.CompletedTask;
+                return;
             }
 
             // Add new line
@@ -438,7 +463,6 @@ namespace MMNextPOS.WinForms
             _searchProductBox.EditValue = null;
             _detailsView.BestFitColumns();
             UpdateTotal();
-            return Task.CompletedTask;
         }
 
         private void RemoveSelectedLine()

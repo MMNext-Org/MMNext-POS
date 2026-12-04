@@ -80,7 +80,35 @@ namespace MMNextPOS.Infrastructure.Repositories
             return entity;
         }
 
+        protected virtual bool ShouldUpdateProperty(PropertyInfo property)
+        {
+            if (!IsColumnProperty(property))
+                return false;
+
+            // Never overwrite creation metadata or the row-version timestamp on update.
+            // The database owns CreatedAt (DEFAULT CURRENT_TIMESTAMP) and UpdatedAt
+            // (ON UPDATE CURRENT_TIMESTAMP); CreatedBy must be preserved as the
+            // original creator. UpdatedBy remains writable so callers can record
+            // the current updater.
+            return property.Name is not ("CreatedAt" or "CreatedBy" or "UpdatedAt");
+        }
+
         public virtual async Task UpdateAsync(T entity, CancellationToken cancellationToken = default)
+        {
+            await UpdateEntityAsync(entity, "Id = @Id", cancellationToken).ConfigureAwait(false);
+        }
+
+        protected async Task<bool> UpdateIfNotDeletedEntityAsync(T entity, CancellationToken cancellationToken = default)
+        {
+            if (!_hasIsDeleted)
+            {
+                throw new InvalidOperationException($"Entity type {typeof(T).Name} does not support soft deletion.");
+            }
+
+            return await UpdateEntityAsync(entity, "Id = @Id AND IsDeleted = 0", cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<bool> UpdateEntityAsync(T entity, string whereClause, CancellationToken cancellationToken)
         {
             var sql = $"UPDATE {_tableName} SET ";
             var props = typeof(T).GetProperties();
@@ -95,17 +123,7 @@ namespace MMNextPOS.Infrastructure.Repositories
                     id = (int?)prop.GetValue(entity);
                     continue;
                 }
-                if (!IsColumnProperty(prop)) continue; // Skip navigation/complex properties
-
-                // Never overwrite creation metadata or the row-version timestamp on update.
-                // The database owns CreatedAt (DEFAULT CURRENT_TIMESTAMP) and UpdatedAt
-                // (ON UPDATE CURRENT_TIMESTAMP); CreatedBy must be preserved as the
-                // original creator. UpdatedBy remains writable so callers can record
-                // the current updater.
-                if (prop.Name is "CreatedAt" or "CreatedBy" or "UpdatedAt")
-                {
-                    continue;
-                }
+                if (!ShouldUpdateProperty(prop)) continue;
 
                 updates.Add($"{prop.Name} = @{prop.Name}");
                 parameters[prop.Name] = prop.GetValue(entity);
@@ -115,11 +133,26 @@ namespace MMNextPOS.Infrastructure.Repositories
                 throw new InvalidOperationException("Entity must have an Id");
 
             sql += string.Join(", ", updates);
-            sql += " WHERE Id = @Id";
+            sql += $" WHERE {whereClause}";
             parameters["Id"] = id.Value;
 
-            await Connection.ExecuteAsync(
+            var affectedRows = await Connection.ExecuteAsync(
                 new CommandDefinition(sql, parameters, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+            return affectedRows > 0;
+        }
+
+        protected async Task<bool> DeleteIfNotDeletedEntityAsync(int id, CancellationToken cancellationToken = default)
+        {
+            if (!_hasIsDeleted)
+            {
+                throw new InvalidOperationException($"Entity type {typeof(T).Name} does not support soft deletion.");
+            }
+
+            var sql = $"UPDATE {_tableName} SET IsDeleted = 1 WHERE Id = @Id AND IsDeleted = 0";
+            var affectedRows = await Connection.ExecuteAsync(
+                new CommandDefinition(sql, new { Id = id }, transaction: Transaction,
+                    commandTimeout: null, cancellationToken: cancellationToken)).ConfigureAwait(false);
+            return affectedRows > 0;
         }
 
         public virtual async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
@@ -171,7 +204,7 @@ namespace MMNextPOS.Infrastructure.Repositories
             if (page < 1) page = 1;
             if (pageSize < 1) pageSize = 20;
 
-            var offset = (page - 1) * pageSize;
+            var offset = (long)(page - 1) * pageSize;
 
             var countSql = $"SELECT COUNT(*) FROM {_tableName}";
             if (_hasIsDeleted)

@@ -235,5 +235,31 @@ namespace MMNextPOS.Application.Tests
             // Assert
             Assert.Empty(result);
         }
+
+        [Fact]
+        public async Task GetByCalendarDateRangeAsync_IncludesLateEndDateExpenseAndExcludesFollowingDay()
+        {
+            // Arrange
+            var fromDate = new DateTime(2026, 12, 1);
+            var throughDate = new DateTime(2026, 12, 30);
+            var expenses = new List<Expense>
+            {
+                new() { Id = 1, ExpenseNo = "EXP-001", Amount = 100m, ExpenseDate = fromDate.AddDays(-1).AddHours(23) },
+                new() { Id = 2, ExpenseNo = "EXP-002", Amount = 200m, ExpenseDate = fromDate },
+                new() { Id = 3, ExpenseNo = "EXP-003", Amount = 300m, ExpenseDate = throughDate.AddHours(18) },
+                new() { Id = 4, ExpenseNo = "EXP-004", Amount = 400m, ExpenseDate = throughDate.AddDays(1) }
+            };
+            _expenseRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(expenses);
+            var service = CreateService();
+
+            // Act
+            var result = await service.GetByCalendarDateRangeAsync(fromDate, throughDate);
+
+            // Assert
+            Assert.Collection(result,
+                expense => Assert.Equal(2, expense.Id),
+                expense => Assert.Equal(3, expense.Id));
+        }
     }
 }

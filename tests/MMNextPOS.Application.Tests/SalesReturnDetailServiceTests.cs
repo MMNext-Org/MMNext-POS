@@ -91,93 +91,27 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
-        public async Task AddAsync_ValidSalesReturnDetail_ReturnsAddedSalesReturnDetail()
+        public async Task AddAsync_DirectCreateIsRejected()
         {
-            // Arrange
-            var detail = new SalesReturnDetail
-            {
-                SalesReturnId = 1,
-                ProductId = 10,
-                Quantity = 2,
-                UnitPrice = 50m,
-                Reason = "Defective"
-            };
-            var addedDetail = new SalesReturnDetail
-            {
-                Id = 4,
-                SalesReturnId = 1,
-                ProductId = 10,
-                Quantity = 2,
-                UnitPrice = 50m,
-                Reason = "Defective"
-            };
-            _salesReturnDetailRepoMock.Setup(r => r.AddAsync(detail, It.IsAny<CancellationToken>()))
-                                      .ReturnsAsync(addedDetail);
-            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
-
             var service = CreateService();
-
-            // Act
-            var result = await service.AddAsync(detail);
-
-            // Assert
-            Assert.NotNull(result);
-            Assert.Equal(addedDetail.Id, result.Id);
-            Assert.Equal(detail.SalesReturnId, result.SalesReturnId);
-            Assert.Equal(detail.ProductId, result.ProductId);
-            Assert.Equal(detail.Quantity, result.Quantity);
-            Assert.Equal(detail.UnitPrice, result.UnitPrice);
-            _salesReturnDetailRepoMock.Verify(r => r.AddAsync(detail, It.IsAny<CancellationToken>()), Times.Once);
-            _auditServiceMock.Verify(a => a.LogAsync(nameof(SalesReturnDetail), addedDetail.Id, "Create", null, addedDetail, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.AddAsync(new SalesReturnDetail()));
+            _salesReturnDetailRepoMock.VerifyNoOtherCalls();
         }
 
         [Fact]
-        public async Task UpdateAsync_ExistingSalesReturnDetail_UpdatesSalesReturnDetail()
+        public async Task UpdateAsync_DirectMutationIsRejected()
         {
-            // Arrange
-            var existingDetail = new SalesReturnDetail { Id = 1, SalesReturnId = 1, Quantity = 2, UnitPrice = 50m, Reason = "Defective" };
-            var updatedDetail = new SalesReturnDetail { Id = 1, SalesReturnId = 1, Quantity = 3, UnitPrice = 55m, Reason = "Wrong item" };
-            _salesReturnDetailRepoMock.Setup(r => r.GetByIdAsync(existingDetail.Id, It.IsAny<CancellationToken>()))
-                                      .ReturnsAsync(existingDetail);
-            _salesReturnDetailRepoMock.Setup(r => r.UpdateAsync(existingDetail, It.IsAny<CancellationToken>()))
-                                      .Returns(Task.CompletedTask);
-            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
-
             var service = CreateService();
-
-            // Act
-            await service.UpdateAsync(updatedDetail);
-
-            // Assert
-            _salesReturnDetailRepoMock.Verify(r => r.UpdateAsync(It.Is<SalesReturnDetail>(d => d.Quantity == 3 && d.UnitPrice == 55m && d.Reason == "Wrong item"), It.IsAny<CancellationToken>()), Times.Once);
-            _auditServiceMock.Verify(a => a.LogAsync(nameof(SalesReturnDetail), updatedDetail.Id, "Update", existingDetail, updatedDetail, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(new SalesReturnDetail { Id = 1 }));
+            _salesReturnDetailRepoMock.VerifyNoOtherCalls();
         }
 
         [Fact]
-        public async Task DeleteAsync_ExistingSalesReturnDetail_DeletesSalesReturnDetail()
+        public async Task DeleteAsync_DirectMutationIsRejected()
         {
-            // Arrange
-            var detail = new SalesReturnDetail { Id = 1, SalesReturnId = 1, Quantity = 2, UnitPrice = 50m };
-            _salesReturnDetailRepoMock.Setup(r => r.GetByIdAsync(detail.Id, It.IsAny<CancellationToken>()))
-                                      .ReturnsAsync(detail);
-            _salesReturnDetailRepoMock.Setup(r => r.DeleteAsync(detail.Id, It.IsAny<CancellationToken>()))
-                                      .Returns(Task.CompletedTask);
-            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
-
             var service = CreateService();
-
-            // Act
-            await service.DeleteAsync(detail.Id);
-
-            // Assert
-            _salesReturnDetailRepoMock.Verify(r => r.DeleteAsync(detail.Id, It.IsAny<CancellationToken>()), Times.Once);
-            _auditServiceMock.Verify(a => a.LogAsync(nameof(SalesReturnDetail), detail.Id, "Delete", detail, null, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(1));
+            _salesReturnDetailRepoMock.VerifyNoOtherCalls();
         }
 
         [Fact]

@@ -9,7 +9,9 @@ namespace MMNextPOS.Infrastructure.Repositories
     {
         Task<Product?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<Product>> GetAllAsync(CancellationToken cancellationToken = default);
-        Task<IReadOnlyList<Product>> GetLowStockProductsAsync(CancellationToken cancellationToken = default, int? minStockAlertLevel = null);
+        /// <summary>Checks whether a non-deleted product already uses the SKU, optionally excluding one product ID.</summary>
+        Task<bool> ExistsBySkuAsync(string sku, int? excludedProductId = null, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<Product>> GetLowStockProductsAsync(CancellationToken cancellationToken = default, int? minStockAlertLevel = null, int? maxRecords = null);
         Task<Product> AddAsync(Product product, CancellationToken cancellationToken = default);
         Task UpdateAsync(Product product, CancellationToken cancellationToken = default);
         Task DeleteAsync(int id, CancellationToken cancellationToken = default);
@@ -17,8 +19,8 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         /// <summary>
         /// Atomically reserves (decrements) stock for a sale. Returns true if the
-        /// product had enough stock and the UPDATE affected one row, false if the
-        /// product does not exist or its current stock is below <paramref name="quantity"/>.
+        /// product is active, not deleted, has enough stock, and the UPDATE affected
+        /// one row; returns false if the product is unavailable or stock is insufficient.
         /// The decrement and the existence check are one SQL statement, so two
         /// concurrent sales against the same product cannot both succeed when
         /// only one unit is left.

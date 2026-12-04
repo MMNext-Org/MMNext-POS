@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -112,35 +113,50 @@ namespace MMNextPOS.WinForms
 
             try
             {
-                var lines = File.ReadAllLines(filePath);
-                if (lines.Length < 2) { _errorMemo.Text = "File is empty or has only a header."; return; }
+                var records = CsvRecordParser.Parse(File.ReadAllText(filePath));
+                if (records.Count == 0) { _errorMemo.Text = "File is empty or has only a header."; return; }
 
-                // Try to detect if first line is header
-                var firstLine = lines[0].Trim();
-                var hasHeader = !string.IsNullOrWhiteSpace(firstLine) && (firstLine.Contains(",") && (firstLine.Contains("Name") || firstLine.Contains("Code")));
-
-                int startIndex = hasHeader ? 1 : 0;
-
-                for (int i = startIndex; i < lines.Length; i++)
+                var firstRecord = records[0];
+                if (CsvImportHeader.IsUnsupportedCustomerNotesHeader(firstRecord))
                 {
-                    var line = lines[i].Trim();
-                    if (string.IsNullOrEmpty(line)) continue;
+                    throw new FormatException("Customer CSV headers with a Notes column are not supported. Use the supported Name, Phone, and Email columns.");
+                }
 
-                    var parts = line.Split(',');
-                    if (parts.Length >= 3)
+                var hasHeader = CsvImportHeader.IsCustomerHeader(firstRecord);
+                var columnIndexes = hasHeader
+                    ? CsvImportHeader.MapColumns(
+                        firstRecord,
+                        new[] { 1, 2 },
+                        new[] { "Name", "Customer Name" },
+                        new[] { "Phone", "Phone Number", "Mobile", "Mobile Number" },
+                        new[] { "Email", "Email Address" })
+                    : new[] { 0, 1, 2 };
+                var startIndex = hasHeader ? 1 : 0;
+
+                for (int i = startIndex; i < records.Count; i++)
+                {
+                    var parts = records[i];
+                    if (parts.All(string.IsNullOrWhiteSpace)) continue;
+                    var requiredColumnCount = hasHeader ? 1 : columnIndexes.Length;
+                    var requiredColumnIndex = columnIndexes.Take(requiredColumnCount).Max();
+                    if (parts.Count <= requiredColumnIndex)
                     {
-                        _rows.Add(new ImportCustomerRow
-                        {
-                            Name = parts[0].Trim(),
-                            Phone = parts.Length > 1 ? parts[1].Trim() : "",
-                            Email = parts.Length > 2 ? parts[2].Trim() : ""
-                        });
+                        throw new FormatException($"CSV record {i + 1} must contain at least {requiredColumnIndex + 1} columns.");
                     }
+
+                    _rows.Add(new ImportCustomerRow
+                    {
+                        Name = parts[columnIndexes[0]].Trim(),
+                        Phone = CsvImportHeader.GetOptionalFieldValue(parts, columnIndexes[1]).Trim(),
+                        Email = CsvImportHeader.GetOptionalFieldValue(parts, columnIndexes[2]).Trim()
+                    });
                 }
 
                 _grid.DataSource = _rows;
                 _view.BestFitColumns();
-                _errorMemo.Text = $"Loaded {_rows.Count} customer(s) from file.";
+                _errorMemo.Text = _rows.Count == 0
+                    ? "No customer data rows found."
+                    : $"Loaded {_rows.Count} customer(s) from file.";
             }
             catch (Exception ex)
             {
@@ -304,36 +320,47 @@ namespace MMNextPOS.WinForms
 
             try
             {
-                var lines = File.ReadAllLines(filePath);
-                if (lines.Length < 2) { _errorMemo.Text = "File is empty or has only a header."; return; }
+                var records = CsvRecordParser.Parse(File.ReadAllText(filePath));
+                if (records.Count == 0) { _errorMemo.Text = "File is empty or has only a header."; return; }
 
-                // Detect if first line is header
-                var firstLine = lines[0].Trim();
-                var hasHeader = !string.IsNullOrWhiteSpace(firstLine) && (firstLine.Contains("Name") || firstLine.Contains("Code"));
+                var firstRecord = records[0];
+                var hasHeader = CsvImportHeader.IsSupplierHeader(firstRecord);
+                var columnIndexes = hasHeader
+                    ? CsvImportHeader.MapColumns(
+                        firstRecord,
+                        new[] { 2, 3 },
+                        new[] { "Code", "Supplier Code" },
+                        new[] { "Name", "Supplier Name" },
+                        new[] { "City" },
+                        new[] { "Country" })
+                    : new[] { 0, 1, 2, 3 };
+                var startIndex = hasHeader ? 1 : 0;
 
-                int startIndex = hasHeader ? 1 : 0;
-
-                for (int i = startIndex; i < lines.Length; i++)
+                for (int i = startIndex; i < records.Count; i++)
                 {
-                    var line = lines[i].Trim();
-                    if (string.IsNullOrEmpty(line)) continue;
-
-                    var parts = line.Split(',');
-                    if (parts.Length >= 4)
+                    var parts = records[i];
+                    if (parts.All(string.IsNullOrWhiteSpace)) continue;
+                    var requiredColumnCount = hasHeader ? 2 : columnIndexes.Length;
+                    var requiredColumnIndex = columnIndexes.Take(requiredColumnCount).Max();
+                    if (parts.Count <= requiredColumnIndex)
                     {
-                        _rows.Add(new ImportSupplierRow
-                        {
-                            Code = parts[0].Trim(),
-                            Name = parts[1].Trim(),
-                            City = parts.Length > 2 ? parts[2].Trim() : "",
-                            Country = parts.Length > 3 ? parts[3].Trim() : ""
-                        });
+                        throw new FormatException($"CSV record {i + 1} must contain at least {requiredColumnIndex + 1} columns.");
                     }
+
+                    _rows.Add(new ImportSupplierRow
+                    {
+                        Code = parts[columnIndexes[0]].Trim(),
+                        Name = parts[columnIndexes[1]].Trim(),
+                        City = CsvImportHeader.GetOptionalFieldValue(parts, columnIndexes[2]).Trim(),
+                        Country = CsvImportHeader.GetOptionalFieldValue(parts, columnIndexes[3]).Trim()
+                    });
                 }
 
                 _grid.DataSource = _rows;
                 _view.BestFitColumns();
-                _errorMemo.Text = $"Loaded {_rows.Count} supplier(s) from file.";
+                _errorMemo.Text = _rows.Count == 0
+                    ? "No supplier data rows found."
+                    : $"Loaded {_rows.Count} supplier(s) from file.";
             }
             catch (Exception ex)
             {

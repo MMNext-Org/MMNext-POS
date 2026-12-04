@@ -5,11 +5,8 @@ using MMNextPOS.Application.Services;
 namespace MMNextPOS.Infrastructure.Tests
 {
     /// <summary>
-    /// Test-only <see cref="IAuditService"/> decorator that delegates every call
-    /// to the wrapped service, except it throws on the first invocation of
-    /// <see cref="LogAsync"/>. Used by integration tests to verify that
-    /// <c>SalesService.CreateSaleAsync</c> rolls back the entire transaction
-    /// when the audit write fails (R4 fallback plan).
+    /// Test-only audit decorator that delegates best-effort logging but throws for
+    /// required audit writes, allowing sale transaction rollback to be tested.
     /// </summary>
     public sealed class ThrowingAuditService : IAuditService
     {
@@ -23,6 +20,20 @@ namespace MMNextPOS.Infrastructure.Tests
         }
 
         public Task LogAsync(
+            string entityName,
+            int entityId,
+            string action,
+            object? oldValues,
+            object? newValues,
+            int? userId = null,
+            string? userName = null,
+            string? description = null,
+            CancellationToken cancellationToken = default)
+        {
+            return _inner.LogAsync(entityName, entityId, action, oldValues, newValues, userId, userName, description, cancellationToken);
+        }
+
+        public Task LogRequiredAsync(
             string entityName,
             int entityId,
             string action,

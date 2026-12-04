@@ -208,23 +208,19 @@ namespace MMNextPOS.WinForms.Reports
             _locationLabel.Text = location != null ? $"Location: {location.Name}" : $"Location ID: {locationId}";
             _generatedLabel.Text = $"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
 
-            if (!_cfReports.Any())
-                return;
+            var summary = CashFlowSummaryCalculator.Calculate(_cfReports);
 
-            var report = _cfReports.First();
+            // Update footer with period totals, not only the first daily row.
+            _openingBalanceLabel.Text = $"Opening Balance: {FormatCurrency(summary.OpeningBalance)}";
+            _totalSalesLabel.Text = $"Total Sales: {FormatCurrency(summary.TotalSales)}";
+            _totalPurchasesLabel.Text = $"Total Purchases: {FormatCurrency(summary.TotalPurchases)}";
+            _totalExpensesLabel.Text = $"Total Expenses: {FormatCurrency(summary.TotalExpenses)}";
+            _totalCollectionsLabel.Text = $"Total Collections: {FormatCurrency(summary.TotalCollections)}";
+            _totalPaymentsLabel.Text = $"Total Payments: {FormatCurrency(summary.TotalPayments)}";
+            _closingBalanceLabel.Text = $"Closing Balance: {FormatCurrency(summary.ClosingBalance)}";
 
-            // Update footer
-            _openingBalanceLabel.Text = $"Opening Balance: {FormatCurrency(report.OpeningBalance)}";
-            _totalSalesLabel.Text = $"Total Sales: {FormatCurrency(report.TotalSales)}";
-            _totalPurchasesLabel.Text = $"Total Purchases: {FormatCurrency(report.TotalPurchases)}";
-            _totalExpensesLabel.Text = $"Total Expenses: {FormatCurrency(report.TotalExpenses)}";
-            _totalCollectionsLabel.Text = $"Total Collections: {FormatCurrency(report.TotalCollections)}";
-            _totalPaymentsLabel.Text = $"Total Payments: {FormatCurrency(report.TotalPayments)}";
-            _closingBalanceLabel.Text = $"Closing Balance: {FormatCurrency(report.ClosingBalance)}";
-
-            var netCashFlow = report.ClosingBalance - report.OpeningBalance;
-            _netCashFlowLabel.Text = $"Net Cash Flow: {FormatCurrency(netCashFlow)}";
-            _netCashFlowLabel.ForeColor = netCashFlow >= 0 ? Color.Green : Color.Red;
+            _netCashFlowLabel.Text = $"Net Cash Flow: {FormatCurrency(summary.NetCashFlow)}";
+            _netCashFlowLabel.ForeColor = summary.NetCashFlow >= 0 ? Color.Green : Color.Red;
 
             // Build detail rows
             foreach (var cf in _cfReports)

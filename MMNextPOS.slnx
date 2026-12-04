@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MMNextPOS.Application.Tests/MMNextPOS.Application.Tests.csproj" />
+    <Project Path="tests/MMNextPOS.WinForms.Tests/MMNextPOS.WinForms.Tests.csproj" />
     <Project Path="tests/MMNextPOS.Infrastructure.Tests/MMNextPOS.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>

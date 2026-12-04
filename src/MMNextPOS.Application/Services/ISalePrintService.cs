@@ -4,6 +4,6 @@ namespace MMNextPOS.Application.Services
 {
     public interface ISalePrintService
     {
-        Task<string> GenerateSalePrintAsync(Sale sale);
+        Task<string> GenerateSalePrintAsync(Sale sale, SaleReceiptSettlement? settlement = null);
     }
 }

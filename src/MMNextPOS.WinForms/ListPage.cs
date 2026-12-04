@@ -58,6 +58,9 @@ namespace MMNextPOS.WinForms
         protected DateTime? _filterDateTo = null;
         protected string _filterStatus = string.Empty;
         protected string _searchText = string.Empty;
+        private bool _suppressFilterReload;
+        private readonly SemaphoreSlim _loadGate = new(1, 1);
+        private long _filterReloadVersion;
 
         // Paging
         protected int _currentPage = 1;
@@ -86,7 +89,14 @@ namespace MMNextPOS.WinForms
                 Width = 250,
                 Properties = { NullValuePrompt = "Search..." }
             };
-            _searchBox.EditValueChanged += async (s, e) => { _searchText = _searchBox.Text; await FilterAsync(); };
+            _searchBox.EditValueChanged += async (s, e) =>
+            {
+                _searchText = _searchBox.Text;
+                if (!_suppressFilterReload)
+                {
+                    await FilterAsync();
+                }
+            };
 
             _refreshButton = new SimpleButton
             {
@@ -194,7 +204,14 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic, NullDate = DateTime.MinValue }
             };
-            _dateFromEdit.EditValueChanged += (s, e) => { _filterDateFrom = _dateFromEdit.DateTime == DateTime.MinValue ? null : _dateFromEdit.DateTime; };
+            _dateFromEdit.EditValueChanged += async (s, e) =>
+            {
+                _filterDateFrom = _dateFromEdit.DateTime == DateTime.MinValue ? null : _dateFromEdit.DateTime;
+                if (!_suppressFilterReload)
+                {
+                    await FilterAsync();
+                }
+            };
             filterLayout.Controls.Add(_dateFromEdit, 1, 0);
 
             // Date To
@@ -204,7 +221,14 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic, NullDate = DateTime.MinValue }
             };
-            _dateToEdit.EditValueChanged += (s, e) => { _filterDateTo = _dateToEdit.DateTime == DateTime.MinValue ? null : _dateToEdit.DateTime; };
+            _dateToEdit.EditValueChanged += async (s, e) =>
+            {
+                _filterDateTo = _dateToEdit.DateTime == DateTime.MinValue ? null : _dateToEdit.DateTime;
+                if (!_suppressFilterReload)
+                {
+                    await FilterAsync();
+                }
+            };
             filterLayout.Controls.Add(_dateToEdit, 3, 0);
 
             // Status Filter
@@ -214,9 +238,16 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
             };
-            _statusFilter.Properties.Items.AddRange(new[] { "All", "Active", "Inactive", "Draft", "Active", "Hold", "Received", "Cancelled", "Completed", "Voided" });
+            _statusFilter.Properties.Items.AddRange(new[] { "All", "Active", "Inactive", "Draft", "Hold", "InTransit", "PartiallyReceived", "Received", "Cancelled", "Completed", "Voided" });
             _statusFilter.SelectedIndex = 0;
-            _statusFilter.EditValueChanged += (s, e) => { _filterStatus = _statusFilter.Text == "All" ? string.Empty : _statusFilter.Text; };
+            _statusFilter.EditValueChanged += async (s, e) =>
+            {
+                _filterStatus = _statusFilter.Text == "All" ? string.Empty : _statusFilter.Text;
+                if (!_suppressFilterReload)
+                {
+                    await FilterAsync();
+                }
+            };
             filterLayout.Controls.Add(_statusFilter, 1, 1);
 
             // Clear Filters Button
@@ -226,7 +257,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = 30
             };
-            clearFiltersButton.Click += (s, e) => ClearFilters();
+            clearFiltersButton.Click += async (s, e) => await ClearFiltersAsync();
             filterLayout.Controls.Add(clearFiltersButton, 3, 1);
 
             _advancedFilterPanel.Controls.Add(filterLayout);
@@ -298,7 +329,20 @@ namespace MMNextPOS.WinForms
 
         protected abstract void ConfigureColumns(GridView view);
 
-        public virtual async Task LoadAsync(CancellationToken cancellationToken = default)
+        public async Task LoadAsync(CancellationToken cancellationToken = default)
+        {
+            await _loadGate.WaitAsync(cancellationToken);
+            try
+            {
+                await LoadCoreAsync(cancellationToken);
+            }
+            finally
+            {
+                _loadGate.Release();
+            }
+        }
+
+        protected virtual async Task LoadCoreAsync(CancellationToken cancellationToken)
         {
             try
             {
@@ -384,7 +428,24 @@ namespace MMNextPOS.WinForms
 
         protected virtual async Task FilterAsync()
         {
-            await LoadAsync();
+            await ReloadForCurrentFiltersAsync();
+        }
+
+        private async Task ReloadForCurrentFiltersAsync(CancellationToken cancellationToken = default)
+        {
+            var requestVersion = Interlocked.Increment(ref _filterReloadVersion);
+            await _loadGate.WaitAsync(cancellationToken);
+            try
+            {
+                if (requestVersion == Interlocked.Read(ref _filterReloadVersion))
+                {
+                    await LoadCoreAsync(cancellationToken);
+                }
+            }
+            finally
+            {
+                _loadGate.Release();
+            }
         }
 
         protected virtual Task OnNewAsync()
@@ -518,21 +579,53 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        protected virtual void ClearFilters()
+        protected void SetStatusFilterOptions(IEnumerable<string> statusOptions)
         {
-            _searchText = string.Empty;
-            _searchBox.Text = string.Empty;
+            ArgumentNullException.ThrowIfNull(statusOptions);
+            var options = statusOptions.ToArray();
+            if (options.Length == 0)
+            {
+                throw new ArgumentException("At least one status option is required.", nameof(statusOptions));
+            }
 
-            _filterDateFrom = null;
-            _dateFromEdit.EditValue = null;
+            var wasSuppressed = _suppressFilterReload;
+            _suppressFilterReload = true;
+            try
+            {
+                _statusFilter.Properties.Items.Clear();
+                _statusFilter.Properties.Items.AddRange(options);
+                _statusFilter.SelectedIndex = 0;
+                _filterStatus = _statusFilter.Text == "All" ? string.Empty : _statusFilter.Text;
+            }
+            finally
+            {
+                _suppressFilterReload = wasSuppressed;
+            }
+        }
 
-            _filterDateTo = null;
-            _dateToEdit.EditValue = null;
+        protected virtual async Task ClearFiltersAsync()
+        {
+            _suppressFilterReload = true;
+            try
+            {
+                _searchText = string.Empty;
+                _searchBox.Text = string.Empty;
 
-            _filterStatus = string.Empty;
-            _statusFilter.SelectedIndex = 0;
+                _filterDateFrom = null;
+                _dateFromEdit.EditValue = null;
 
-            _ = LoadAsync();
+                _filterDateTo = null;
+                _dateToEdit.EditValue = null;
+
+                _filterStatus = string.Empty;
+                _statusFilter.SelectedIndex = 0;
+            }
+            finally
+            {
+                _suppressFilterReload = false;
+            }
+
+            await ReloadForCurrentFiltersAsync();
         }
     }
 }

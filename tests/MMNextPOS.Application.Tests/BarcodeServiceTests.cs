@@ -75,6 +75,53 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
+        public void ValidateCode128_FrameWithoutDataChecksumAndStopPattern_ReturnsFalse()
+        {
+            var malformed = new string(new[] { (char)104, (char)233, (char)196 });
+
+            Assert.False(_service.ValidateCode128(malformed));
+        }
+
+        [Fact]
+        public void ValidateCode128_InvalidDataSymbol_ReturnsFalse()
+        {
+            var symbols = _service.GenerateCode128("A").ToCharArray();
+            symbols[1] = (char)195;
+
+            Assert.False(_service.ValidateCode128(new string(symbols)));
+        }
+
+        [Fact]
+        public void ValidateCode128_InvalidChecksumSymbol_ReturnsFalse()
+        {
+            var symbols = _service.GenerateCode128("A").ToCharArray();
+            symbols[^3] = (char)203;
+
+            Assert.False(_service.ValidateCode128(new string(symbols)));
+        }
+
+        [Fact]
+        public void ValidateCode128_CorruptedChecksum_ReturnsFalse()
+        {
+            var symbols = _service.GenerateCode128("A").ToCharArray();
+            var checksumIndex = symbols.Length - 3;
+            symbols[checksumIndex] = symbols[checksumIndex] == (char)202
+                ? (char)100
+                : (char)(symbols[checksumIndex] + 1);
+
+            Assert.False(_service.ValidateCode128(new string(symbols)));
+        }
+
+        [Fact]
+        public void ValidateCode128_InvalidStopPattern_ReturnsFalse()
+        {
+            var symbols = _service.GenerateCode128("A").ToCharArray();
+            symbols[^1] = (char)195;
+
+            Assert.False(_service.ValidateCode128(new string(symbols)));
+        }
+
+        [Fact]
         public void ValidateCode128_EmptyInput_ReturnsFalse()
         {
             // Act

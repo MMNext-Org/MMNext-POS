@@ -60,8 +60,7 @@ namespace MMNextPOS.WinForms
 
         protected override async Task OnEditAsync(User entity)
         {
-            using var dialog = _serviceProvider.GetRequiredService<UserEditForm>();
-            dialog.LoadEntityData(entity);
+            using var dialog = new UserEditForm(entity);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 dialog.SaveEntityData(entity);

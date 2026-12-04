@@ -69,15 +69,29 @@ namespace MMNextPOS.Application.Services
 
         public bool ValidateCode128(string barcode)
         {
-            if (string.IsNullOrEmpty(barcode) || barcode.Length < 3)
+            if (string.IsNullOrEmpty(barcode) || barcode.Length < 5)
                 return false;
 
-            // Check start/stop characters - matches what GenerateCode128 produces
-            // Start Code B = 104 (0x68), Stop = 233 (0xE9)
-            char startChar = barcode[0];
-            char stopChar = barcode[barcode.Length - 2];
+            // Validate the internal symbol representation emitted by GenerateCode128.
+            if (barcode[0] != (char)104 || barcode[^2] != (char)233 || barcode[^1] != (char)196)
+                return false;
 
-            return startChar == (char)104 && stopChar == (char)233;
+            var dataLength = barcode.Length - 4;
+            var checksum = 104;
+            for (var index = 0; index < dataLength; index++)
+            {
+                var symbol = barcode[index + 1];
+                if (symbol < 100 || symbol > 194)
+                    return false;
+
+                checksum += (symbol - 100) * (index + 1);
+            }
+
+            var checksumSymbol = barcode[dataLength + 1];
+            if (checksumSymbol < 100 || checksumSymbol > 202)
+                return false;
+
+            return checksumSymbol == (char)(checksum % 103 + 100);
         }
 
         public bool ValidateEan13(string barcode)

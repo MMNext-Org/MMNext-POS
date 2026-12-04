@@ -11,7 +11,8 @@ namespace MMNextPOS.Application.Services
     /// for the current year using <c>INSERT ... ON DUPLICATE KEY UPDATE
     /// LastValue = LastValue + 1</c>. The active <see cref="IUnitOfWork"/>
     /// transaction holds a row lock on the <c>InvoiceSequences</c> row, so two
-    /// concurrent sales cannot issue the same number.
+    /// concurrent callers cannot issue the same number. An active transaction is
+    /// required; calls outside one are rejected rather than risking a duplicate.
     /// </summary>
     public sealed class DbInvoiceNumberGenerator : IInvoiceNumberGenerator
     {
@@ -31,6 +32,8 @@ namespace MMNextPOS.Application.Services
 
             var normalizedPrefix = prefix.ToUpperInvariant();
             var year = DateTime.UtcNow.Year;
+            var transaction = _unitOfWork.Transaction
+                ?? throw new InvalidOperationException("An active transaction is required to reserve an invoice number.");
 
             // Two-step atomic reserve inside the caller's transaction.
             // Step 1: ensure the (Year, Prefix) row exists.
@@ -42,7 +45,7 @@ ON DUPLICATE KEY UPDATE Prefix = Prefix;";
             await _unitOfWork.Connection.ExecuteAsync(
                 new CommandDefinition(ensureSql,
                     new { Year = year, Prefix = normalizedPrefix },
-                    transaction: _unitOfWork.Transaction,
+                    transaction: transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
 
             // Step 2: increment and read the new value in the same statement so two
@@ -62,14 +65,14 @@ SELECT LastValue FROM InvoiceSequences WHERE Year = @Year AND Prefix = @Prefix;"
             await _unitOfWork.Connection.ExecuteAsync(
                 new CommandDefinition(incrementSql,
                     new { Year = year, Prefix = normalizedPrefix },
-                    transaction: _unitOfWork.Transaction,
+                    transaction: transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
 
             var newValue = await _unitOfWork.Connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(
                     "SELECT LastValue FROM InvoiceSequences WHERE Year = @Year AND Prefix = @Prefix",
                     new { Year = year, Prefix = normalizedPrefix },
-                    transaction: _unitOfWork.Transaction,
+                    transaction: transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
 
             return InvoiceNumberFormat.Format(normalizedPrefix, year, newValue);

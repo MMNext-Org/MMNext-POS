@@ -190,6 +190,79 @@ namespace MMNextPOS.Application.Tests
             _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        [Theory]
+        [InlineData("Create")]
+        [InlineData("Update")]
+        [InlineData("Build")]
+        [InlineData("Deassemble")]
+        public async Task TransactionalOperation_CancelledRequestAndRollbackFailure_PreservesOriginalFailure(string operationName)
+        {
+            SetupHappyPath();
+            using var cancellationSource = new CancellationTokenSource();
+            var originalFailure = new OperationCanceledException("The request was cancelled.", cancellationSource.Token);
+            var rollbackFailure = new InvalidOperationException("Rollback failed.");
+            CancellationToken rollbackToken = default;
+
+            _unitOfWorkMock.Setup(unit => unit.BeginTransactionAsync(It.IsAny<CancellationToken>()))
+                .Callback<CancellationToken>(_ => cancellationSource.Cancel())
+                .Returns(Task.CompletedTask);
+            _unitOfWorkMock.Setup(unit => unit.RollbackAsync(It.IsAny<CancellationToken>()))
+                .Returns((CancellationToken token) =>
+                {
+                    rollbackToken = token;
+                    return Task.FromException(rollbackFailure);
+                });
+
+            if (operationName == "Create")
+            {
+                _assemblyRepoMock.Setup(repository => repository.AddAsync(It.IsAny<Assembly>(), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(originalFailure);
+            }
+            else if (operationName == "Update")
+            {
+                _assemblyRepoMock.Setup(repository => repository.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(originalFailure);
+            }
+            else if (operationName == "Build")
+            {
+                _stockMovementMock.Setup(stockMovement => stockMovement.AddAssemblyMovementAsync(
+                        It.IsAny<int>(), It.IsAny<IReadOnlyList<AssemblyDetail>>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(originalFailure);
+            }
+            else
+            {
+                _stockMovementMock.Setup(stockMovement => stockMovement.AddDeassemblyMovementAsync(
+                        It.IsAny<int>(), It.IsAny<IReadOnlyList<AssemblyDetail>>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(originalFailure);
+            }
+
+            var service = CreateService();
+            Func<Task> operation = operationName switch
+            {
+                "Create" => () => service.CreateAsync(
+                    new Assembly { AssemblyNo = "ASM-2026-001", OutputProductId = 100, OutputQuantity = 1 },
+                    new[] { new AssemblyDetail { ComponentProductId = 1, Quantity = 1, UnitCost = 10m } },
+                    1, cancellationSource.Token),
+                "Update" => () => service.UpdateAsync(
+                    new Assembly { Id = 1, AssemblyNo = "ASM-2026-001", OutputProductId = 100, OutputQuantity = 1 },
+                    new[] { new AssemblyDetail { ComponentProductId = 1, Quantity = 1, UnitCost = 10m } },
+                    1, cancellationSource.Token),
+                "Build" => () => service.BuildAssemblyAsync(1, 1, 1, cancellationSource.Token),
+                "Deassemble" => () => service.DeassembleAsync(1, 1, 1, cancellationSource.Token),
+                _ => throw new ArgumentOutOfRangeException(nameof(operationName), operationName, "Unknown operation.")
+            };
+
+            var failure = await Assert.ThrowsAsync<OperationCanceledException>(operation);
+
+            Assert.True(cancellationSource.IsCancellationRequested);
+            Assert.Same(originalFailure, failure);
+            Assert.Equal(CancellationToken.None, rollbackToken);
+            Assert.Same(rollbackFailure, failure.Data["RollbackFailure"]);
+            _unitOfWorkMock.Verify(unit => unit.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _unitOfWorkMock.Verify(unit => unit.RollbackAsync(CancellationToken.None), Times.Once);
+            _unitOfWorkMock.Verify(unit => unit.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
         [Fact]
         public async Task DeassembleAsync_ValidRequest_ReversesAssembly()
         {

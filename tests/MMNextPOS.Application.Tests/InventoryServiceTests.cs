@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure;
 using MMNextPOS.Infrastructure.Repositories;
 using Moq;
 using Xunit;
@@ -21,6 +22,7 @@ namespace MMNextPOS.Application.Tests
         private readonly Mock<IStockTransferRepository> _stockTransferRepoMock = new();
         private readonly Mock<IStockTransferDetailRepository> _stockTransferDetailRepoMock = new();
         private readonly Mock<IAuditService> _auditServiceMock = new();
+        private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
 
         private IInventoryService CreateService()
         {
@@ -32,142 +34,118 @@ namespace MMNextPOS.Application.Tests
                 _productRepoMock.Object,
                 _stockTransferRepoMock.Object,
                 _stockTransferDetailRepoMock.Object,
-                _auditServiceMock.Object);
+                _auditServiceMock.Object,
+                _unitOfWorkMock.Object);
+        }
+
+        private static List<StockMovement> CreateStockMovements()
+        {
+            return new List<StockMovement>
+            {
+                new() { Id = 1, MovementNo = "MOV-001", MovementType = "Receive", LocationId = 1, MovementDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new() { Id = 2, MovementNo = "MOV-002", MovementType = "Issue", LocationId = 1, MovementDate = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc) },
+                new() { Id = 3, MovementNo = "MOV-003", MovementType = "Receive", LocationId = 2, MovementDate = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc) },
+                new() { Id = 4, MovementNo = "MOV-004", MovementType = "Receive", LocationId = 1, MovementDate = new DateTime(2026, 1, 4, 0, 0, 0, DateTimeKind.Utc) },
+                new() { Id = 5, MovementNo = "MOV-005", MovementType = "Receive", LocationId = 1, MovementDate = new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc) }
+            };
         }
 
         [Fact]
         public async Task GetStockMovementsAsync_ReturnsFilteredResults()
         {
-            // Arrange
-            var movements = new List<StockMovement>
-            {
-                new() { Id = 1, MovementType = "Receive", LocationId = 1, Status = "Active" },
-                new() { Id = 2, MovementType = "Issue", LocationId = 1, Status = "Active" },
-                new() { Id = 3, MovementType = "Receive", LocationId = 2, Status = "Active" },
-            };
+            var movements = CreateStockMovements();
             _stockMovementRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
                                   .ReturnsAsync(movements);
 
             var service = CreateService();
             var result = await service.GetStockMovementsAsync(locationId: 1, movementType: "Receive", CancellationToken.None);
 
-            Assert.NotNull(result);
-            Assert.Single(result);
-            Assert.Equal(1, result[0].Id);
+            Assert.Equal(new[] { 5, 4, 1 }, result.Select(movement => movement.Id));
         }
 
         [Fact]
-        public async Task GetStockMovementsPageAsync_ReturnsPagedResult()
+        public async Task GetStockMovementsPageAsync_AppliesFiltersBeforePagingAndReturnsFilteredMetadata()
         {
-            // Arrange
-            var movements = new List<StockMovement>
-            {
-                new() { Id = 1, MovementNo = "MOV-001" },
-                new() { Id = 2, MovementNo = "MOV-002" },
-                new() { Id = 3, MovementNo = "MOV-003" },
-                new() { Id = 4, MovementNo = "MOV-004" },
-                new() { Id = 5, MovementNo = "MOV-005" },
-            };
             _stockMovementRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                                  .ReturnsAsync(movements);
+                                  .ReturnsAsync(CreateStockMovements());
 
             var service = CreateService();
-            var all = await _stockMovementRepoMock.Object.GetAllAsync(CancellationToken.None);
+            var result = await service.GetStockMovementsPageAsync(
+                page: 1,
+                pageSize: 2,
+                locationId: 1,
+                movementType: "Receive",
+                cancellationToken: CancellationToken.None);
 
-            // Simulate paging
-            var page = 1;
-            var pageSize = 2;
-            var pagedResult = movements
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
-
-            // Assert
-            Assert.Equal(2, pagedResult.Count);
-            Assert.Equal("MOV-001", pagedResult[0].MovementNo);
-            Assert.Equal("MOV-002", pagedResult[1].MovementNo);
+            Assert.Equal(new[] { 5, 4 }, result.Items.Select(movement => movement.Id));
+            Assert.Equal(3, result.TotalCount);
+            Assert.Equal(1, result.Page);
+            Assert.Equal(2, result.PageSize);
+            Assert.Equal(2, result.TotalPages);
         }
 
         [Fact]
-        public async Task GetStockMovementsPageAsync_SecondPage_ReturnsCorrectItems()
+        public async Task GetStockMovementsPageAsync_SecondPageReturnsNewestFirstItems()
         {
-            var movements = new List<StockMovement>
-            {
-                new() { Id = 1, MovementNo = "MOV-001" },
-                new() { Id = 2, MovementNo = "MOV-002" },
-                new() { Id = 3, MovementNo = "MOV-003" },
-                new() { Id = 4, MovementNo = "MOV-004" },
-                new() { Id = 5, MovementNo = "MOV-005" },
-            };
             _stockMovementRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                                  .ReturnsAsync(movements);
+                                  .ReturnsAsync(CreateStockMovements());
 
             var service = CreateService();
-            var all = await _stockMovementRepoMock.Object.GetAllAsync(CancellationToken.None);
+            var result = await service.GetStockMovementsPageAsync(page: 2, pageSize: 2);
 
-            // Simulate paging - page 2
-            var page = 2;
-            var pageSize = 2;
-            var pagedResult = movements
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
-
-            Assert.Equal(2, pagedResult.Count);
-            Assert.Equal("MOV-003", pagedResult[0].MovementNo);
-            Assert.Equal("MOV-004", pagedResult[1].MovementNo);
+            Assert.Equal(new[] { 3, 2 }, result.Items.Select(movement => movement.Id));
+            Assert.Equal(5, result.TotalCount);
+            Assert.Equal(2, result.Page);
+            Assert.Equal(2, result.PageSize);
+            Assert.Equal(3, result.TotalPages);
         }
 
         [Fact]
-        public async Task GetStockMovementsPageAsync_LastPage_ReturnsRemainingItems()
+        public async Task GetStockMovementsPageAsync_LastPageReturnsRemainingItem()
         {
-            var movements = new List<StockMovement>
-            {
-                new() { Id = 1, MovementNo = "MOV-001" },
-                new() { Id = 2, MovementNo = "MOV-002" },
-                new() { Id = 3, MovementNo = "MOV-003" },
-                new() { Id = 4, MovementNo = "MOV-004" },
-                new() { Id = 5, MovementNo = "MOV-005" },
-            };
             _stockMovementRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                                  .ReturnsAsync(movements);
+                                  .ReturnsAsync(CreateStockMovements());
 
             var service = CreateService();
-            var all = await _stockMovementRepoMock.Object.GetAllAsync(CancellationToken.None);
+            var result = await service.GetStockMovementsPageAsync(page: 3, pageSize: 2);
 
-            // Simulate paging - page 3 (last page with 1 item)
-            var page = 3;
-            var pageSize = 2;
-            var pagedResult = movements
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
-
-            Assert.Single(pagedResult);
-            Assert.Equal("MOV-005", pagedResult[0].MovementNo);
+            Assert.Single(result.Items);
+            Assert.Equal(1, result.Items[0].Id);
+            Assert.Equal(5, result.TotalCount);
+            Assert.Equal(3, result.Page);
+            Assert.Equal(2, result.PageSize);
         }
 
         [Fact]
-        public Task GetStockMovementsPageAsync_PageOutOfRange_ReturnsEmptyList()
+        public async Task GetStockMovementsPageAsync_PageOutOfRangeReturnsEmptyItemsAndFilteredCount()
         {
-            var movements = new List<StockMovement>
-            {
-                new() { Id = 1, MovementNo = "MOV-001" },
-                new() { Id = 2, MovementNo = "MOV-002" },
-            };
             _stockMovementRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                                  .ReturnsAsync(movements);
+                                  .ReturnsAsync(CreateStockMovements());
 
-            // Simulate paging - page 5 (out of range)
-            var page = 5;
-            var pageSize = 2;
-            var pagedResult = movements
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
+            var service = CreateService();
+            var result = await service.GetStockMovementsPageAsync(page: 4, pageSize: 2);
 
-            Assert.Empty(pagedResult);
-            return Task.CompletedTask;
+            Assert.Empty(result.Items);
+            Assert.Equal(5, result.TotalCount);
+            Assert.Equal(4, result.Page);
+            Assert.Equal(2, result.PageSize);
+            Assert.Equal(3, result.TotalPages);
+        }
+
+        [Fact]
+        public async Task GetStockMovementsPageAsync_NormalizesNonpositivePageArguments()
+        {
+            _stockMovementRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                                  .ReturnsAsync(CreateStockMovements());
+
+            var service = CreateService();
+            var result = await service.GetStockMovementsPageAsync(page: 0, pageSize: 0);
+
+            Assert.Equal(5, result.Items.Count);
+            Assert.Equal(5, result.TotalCount);
+            Assert.Equal(1, result.Page);
+            Assert.Equal(20, result.PageSize);
+            Assert.Equal(1, result.TotalPages);
         }
     }
 }

@@ -15,7 +15,7 @@ using MMNextPOS.Domain.Models;
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// List page for SalesReturns entity using the generic ListPage base class.
+    /// Append-only list of reconciled sales returns.
     /// </summary>
     public partial class SalesReturnsListPage : ListPage<SalesReturn, ISalesReturnService>
     {
@@ -49,31 +49,22 @@ namespace MMNextPOS.WinForms
 
         protected override async Task OnNewAsync()
         {
-            using var dialog = _serviceProvider.GetRequiredService<SalesReturnEditForm>();
+            var salesService = _serviceProvider.GetRequiredService<ISalesService>();
+            using var dialog = new SalesReturnProcessForm(salesService);
             if (dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                var entity = new SalesReturn();
-                dialog.SaveEntityData(entity);
-                await _service.AddAsync(entity, CancellationToken);
                 await LoadAsync();
-            }
         }
 
         protected override async Task OnEditAsync(SalesReturn entity)
         {
-            using var dialog = _serviceProvider.GetRequiredService<SalesReturnEditForm>();
-            dialog.LoadEntityData(entity);
-            if (dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                dialog.SaveEntityData(entity);
-                await _service.UpdateAsync(entity, CancellationToken);
-                await LoadAsync();
-            }
+            await Task.CompletedTask;
+            XtraMessageBox.Show(this, "Processed returns are immutable history. Use the return process to add a new return against the original sale.", "Sales Returns", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)
         {
-            await _service.DeleteAsync(id, cancellationToken);
+            await Task.CompletedTask;
+            XtraMessageBox.Show(this, "Processed return history cannot be deleted because it is linked to stock and payment ledger entries.", "Sales Returns", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
         }
     }
 }

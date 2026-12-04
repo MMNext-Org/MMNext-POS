@@ -12,8 +12,7 @@ namespace MMNextPOS.Domain.Models
         [Key]
         public new int Id { get; set; }
 
-        [Required]
-        public int CustomerId { get; set; }
+        public int? CustomerId { get; set; }
 
         // Not mapped to DB column; populated via JOIN or lookup for display
         [NotMapped]
@@ -40,6 +39,17 @@ namespace MMNextPOS.Domain.Models
         /// </summary>
         [MaxLength(50)]
         public string? InvoiceNo { get; set; }
+
+        /// <summary>Stable caller-generated key reused when retrying the same sale submission.</summary>
+        [MaxLength(32)]
+        public string? RequestKey { get; set; }
+
+        /// <summary>SHA-256 fingerprint used to reject reuse of a request key with different sale data.</summary>
+        [MaxLength(64)]
+        public string? RequestHash { get; set; }
+
+        /// <summary>The receipt text generated at creation time, returned unchanged on a safe retry.</summary>
+        public string? ReceiptText { get; set; }
 
         /// <summary>
         /// Navigation property for sale line items

@@ -13,9 +13,9 @@ namespace MMNextPOS.Application.Tests
     public class PurchaseDetailServiceTests
     {
         private readonly Mock<IPurchaseDetailRepository> _repoMock = new();
-        private readonly Mock<IAuditService> _auditMock = new();
+        private readonly Mock<IPurchaseService> _purchaseServiceMock = new();
 
-        private IPurchaseDetailService CreateService() => new PurchaseDetailService(_repoMock.Object, _auditMock.Object);
+        private IPurchaseDetailService CreateService() => new PurchaseDetailService(_repoMock.Object, _purchaseServiceMock.Object);
 
         private static PurchaseDetail NewDetail(int id = 1, int purchaseId = 10, int productId = 100, int quantity = 2) => new()
         {
@@ -29,76 +29,58 @@ namespace MMNextPOS.Application.Tests
 
         [Fact]
         public void Constructor_NullRepo_ThrowsArgumentNullException() =>
-            Assert.Throws<ArgumentNullException>(() => new PurchaseDetailService(null!, _auditMock.Object));
+            Assert.Throws<ArgumentNullException>(() => new PurchaseDetailService(null!, _purchaseServiceMock.Object));
 
         [Fact]
-        public void Constructor_NullAudit_ThrowsArgumentNullException() =>
+        public void Constructor_NullPurchaseService_ThrowsArgumentNullException() =>
             Assert.Throws<ArgumentNullException>(() => new PurchaseDetailService(_repoMock.Object, null!));
 
         [Fact]
-        public async Task AddAsync_PersistsAndLogsAudit()
+        public async Task AddAsync_DelegatesToGuardedPurchaseAggregate()
         {
-            // Arrange
             var detail = NewDetail();
-            _repoMock.Setup(r => r.AddAsync(It.IsAny<PurchaseDetail>(), It.IsAny<CancellationToken>()))
-                     .Callback<PurchaseDetail, CancellationToken>((d, _) => d.Id = 42)
-                     .ReturnsAsync((PurchaseDetail d, CancellationToken _) => d);
-            _auditMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                      .Returns(Task.CompletedTask);
+            _purchaseServiceMock.Setup(service => service.AddPurchaseDetailAsync(detail, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(detail);
 
-            var service = CreateService();
-            var result = await service.AddAsync(detail);
+            var result = await CreateService().AddAsync(detail);
 
-            Assert.Equal(42, result.Id);
-            _repoMock.Verify(r => r.AddAsync(detail, It.IsAny<CancellationToken>()), Times.Once);
-            _auditMock.Verify(a => a.LogAsync(nameof(PurchaseDetail), 42, "Create", null, It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            Assert.Same(detail, result);
+            _purchaseServiceMock.Verify(service => service.AddPurchaseDetailAsync(detail, It.IsAny<CancellationToken>()), Times.Once);
+            _repoMock.Verify(repository => repository.AddAsync(It.IsAny<PurchaseDetail>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
-        public async Task UpdateAsync_FetchesExisting_UpdatesAndLogsAudit()
+        public async Task UpdateAsync_DelegatesToGuardedPurchaseAggregate()
         {
-            // Arrange
-            var existing = NewDetail(1);
-            var updated = NewDetail(1, purchaseId: 10, productId: 200, quantity: 5);
-            _repoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
-            _repoMock.Setup(r => r.UpdateAsync(It.IsAny<PurchaseDetail>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-            _auditMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                      .Returns(Task.CompletedTask);
+            var detail = NewDetail();
+            _purchaseServiceMock.Setup(service => service.UpdatePurchaseDetailAsync(detail, It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
 
-            var service = CreateService();
-            await service.UpdateAsync(updated);
+            await CreateService().UpdateAsync(detail);
 
-            _repoMock.Verify(r => r.UpdateAsync(updated, It.IsAny<CancellationToken>()), Times.Once);
-            _auditMock.Verify(a => a.LogAsync(nameof(PurchaseDetail), 1, "Update", existing, updated, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            _purchaseServiceMock.Verify(service => service.UpdatePurchaseDetailAsync(detail, It.IsAny<CancellationToken>()), Times.Once);
+            _repoMock.Verify(repository => repository.UpdateAsync(It.IsAny<PurchaseDetail>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
-        public async Task DeleteAsync_DeletesAndLogsAudit()
+        public async Task DeleteAsync_DelegatesToGuardedPurchaseAggregate()
         {
-            // Arrange
-            var existing = NewDetail(5);
-            _repoMock.Setup(r => r.GetByIdAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
-            _repoMock.Setup(r => r.DeleteAsync(5, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-            _auditMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                      .Returns(Task.CompletedTask);
+            _purchaseServiceMock.Setup(service => service.DeletePurchaseDetailAsync(5, It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
 
-            var service = CreateService();
-            await service.DeleteAsync(5);
+            await CreateService().DeleteAsync(5);
 
-            _repoMock.Verify(r => r.DeleteAsync(5, It.IsAny<CancellationToken>()), Times.Once);
-            _auditMock.Verify(a => a.LogAsync(nameof(PurchaseDetail), 5, "Delete", existing, null, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            _purchaseServiceMock.Verify(service => service.DeletePurchaseDetailAsync(5, It.IsAny<CancellationToken>()), Times.Once);
+            _repoMock.Verify(repository => repository.DeleteAsync(5, It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
         public async Task GetByIdAsync_PassesThroughToRepo()
         {
-            // Arrange
             var detail = NewDetail(3);
-            _repoMock.Setup(r => r.GetByIdAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(detail);
-            var service = CreateService();
+            _repoMock.Setup(repository => repository.GetByIdAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(detail);
 
-            // Act
-            var result = await service.GetByIdAsync(3);
+            var result = await CreateService().GetByIdAsync(3);
 
             Assert.Same(detail, result);
         }
@@ -106,22 +88,21 @@ namespace MMNextPOS.Application.Tests
         [Fact]
         public async Task GetByPurchaseIdAsync_FiltersByPurchaseId()
         {
-            // Arrange
-            var all = new List<PurchaseDetail>
+            var expected = new List<PurchaseDetail>
             {
                 NewDetail(1, purchaseId: 10),
-                NewDetail(2, purchaseId: 10),
-                NewDetail(3, purchaseId: 20)
+                NewDetail(2, purchaseId: 10)
             };
-            _repoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(all);
-            var service = CreateService();
+            using var cancellationSource = new CancellationTokenSource();
+            var cancellationToken = cancellationSource.Token;
+            _repoMock.Setup(repository => repository.GetByPurchaseIdAsync(10, cancellationToken))
+                .ReturnsAsync(expected);
 
-            // Act
-            var result = await service.GetByPurchaseIdAsync(10);
+            var result = await CreateService().GetByPurchaseIdAsync(10, cancellationToken);
 
-            // Assert
-            Assert.Collection(result, _ => { }, _ => { });
-            Assert.All(result, d => Assert.Equal(10, d.PurchaseId));
+            Assert.Same(expected, result);
+            _repoMock.Verify(repository => repository.GetByPurchaseIdAsync(10, cancellationToken), Times.Once);
+            _repoMock.Verify(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

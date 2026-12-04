@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using DevExpress.XtraEditors;
 using DevExpress.XtraSplashScreen;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Web.WebView2.WinForms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.WinForms;
@@ -20,6 +21,7 @@ namespace MMNextPOS.WinForms
         private readonly IUserRoleService _userRoleService;
         private readonly IRoleService _roleService;
         private readonly ITurnstileVerificationService _turnstileService;
+        private readonly CloudflareTurnstileOptions _turnstileOptions;
 
         // UI Controls
         private PanelControl _mainPanel = null!;
@@ -43,13 +45,15 @@ namespace MMNextPOS.WinForms
             IUserSession userSession,
             IUserRoleService userRoleService,
             IRoleService roleService,
-            ITurnstileVerificationService turnstileService)
+            ITurnstileVerificationService turnstileService,
+            IOptions<CloudflareTurnstileOptions> turnstileOptions)
         {
             _userService = userService ?? throw new ArgumentNullException(nameof(userService));
             _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
             _userRoleService = userRoleService ?? throw new ArgumentNullException(nameof(userRoleService));
             _roleService = roleService ?? throw new ArgumentNullException(nameof(roleService));
             _turnstileService = turnstileService ?? throw new ArgumentNullException(nameof(turnstileService));
+            _turnstileOptions = turnstileOptions?.Value ?? throw new ArgumentNullException(nameof(turnstileOptions));
 
             InitializeComponent();
             _ = InitializeTurnstileAsync();
@@ -57,13 +61,27 @@ namespace MMNextPOS.WinForms
 
         private async Task InitializeTurnstileAsync()
         {
+            if (!_turnstileOptions.Enabled)
+            {
+                _turnstileWebView.Visible = false;
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(_turnstileOptions.SiteKey) || !_turnstileOptions.HasSecureVerificationEndpoint)
+            {
+                _turnstileWebView.Visible = false;
+                _loginButton.Enabled = false;
+                ShowStatus("Security verification is enabled but its Site Key or HTTPS verifier endpoint is not configured.", true);
+                return;
+            }
+
             try
             {
                 // Ensure WebView2 runtime is available
                 await _turnstileWebView.EnsureCoreWebView2Async(null);
 
                 // Build Turnstile widget HTML with SiteKey from config
-                var siteKey = GetSiteKeyFromConfig();
+                var siteKey = System.Net.WebUtility.HtmlEncode(GetSiteKeyFromConfig());
 
                 var html = $@"
 <!DOCTYPE html>
@@ -100,16 +118,15 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                // WebView2 not available - fall back to simplified verification
                 System.Diagnostics.Debug.WriteLine($"Turnstile WebView2 init failed: {ex.Message}");
+                _loginButton.Enabled = false;
+                ShowStatus("Security verification could not be initialized. Please contact an administrator.", true);
             }
         }
 
         private string GetSiteKeyFromConfig()
         {
-            // In a real app, this would come from configuration
-            // For now, return placeholder
-            return "YOUR_SITE_KEY";
+            return _turnstileOptions.SiteKey;
         }
 
         private void OnTurnstileMessageReceived(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
@@ -404,23 +421,26 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            // Verify Turnstile token (bot protection)
-            if (string.IsNullOrWhiteSpace(_turnstileToken) || !_turnstileCompleted)
+            // Verify through the remote server-side verifier when Turnstile is enabled.
+            if (_turnstileOptions.Enabled && (string.IsNullOrWhiteSpace(_turnstileToken) || !_turnstileCompleted))
             {
                 ShowStatus("Please complete the security verification", true);
                 return;
             }
 
-            var isValid = await _turnstileService.VerifyAsync(_turnstileToken);
-            if (!isValid)
+            if (_turnstileOptions.Enabled)
             {
-                ShowStatus("Security verification failed. Please try again.", true);
-                // Reset Turnstile for retry
-                _turnstileToken = string.Empty;
-                _turnstileCompleted = false;
-                await Task.Delay(500);
-                await InitializeTurnstileAsync();
-                return;
+                var isValid = await _turnstileService.VerifyAsync(_turnstileToken);
+                if (!isValid)
+                {
+                    ShowStatus("Security verification failed. Please try again.", true);
+                    // Reset Turnstile for retry
+                    _turnstileToken = string.Empty;
+                    _turnstileCompleted = false;
+                    await Task.Delay(500);
+                    await InitializeTurnstileAsync();
+                    return;
+                }
             }
 
             _loginButton.Enabled = false;

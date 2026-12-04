@@ -110,7 +110,7 @@ namespace MMNextPOS.WinForms
             _executionTimeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 5 } };
             mainLayout.Controls.Add(_executionTimeEdit, 1, row++);
 
-            mainLayout.Controls.Add(CreateLabel("Retention Days:"), 0, row);
+            mainLayout.Controls.Add(CreateLabel("Retention Days (0 = keep all):"), 0, row);
             _retentionDaysEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 3650, IsFloatValue = false } };
             mainLayout.Controls.Add(_retentionDaysEdit, 1, row++);
 
@@ -283,8 +283,12 @@ namespace MMNextPOS.WinForms
             SetWaitCursor(true);
             try
             {
-                var ok = await _service.RestoreAsync(_setting.Id, restorePoint: null, CancellationToken);
-                ShowInfo(ok ? "Restore completed successfully." : "Restore failed. See the log for details.");
+                var restoreResult = await _service.RestoreAsync(_setting.Id, restorePoint: null, CancellationToken);
+                var presentation = GetRestoreResultPresentation(restoreResult);
+                if (presentation.IsError)
+                    ShowError(presentation.Message);
+                else
+                    ShowInfo(presentation.Message);
             }
             catch (Exception ex)
             {
@@ -294,6 +298,29 @@ namespace MMNextPOS.WinForms
             {
                 SetWaitCursor(false);
             }
+        }
+
+        internal static (bool IsError, string Message) GetRestoreResultPresentation(BackupRestoreResult restoreResult)
+        {
+            if (!restoreResult.DataCommitted)
+            {
+                var details = string.IsNullOrWhiteSpace(restoreResult.ErrorMessage)
+                    ? string.Empty
+                    : $"\n\nDetails: {restoreResult.ErrorMessage}";
+                return (true, $"Restore did not confirm that the data transaction committed. Check the details before retrying.{details}");
+            }
+
+            if (restoreResult.Warnings.Count > 0)
+            {
+                return (
+                    false,
+                    $"Restore data was committed ({restoreResult.RowCount} rows across {restoreResult.TableCount} tables), but completed with warnings:\n\n" +
+                    string.Join(Environment.NewLine, restoreResult.Warnings));
+            }
+
+            return (
+                false,
+                $"Restore completed successfully: {restoreResult.RowCount} rows across {restoreResult.TableCount} tables were committed.");
         }
 
         private static ComboBoxEdit CreateCombo(string[] items)

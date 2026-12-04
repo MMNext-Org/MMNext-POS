@@ -33,9 +33,9 @@ namespace MMNextPOS.Domain.Models
         public string RemoteConnectionString { get; set; } = string.Empty; // For remote storage
 
         public bool IncludeDatabase { get; set; } = true;
-        public bool IncludeFiles { get; set; } = true;
+        public bool IncludeFiles { get; set; } = false;
         public bool IncludeLogs { get; set; } = false;
-        public bool IncludeImages { get; set; } = true;
+        public bool IncludeImages { get; set; } = false;
 
         public bool CompressBackup { get; set; } = true;
         public bool EncryptBackup { get; set; } = false;

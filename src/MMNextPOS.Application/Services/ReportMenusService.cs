@@ -13,11 +13,13 @@ namespace MMNextPOS.Application.Services
     {
         private readonly IReportMenusRepository _repo;
         private readonly IAuditService _auditService;
+        private readonly IUserSession _userSession;
 
-        public ReportMenusService(IReportMenusRepository repo, IAuditService auditService)
+        public ReportMenusService(IReportMenusRepository repo, IAuditService auditService, IUserSession userSession)
         {
             _repo = repo ?? throw new ArgumentNullException(nameof(repo));
             _auditService = auditService ?? throw new ArgumentNullException(nameof(auditService));
+            _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
         }
 
         public Task<ReportMenus?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -38,23 +40,44 @@ namespace MMNextPOS.Application.Services
 
         public async Task<ReportMenus> AddAsync(ReportMenus entity, CancellationToken cancellationToken = default)
         {
+            var currentUser = _userSession.CurrentUser;
             var result = await _repo.AddAsync(entity, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(ReportMenus), result.Id, "Create", null, result, 1, "System", $"Created report menu {result.Code} - {result.Name}", cancellationToken).ConfigureAwait(false);
+            await _auditService.LogAsync(nameof(ReportMenus), result.Id, "Create", null, result, currentUser?.Id, currentUser?.Username, $"Created report menu {result.Code} - {result.Name}", cancellationToken).ConfigureAwait(false);
             return result;
         }
 
         public async Task UpdateAsync(ReportMenus entity, CancellationToken cancellationToken = default)
         {
+            var currentUser = _userSession.CurrentUser;
             var existing = await _repo.GetByIdAsync(entity.Id, cancellationToken).ConfigureAwait(false);
-            await _repo.UpdateAsync(entity, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(ReportMenus), entity.Id, "Update", existing, entity, 1, "System", $"Updated report menu {entity.Code} - {entity.Name}", cancellationToken).ConfigureAwait(false);
+            if (existing is null || existing.IsDeleted)
+            {
+                throw new KeyNotFoundException($"Report menu {entity.Id} not found.");
+            }
+
+            if (!await _repo.UpdateIfNotDeletedAsync(entity, cancellationToken).ConfigureAwait(false))
+            {
+                throw new KeyNotFoundException($"Report menu {entity.Id} not found.");
+            }
+
+            await _auditService.LogAsync(nameof(ReportMenus), entity.Id, "Update", existing, entity, currentUser?.Id, currentUser?.Username, $"Updated report menu {entity.Code} - {entity.Name}", cancellationToken).ConfigureAwait(false);
         }
 
         public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
+            var currentUser = _userSession.CurrentUser;
             var existing = await _repo.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
-            await _repo.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(ReportMenus), id, "Delete", existing, null, 1, "System", $"Deleted report menu {existing?.Code ?? id.ToString()}", cancellationToken).ConfigureAwait(false);
+            if (existing is null || existing.IsDeleted)
+            {
+                throw new KeyNotFoundException($"Report menu {id} not found.");
+            }
+
+            if (!await _repo.DeleteIfNotDeletedAsync(id, cancellationToken).ConfigureAwait(false))
+            {
+                throw new KeyNotFoundException($"Report menu {id} not found.");
+            }
+
+            await _auditService.LogAsync(nameof(ReportMenus), id, "Delete", existing, null, currentUser?.Id, currentUser?.Username, $"Deleted report menu {existing.Code}", cancellationToken).ConfigureAwait(false);
         }
     }
 }

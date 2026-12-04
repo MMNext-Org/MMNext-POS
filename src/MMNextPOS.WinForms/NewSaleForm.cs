@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -10,6 +9,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraReports.UI;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
@@ -24,9 +24,12 @@ namespace MMNextPOS.WinForms
     {
         private readonly ISalesService _salesService;
         private readonly ISaleTempService _saleTempService;
+        private readonly ISaleTempDetailService _saleTempDetailService;
         private readonly IProductService _productService;
         private readonly ICustomerService _customerService;
+        private readonly ITaxRateService _taxRateService;
         private readonly ITranslationService _translationService;
+        private readonly NonReentrantOperationGate _saleSubmissionGate = new();
 
         // UI Controls
         private LookUpEdit _customerLookup = null!;
@@ -39,9 +42,20 @@ namespace MMNextPOS.WinForms
         private SimpleButton _holdButton = null!;
         private SimpleButton _printButton = null!;
         private LabelControl _totalLabel = null!;
+        private NumericUpDown _amountTenderedInput = null!;
+        private System.Windows.Forms.ComboBox _paymentMethodBox = null!;
+        private LabelControl _settlementSummaryLabel = null!;
         private TextEdit _searchProductBox = null!;
         private ProgressBarControl _progressBar = null!;
         private BindingList<SaleDetailViewModel> _lineItems = new();
+        private bool _isUpdatingSettlementInput;
+        private bool _tenderAmountManuallyChanged;
+        private decimal _customerTaxRate;
+        private int? _taxRateCustomerId;
+        private int _taxRateRequestVersion;
+        private bool _isLoadingCustomerTaxRate;
+        private bool _customerTaxRateLookupFailed;
+        private SaleSubmissionSnapshot? _pendingSaleSubmission;
 
         // Cache for products (for lookup)
         private List<Product> _allProducts = new();
@@ -53,14 +67,18 @@ namespace MMNextPOS.WinForms
         public NewSaleForm(
             ISalesService salesService,
             ISaleTempService saleTempService,
+            ISaleTempDetailService saleTempDetailService,
             IProductService productService,
             ICustomerService customerService,
+            ITaxRateService taxRateService,
             ITranslationService translationService)
         {
             _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
             _saleTempService = saleTempService ?? throw new ArgumentNullException(nameof(saleTempService));
+            _saleTempDetailService = saleTempDetailService ?? throw new ArgumentNullException(nameof(saleTempDetailService));
             _productService = productService ?? throw new ArgumentNullException(nameof(productService));
             _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
+            _taxRateService = taxRateService ?? throw new ArgumentNullException(nameof(taxRateService));
             _translationService = translationService ?? throw new ArgumentNullException(nameof(translationService));
 
             InitializeComponent();
@@ -71,13 +89,25 @@ namespace MMNextPOS.WinForms
         public NewSaleForm(
             ISalesService salesService,
             ISaleTempService saleTempService,
+            ISaleTempDetailService saleTempDetailService,
             IProductService productService,
             ICustomerService customerService,
+            ITaxRateService taxRateService,
             ITranslationService translationService,
-            SaleTemp draft) : this(salesService, saleTempService, productService, customerService, translationService)
+            SaleTemp draft) : this(salesService, saleTempService, saleTempDetailService, productService, customerService, taxRateService, translationService)
         {
             _currentDraft = draft ?? throw new ArgumentNullException(nameof(draft));
             _isResumingDraft = true;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel && _pendingSaleSubmission is not null)
+            {
+                e.Cancel = true;
+                ShowInfo("This sale's save result is unresolved. Reconnect to the database and choose Retry Save; the original sale request will be reused.");
+            }
         }
 
         /// <summary>
@@ -109,12 +139,13 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 4,
+                RowCount = 5,
                 Padding = new Padding(10)
             };
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Header
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Grid
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));  // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));  // Payment
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
 
             // Header panel (Customer + Product search)
@@ -148,6 +179,7 @@ namespace MMNextPOS.WinForms
             _customerLookup.Properties.Columns.Add(new LookUpColumnInfo("Name", "Name"));
             _customerLookup.ToolTip = "Select a customer for this sale";
             _customerLookup.Properties.Columns.Add(new LookUpColumnInfo("Phone", "Phone"));
+            _customerLookup.EditValueChanged += async (s, e) => await RefreshCustomerTaxRateAsync();
 
             var productSearchLabel = new LabelControl
             {
@@ -161,9 +193,9 @@ namespace MMNextPOS.WinForms
             {
                 Location = new Point(500, 12),
                 Width = 300,
-                Properties = { NullValuePrompt = "Type product name or SKU..." }
+                Properties = { NullValuePrompt = "Type product name or SKU, or scan barcode..." }
             };
-            _searchProductBox.ToolTip = "Type product name or SKU to search";
+            _searchProductBox.ToolTip = "Type product name or SKU, or scan a barcode";
             _searchProductBox.EditValueChanged += (s, e) => FilterProducts();
 
             headerPanel.Controls.Add(customerLabel);
@@ -223,6 +255,24 @@ namespace MMNextPOS.WinForms
                     Visible = true,
                     DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric },
                     ColumnEdit = new RepositoryItemSpinEdit() { MinValue = 0, MaxValue = 999999 }
+                },
+                new DevExpress.XtraGrid.Columns.GridColumn
+                {
+                    FieldName = "DiscountAmount",
+                    Caption = "Discount",
+                    Width = 90,
+                    Visible = true,
+                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric },
+                    OptionsColumn = { ReadOnly = true }
+                },
+                new DevExpress.XtraGrid.Columns.GridColumn
+                {
+                    FieldName = "TaxAmount",
+                    Caption = "Tax",
+                    Width = 90,
+                    Visible = true,
+                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric },
+                    OptionsColumn = { ReadOnly = true }
                 },
                 new DevExpress.XtraGrid.Columns.GridColumn
                 {
@@ -290,11 +340,73 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Total: 0.00",
                 Appearance = { Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
-                Location = new Point(10, 10),
+                Location = new Point(10, 5),
                 AutoSizeMode = LabelAutoSizeMode.None,
                 Size = new Size(300, 30)
             };
             totalPanel.Controls.Add(_totalLabel);
+
+            var paymentPanel = new PanelControl
+            {
+                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyles.NoBorder
+            };
+
+            var tenderLabel = new LabelControl
+            {
+                Text = "Received:",
+                Location = new Point(10, 15),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(75, 22)
+            };
+            _amountTenderedInput = new NumericUpDown
+            {
+                Location = new Point(85, 11),
+                Width = 145,
+                DecimalPlaces = 2,
+                Minimum = 0m,
+                Maximum = 999999999.99m,
+                Increment = 1m,
+                ThousandsSeparator = true
+            };
+            _amountTenderedInput.ValueChanged += (s, e) =>
+            {
+                if (!_isUpdatingSettlementInput)
+                {
+                    _tenderAmountManuallyChanged = true;
+                    UpdateSettlementSummary();
+                }
+            };
+
+            var paymentMethodLabel = new LabelControl
+            {
+                Text = "Method:",
+                Location = new Point(245, 15),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(65, 22)
+            };
+            _paymentMethodBox = new System.Windows.Forms.ComboBox
+            {
+                Location = new Point(310, 11),
+                Width = 130,
+                DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+            };
+            _paymentMethodBox.Items.AddRange(new object[] { "Cash", "Card", "Mobile", "Bank" });
+            _paymentMethodBox.SelectedItem = "Cash";
+            _paymentMethodBox.SelectedIndexChanged += (s, e) => UpdateSettlementSummary();
+
+            _settlementSummaryLabel = new LabelControl
+            {
+                Text = "Balance due: 0.00    Change: 0.00",
+                Location = new Point(455, 15),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(410, 22)
+            };
+            paymentPanel.Controls.Add(tenderLabel);
+            paymentPanel.Controls.Add(_amountTenderedInput);
+            paymentPanel.Controls.Add(paymentMethodLabel);
+            paymentPanel.Controls.Add(_paymentMethodBox);
+            paymentPanel.Controls.Add(_settlementSummaryLabel);
 
             // Bottom buttons
             var buttonPanel = new PanelControl
@@ -325,13 +437,13 @@ namespace MMNextPOS.WinForms
 
             _printButton = new SimpleButton
             {
-                Text = "Print Receipt",
+                Text = "Preview Receipt",
                 Location = new Point(250, 15),
                 Width = 100,
                 Height = 35,
                 Enabled = false
             };
-            _printButton.ToolTip = "Print a receipt for the current sale";
+            _printButton.ToolTip = "Preview a draft receipt; completed sales open their receipt preview after saving";
             _printButton.Click += async (s, e) => await PrintReceiptAsync();
 
             _cancelButton = new SimpleButton
@@ -360,7 +472,8 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(headerPanel, 0, 0);
             mainLayout.Controls.Add(_detailsGrid, 0, 1);
             mainLayout.Controls.Add(totalPanel, 0, 2);
-            mainLayout.Controls.Add(buttonPanel, 0, 3);
+            mainLayout.Controls.Add(paymentPanel, 0, 3);
+            mainLayout.Controls.Add(buttonPanel, 0, 4);
 
             this.Controls.Add(mainLayout);
             this.Controls.Add(lineButtonsPanel);
@@ -378,7 +491,9 @@ namespace MMNextPOS.WinForms
                 _customerLookup.Properties.DataSource = customers;
 
                 // Load products for lookup
-                _allProducts = (await _productService.GetAllAsync(CancellationToken)).ToList();
+                _allProducts = (await _productService.GetAllAsync(CancellationToken))
+                    .Where(p => p.IsActive && !p.IsDeleted)
+                    .ToList();
 
                 // If resuming a draft, load it
                 if (_isResumingDraft && _currentDraft != null)
@@ -397,9 +512,9 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private Task LoadDraftAsync()
+        private async Task LoadDraftAsync()
         {
-            if (_currentDraft == null) return Task.CompletedTask;
+            if (_currentDraft == null) return;
 
             try
             {
@@ -412,12 +527,29 @@ namespace MMNextPOS.WinForms
                     _customerLookup.EditValue = _currentDraft.CustomerId.Value;
                 }
 
-                // Load sale temp details (would need a detail service - for now we'll simulate)
-                // In a real implementation, you'd load from SaleTempDetail table
-                // For now, we'll just set the basic info
+                var details = await _saleTempDetailService.GetBySaleTempIdAsync(_currentDraft.Id, CancellationToken);
+                _lineItems.Clear();
+                foreach (var detail in details)
+                {
+                    var product = _allProducts.FirstOrDefault(candidate => candidate.Id == detail.ProductId);
+                    _lineItems.Add(new SaleDetailViewModel
+                    {
+                        ProductId = detail.ProductId,
+                        ProductName = product?.Name ?? $"Unavailable product #{detail.ProductId}",
+                        Sku = product?.Sku ?? string.Empty,
+                        Quantity = detail.Quantity,
+                        UnitPrice = detail.UnitPrice,
+                        DiscountAmount = detail.DiscountAmount,
+                        TaxAmount = detail.TaxAmount,
+                        AvailableStock = product?.StockQuantity ?? 0
+                    });
+                }
 
-                _totalLabel.Text = $"Total: {_currentDraft.NetAmount:C2}";
-                _printButton.Enabled = true;
+                _detailsGrid.RefreshDataSource();
+                UpdateTotal();
+                _printButton.Enabled = _lineItems.Any();
+                if (_lineItems.Count == 0)
+                    ShowInfo("This held sale has no saved product lines. Add items before saving it as a sale.");
             }
             catch (Exception ex)
             {
@@ -428,7 +560,6 @@ namespace MMNextPOS.WinForms
                 HideProgress();
                 SetWaitCursor(false);
             }
-            return Task.CompletedTask;
         }
 
         private void FilterProducts()
@@ -437,23 +568,22 @@ namespace MMNextPOS.WinForms
             // For now, we'll use a simple approach - the user types and presses Enter or clicks Add Product
         }
 
-        private Task AddProductLineAsync()
+        private async Task AddProductLineAsync()
         {
             var searchText = _searchProductBox.EditValue?.ToString()?.Trim();
             if (string.IsNullOrEmpty(searchText))
             {
-                ShowInfo("Please enter a product name or SKU to search.");
-                return Task.CompletedTask;
+                ShowInfo("Please enter a product name or SKU, or scan a barcode.");
+                return;
             }
 
-            var matches = _allProducts.Where(p =>
-                p.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                p.Sku.Contains(searchText, StringComparison.OrdinalIgnoreCase)).ToList();
+            var availableProducts = _allProducts.Where(p => p.IsActive && !p.IsDeleted).AsQueryable();
+            var matches = ProductCatalogSearch.Apply(availableProducts, searchText).ToList();
 
             if (!matches.Any())
             {
                 ShowInfo($"No product found matching '{searchText}'.");
-                return Task.CompletedTask;
+                return;
             }
 
             Product selectedProduct;
@@ -466,18 +596,41 @@ namespace MMNextPOS.WinForms
                 // Show selection dialog
                 using var selector = new ProductSelectorForm(matches);
                 if (selector.ShowDialog(this) != DialogResult.OK || selector.SelectedProduct == null)
-                    return Task.CompletedTask;
+                    return;
                 selectedProduct = selector.SelectedProduct;
             }
+
+            Product? currentProduct;
+            try
+            {
+                currentProduct = await _productService.GetByIdAsync(selectedProduct.Id, CancellationToken);
+            }
+            catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Unable to verify product availability: {ex.Message}");
+                return;
+            }
+
+            if (currentProduct == null || !currentProduct.IsActive || currentProduct.IsDeleted)
+            {
+                ShowInfo($"Product '{selectedProduct.Name}' is no longer available for sale.");
+                return;
+            }
+            selectedProduct = currentProduct;
 
             // Check if already in lines
             var existing = _lineItems.FirstOrDefault(l => l.ProductId == selectedProduct.Id);
             if (existing != null)
             {
                 existing.Quantity++;
+                _searchProductBox.EditValue = null;
                 _detailsView.RefreshData();
                 UpdateTotal();
-                return Task.CompletedTask;
+                return;
             }
 
             // Add new line
@@ -495,7 +648,6 @@ namespace MMNextPOS.WinForms
             _searchProductBox.EditValue = null;
             _detailsView.BestFitColumns();
             UpdateTotal();
-            return Task.CompletedTask;
         }
 
         private void RemoveSelectedLine()
@@ -541,7 +693,7 @@ namespace MMNextPOS.WinForms
                 var line = _detailsView.GetRow(e.RowHandle) as SaleDetailViewModel;
                 if (line != null)
                 {
-                    // LineTotal is computed from Quantity * UnitPrice; just refresh row + total.
+                    // Discount and tax are recalculated from the edited price; refresh row + total.
                     _detailsView.RefreshRow(e.RowHandle);
                     UpdateTotal();
                 }
@@ -550,87 +702,311 @@ namespace MMNextPOS.WinForms
 
         private void UpdateTotal()
         {
-            decimal total = _lineItems.Sum(l => l.LineTotal);
-            _totalLabel.Text = $"Total: {total:C2}";
+            if (_isLoadingCustomerTaxRate)
+            {
+                _totalLabel.Text = "Total: calculating...";
+                _settlementSummaryLabel.Text = "Calculating customer tax...";
+                return;
+            }
+            if (_customerTaxRateLookupFailed)
+            {
+                _totalLabel.Text = "Total: unavailable";
+                _settlementSummaryLabel.Text = "Tax could not be calculated. Reselect the customer to retry.";
+                return;
+            }
+
+            var totals = CalculateSaleTotals();
+            _detailsGrid.RefreshDataSource();
+            _totalLabel.Text = totals.Tax > 0m
+                ? $"Total: {totals.Total:C2} (Tax: {totals.Tax:C2})"
+                : $"Total: {totals.Total:C2}";
+            if (!_tenderAmountManuallyChanged)
+            {
+                _isUpdatingSettlementInput = true;
+                _amountTenderedInput.Value = Math.Min(totals.Total, _amountTenderedInput.Maximum);
+                _isUpdatingSettlementInput = false;
+            }
+            UpdateSettlementSummary(totals.Total);
+        }
+
+        private (decimal Subtotal, decimal Tax, decimal Total) CalculateSaleTotals()
+        {
+            bool appliesTax = _taxRateCustomerId.HasValue &&
+                int.TryParse(_customerLookup.EditValue?.ToString(), out var currentCustomerId) &&
+                currentCustomerId == _taxRateCustomerId.Value;
+            decimal subtotal = 0m;
+            decimal taxTotal = 0m;
+            decimal total = 0m;
+
+            foreach (var line in _lineItems)
+            {
+                decimal roundedUnitPrice = Math.Round(line.UnitPrice, 2, MidpointRounding.ToEven);
+                decimal lineSubtotal = Math.Round(line.Quantity * roundedUnitPrice, 2, MidpointRounding.ToEven);
+                decimal taxableAmount = line.Quantity * line.UnitPrice - line.DiscountAmount;
+                decimal lineTax = appliesTax && taxableAmount > 0m
+                    ? Math.Round(taxableAmount * _customerTaxRate, 2, MidpointRounding.ToEven)
+                    : 0m;
+                line.TaxAmount = lineTax;
+
+                subtotal += lineSubtotal;
+                taxTotal += lineTax;
+                total += line.LineTotal;
+            }
+
+            return (subtotal, taxTotal, total);
+        }
+
+        private async Task RefreshCustomerTaxRateAsync()
+        {
+            int requestVersion = ++_taxRateRequestVersion;
+            if (!int.TryParse(_customerLookup.EditValue?.ToString(), out var customerId) || customerId <= 0)
+            {
+                _taxRateCustomerId = null;
+                _customerTaxRate = 0m;
+                _customerTaxRateLookupFailed = false;
+                _isLoadingCustomerTaxRate = false;
+                _saveButton.Enabled = true;
+                UpdateTotal();
+                return;
+            }
+
+            _taxRateCustomerId = null;
+            _customerTaxRate = 0m;
+            _customerTaxRateLookupFailed = false;
+            _isLoadingCustomerTaxRate = true;
+            _saveButton.Enabled = false;
+            UpdateTotal();
+
+            try
+            {
+                decimal taxRate = await _taxRateService.GetTaxRateForCustomerAsync(customerId, CancellationToken);
+                if (requestVersion == _taxRateRequestVersion && IsCurrentCustomer(customerId))
+                {
+                    _customerTaxRate = taxRate;
+                    _taxRateCustomerId = customerId;
+                }
+            }
+            catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (requestVersion == _taxRateRequestVersion && IsCurrentCustomer(customerId))
+                {
+                    _customerTaxRateLookupFailed = true;
+                    ShowError($"Unable to calculate tax for the selected customer: {ex.Message}");
+                }
+            }
+            finally
+            {
+                if (requestVersion == _taxRateRequestVersion && !IsDisposed)
+                {
+                    _isLoadingCustomerTaxRate = false;
+                    _saveButton.Enabled = true;
+                    UpdateTotal();
+                }
+            }
+        }
+
+        private bool IsCurrentCustomer(int customerId)
+        {
+            return int.TryParse(_customerLookup.EditValue?.ToString(), out var currentCustomerId) &&
+                currentCustomerId == customerId;
+        }
+
+        private void UpdateSettlementSummary(decimal? saleTotal = null)
+        {
+            if (_isLoadingCustomerTaxRate || _customerTaxRateLookupFailed)
+            {
+                return;
+            }
+
+            decimal total = saleTotal ?? CalculateSaleTotals().Total;
+            decimal tendered = _amountTenderedInput.Value;
+            string method = _paymentMethodBox.SelectedItem?.ToString() ?? "Cash";
+            if (!method.Equals("Cash", StringComparison.OrdinalIgnoreCase) && tendered > total)
+            {
+                _settlementSummaryLabel.Text = "Non-cash payment cannot exceed the total.";
+                return;
+            }
+
+            decimal amountPaid = Math.Min(tendered, total);
+            decimal balanceDue = total - amountPaid;
+            bool hasCustomer = int.TryParse(_customerLookup.EditValue?.ToString(), out var selectedCustomerId) && selectedCustomerId > 0;
+            if (balanceDue > 0m && !hasCustomer)
+            {
+                _settlementSummaryLabel.Text = "Select a customer for any unpaid balance.";
+                return;
+            }
+            decimal changeDue = method.Equals("Cash", StringComparison.OrdinalIgnoreCase)
+                ? Math.Max(0m, tendered - amountPaid)
+                : 0m;
+            _settlementSummaryLabel.Text = $"Balance due: {balanceDue:C2}    Change: {changeDue:C2}";
         }
 
         private async Task SaveSaleAsync()
         {
-            // Validate
-            if (_customerLookup.EditValue == null)
+            using var submissionLease = _saleSubmissionGate.TryEnter();
+            if (submissionLease is null)
             {
-                ShowInfo("Please select a customer.");
                 return;
             }
 
-            if (!_lineItems.Any())
+            if (_pendingSaleSubmission is null)
             {
-                ShowInfo("Please add at least one product line.");
-                return;
-            }
-
-            // Check stock for all lines
-            foreach (var line in _lineItems)
-            {
-                if (line.Quantity > line.AvailableStock)
+                if (!_lineItems.Any())
                 {
-                    ShowError($"Insufficient stock for {line.ProductName}. Available: {line.AvailableStock}, Requested: {line.Quantity}");
+                    ShowInfo("Please add at least one product line.");
                     return;
                 }
+
+                int? customerId = int.TryParse(_customerLookup.EditValue?.ToString(), out var selectedCustomerId) && selectedCustomerId > 0
+                    ? selectedCustomerId
+                    : null;
+                if (_isLoadingCustomerTaxRate)
+                {
+                    ShowInfo("Please wait while the customer tax rate is calculated.");
+                    return;
+                }
+                if (customerId.HasValue && (_customerTaxRateLookupFailed || _taxRateCustomerId != customerId))
+                {
+                    ShowError("Customer tax could not be confirmed. Reselect the customer before saving this sale.");
+                    return;
+                }
+
+                // Catch obvious stale-stock errors early; the service performs the authoritative atomic check.
+                foreach (var line in _lineItems)
+                {
+                    if (line.Quantity > line.AvailableStock)
+                    {
+                        ShowError($"Insufficient stock for {line.ProductName}. Available: {line.AvailableStock}, Requested: {line.Quantity}");
+                        return;
+                    }
+                }
+
+                string paymentMethod = _paymentMethodBox.SelectedItem?.ToString() ?? "Cash";
+                decimal amountTendered = _amountTenderedInput.Value;
+                decimal saleTotal = CalculateSaleTotals().Total;
+                if (!paymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase) && amountTendered > saleTotal)
+                {
+                    ShowError("Non-cash payment cannot exceed the sale total.");
+                    return;
+                }
+                if (saleTotal - Math.Min(amountTendered, saleTotal) > 0m && !customerId.HasValue)
+                {
+                    ShowError("Select a customer to save an unpaid balance. Walk-in sales must be paid in full.");
+                    return;
+                }
+
+                var sale = new Sale
+                {
+                    CustomerId = customerId,
+                    CustomerName = customerId.HasValue ? _customerLookup.Text : "Walk-in",
+                    SaleDate = DateTime.UtcNow,
+                    TotalAmount = saleTotal
+                };
+
+                var details = _lineItems.Select(line => new SaleDetail
+                {
+                    ProductId = line.ProductId,
+                    Quantity = line.Quantity,
+                    UnitPrice = line.UnitPrice,
+                    DiscountAmount = line.DiscountAmount,
+                    TaxAmount = line.TaxAmount,
+                    Product = new Product { Id = line.ProductId, Name = line.ProductName }
+                }).ToList();
+
+                _pendingSaleSubmission = new SaleSubmissionSnapshot(
+                    sale,
+                    details,
+                    new SalePaymentRequest
+                    {
+                        AmountTendered = amountTendered,
+                        Method = paymentMethod
+                    });
             }
 
+            SaleCreationResult saleCreation;
+            decimal amountTenderedForReceipt = 0m;
             try
             {
                 ShowProgress("Saving sale...");
                 SetWaitCursor(true);
                 _saveButton.Enabled = false;
-                _holdButton.Enabled = false;
-                _printButton.Enabled = false;
-                _cancelButton.Enabled = false;
-
-                var customerId = Convert.ToInt32(_customerLookup.EditValue);
-
-                // Build sale
-                var sale = new Sale
-                {
-                    CustomerId = customerId,
-                    SaleDate = DateTime.UtcNow,
-                    TotalAmount = _lineItems.Sum(l => l.LineTotal)
-                };
-
-                var details = _lineItems.Select(l => new SaleDetail
-                {
-                    ProductId = l.ProductId,
-                    Quantity = l.Quantity,
-                    UnitPrice = l.UnitPrice
-                }).ToList();
-
-                // Create sale via service
-                var createdSale = await _salesService.CreateSaleAsync(sale, details, CancellationToken);
-
-                // If we had a draft, delete it
-                if (_currentDraft != null)
-                {
-                    await _saleTempService.DeleteAsync(_currentDraft.Id, CancellationToken);
-                    _currentDraft = null;
-                }
-
-                ShowInfo($"Sale #{createdSale.Id} created successfully!");
-                _printButton.Enabled = true;
-                this.DialogResult = DialogResult.OK;
+                SetPendingSubmissionMode(isPending: true);
+                var pendingSubmission = _pendingSaleSubmission
+                    ?? throw new InvalidOperationException("The sale retry snapshot is missing.");
+                var attempt = pendingSubmission.CreateAttempt();
+                amountTenderedForReceipt = attempt.Payment.AmountTendered;
+                saleCreation = _currentDraft is null
+                    ? await _salesService.CreateSaleWithReceiptAsync(
+                        attempt.Sale,
+                        attempt.Details,
+                        attempt.Payment,
+                        CancellationToken)
+                    : await _salesService.CreateSaleWithReceiptAsync(
+                        _currentDraft.Id,
+                        attempt.Sale,
+                        attempt.Details,
+                        attempt.Payment,
+                        CancellationToken);
+                _pendingSaleSubmission = null;
+            }
+            catch (Exception ex) when (ex is MMNextPOS.Domain.Models.ValidationException or InsufficientStockException)
+            {
+                _pendingSaleSubmission = null;
+                ShowError($"Sale was not saved: {ex.Message}");
+                return;
             }
             catch (Exception ex)
             {
-                ShowError($"Failed to save sale: {ex.Message}");
+                ShowError($"Sale save outcome is not confirmed. Restore the database connection, then choose Retry Save. The same request key and sale contents are retained. Details: {ex.Message}");
+                return;
             }
             finally
             {
                 HideProgress();
                 SetWaitCursor(false);
                 _saveButton.Enabled = true;
-                _holdButton.Enabled = true;
-                _cancelButton.Enabled = true;
+                SetPendingSubmissionMode(_pendingSaleSubmission is not null);
             }
+
+            var createdSale = saleCreation.Sale;
+            _currentDraft = null;
+
+            decimal amountPaid = Math.Min(amountTenderedForReceipt, createdSale.TotalAmount);
+            decimal balanceDue = createdSale.TotalAmount - amountPaid;
+            decimal changeDue = Math.Max(0m, amountTenderedForReceipt - amountPaid);
+            ShowInfo($"Sale #{createdSale.Id} created. Paid: {amountPaid:C2}; due: {balanceDue:C2}; change: {changeDue:C2}.");
+            try
+            {
+                ShowReceiptPreview(saleCreation.ReceiptText);
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Sale #{createdSale.Id} was saved, but receipt preview could not be opened: {ex.Message}");
+            }
+
+            this.DialogResult = DialogResult.OK;
+        }
+
+        private void SetPendingSubmissionMode(bool isPending)
+        {
+            _customerLookup.Enabled = !isPending;
+            _searchProductBox.Enabled = !isPending;
+            _detailsGrid.Enabled = !isPending;
+            _addLineButton.Enabled = !isPending;
+            _removeLineButton.Enabled = !isPending;
+            _amountTenderedInput.Enabled = !isPending;
+            _paymentMethodBox.Enabled = !isPending;
+            _holdButton.Enabled = !isPending;
+            _printButton.Enabled = !isPending && _lineItems.Any();
+            _cancelButton.Enabled = !isPending;
+            _saveButton.Text = isPending ? "Retry Save" : "Save Sale";
+            _saveButton.ToolTip = isPending
+                ? "Retry the exact same sale request after restoring the database connection"
+                : "Save the current sale";
         }
 
         private async Task HoldDraftAsync()
@@ -641,9 +1017,20 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            if (_customerLookup.EditValue == null)
+            if (!int.TryParse(_customerLookup.EditValue?.ToString(), out var customerId) || customerId <= 0)
             {
                 ShowInfo("Please select a customer before holding.");
+                return;
+            }
+
+            if (_isLoadingCustomerTaxRate)
+            {
+                ShowInfo("Please wait while the customer tax rate is calculated.");
+                return;
+            }
+            if (_customerTaxRateLookupFailed || _taxRateCustomerId != customerId)
+            {
+                ShowError("Customer tax could not be confirmed. Reselect the customer before holding this sale.");
                 return;
             }
 
@@ -653,35 +1040,33 @@ namespace MMNextPOS.WinForms
                 SetWaitCursor(true);
                 _holdButton.Enabled = false;
 
-                var draft = _currentDraft ?? new SaleTemp();
+                var totals = CalculateSaleTotals();
+                var details = _lineItems.Select(line => new SaleTempDetail
+                {
+                    ProductId = line.ProductId,
+                    Quantity = line.Quantity,
+                    UnitPrice = line.UnitPrice,
+                    DiscountAmount = line.DiscountAmount,
+                    TaxAmount = line.TaxAmount,
+                    LineTotal = line.LineTotal
+                }).ToList();
 
-                draft.CustomerId = Convert.ToInt32(_customerLookup.EditValue);
+                var isNewDraft = _currentDraft == null;
+                var draft = _currentDraft ?? new SaleTemp();
+                draft.CustomerId = customerId;
                 draft.CustomerName = _customerLookup.Text;
                 draft.SaleDate = DateTime.UtcNow;
-                draft.TotalAmount = _lineItems.Sum(l => l.LineTotal);
-                draft.DiscountAmount = 0;
-                draft.TaxAmount = 0;
-                draft.NetAmount = _lineItems.Sum(l => l.LineTotal);
+                draft.TotalAmount = totals.Subtotal;
+                draft.DiscountAmount = _lineItems.Sum(line => line.DiscountAmount);
+                draft.TaxAmount = totals.Tax;
+                draft.NetAmount = totals.Total;
                 draft.Status = "Draft";
-                draft.Notes = "Auto-saved draft";
+                draft.Notes = string.IsNullOrWhiteSpace(draft.Notes) ? "Auto-saved draft" : draft.Notes;
 
-                if (_currentDraft != null)
-                {
-                    // Update existing draft
-                    draft.Id = _currentDraft.Id;
-                    await _saleTempService.UpdateAsync(draft, CancellationToken);
-                    ShowInfo("Draft updated successfully.");
-                }
-                else
-                {
-                    // Create new draft
-                    var createdDraft = await _saleTempService.AddAsync(draft, CancellationToken);
-                    _currentDraft = createdDraft;
-                    _isResumingDraft = true;
-                    ShowInfo("Draft saved successfully.");
-                }
-
-                _printButton.Enabled = true;
+                _currentDraft = await _saleTempService.SaveDraftWithDetailsAsync(draft, details, CancellationToken);
+                _isResumingDraft = true;
+                _printButton.Enabled = _lineItems.Any();
+                ShowInfo(isNewDraft ? "Draft saved successfully." : "Draft updated successfully.");
             }
             catch (Exception ex)
             {
@@ -695,66 +1080,56 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private async Task PrintReceiptAsync()
+        private Task PrintReceiptAsync()
         {
-            if (_currentDraft == null && _lineItems.Any())
+            if (!_lineItems.Any())
             {
-                // Create a temporary draft for printing
-                var draft = new SaleTemp
-                {
-                    CustomerId = Convert.ToInt32(_customerLookup.EditValue),
-                    CustomerName = _customerLookup.Text,
-                    SaleDate = DateTime.UtcNow,
-                    TotalAmount = _lineItems.Sum(l => l.LineTotal),
-                    NetAmount = _lineItems.Sum(l => l.LineTotal),
-                    Status = "Print"
-                };
-                _currentDraft = await _saleTempService.AddAsync(draft, CancellationToken);
-            }
-
-            if (_currentDraft == null)
-            {
-                ShowInfo("No sale to print.");
-                return;
+                ShowInfo("Add at least one item to preview a draft receipt.");
+                return Task.CompletedTask;
             }
 
             try
             {
-                ShowProgress("Printing receipt...");
+                ShowProgress("Preparing draft receipt preview...");
                 SetWaitCursor(true);
                 _printButton.Enabled = false;
-
-                // Generate receipt using report service with Myanmar Unicode support
-                var report = new SaleReceiptReport(_salesService, _productService, _customerService, _translationService);
-                await report.PopulateAsync(_currentDraft.Id, CancellationToken);
-                using var stream = new MemoryStream();
-                report.ExportToPdf(stream);
-                var receiptBytes = stream.ToArray();
-                // Decode PDF bytes to text for display (simplified)
-                var receiptText = System.Text.Encoding.UTF8.GetString(receiptBytes);
-                XtraMessageBox.Show(this, receiptText, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowReceiptPreview(GenerateReceiptText());
             }
             catch (Exception ex)
             {
-                ShowError($"Failed to print receipt: {ex.Message}");
+                ShowError($"Failed to preview draft receipt: {ex.Message}");
             }
             finally
             {
                 HideProgress();
                 SetWaitCursor(false);
-                _printButton.Enabled = true;
+                _printButton.Enabled = _lineItems.Any();
             }
+
+            return Task.CompletedTask;
+        }
+
+        private void ShowReceiptPreview(string receiptText)
+        {
+            using var report = new SaleReceiptPreviewReport(receiptText, _translationService);
+            using var printTool = new ReportPrintTool(report);
+            printTool.ShowPreviewDialog();
         }
 
         private string GenerateReceiptText()
         {
+            var draftNumber = _currentDraft?.Id.ToString() ?? "Not saved";
+            var customerName = string.IsNullOrWhiteSpace(_customerLookup.Text)
+                ? "Walk-in"
+                : _customerLookup.Text;
             var lines = new List<string>
             {
-                "MMNext POS - Receipt",
+                "MMNext POS - DRAFT RECEIPT",
+                "NOT A COMPLETED SALE",
                 "====================",
-                $"Sale #: {_currentDraft?.Id ?? 0}",
+                $"Draft #: {draftNumber}",
                 $"Date: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
-                $"Customer: {_currentDraft?.CustomerName ?? "Walk-in"}",
+                $"Customer: {customerName}",
                 "----------------------------"
             };
 
@@ -805,8 +1180,15 @@ namespace MMNextPOS.WinForms
             public string Sku { get; set; } = string.Empty;
             public int Quantity { get; set; }
             public decimal UnitPrice { get; set; }
+            public decimal DiscountAmount { get; set; }
+            public decimal TaxAmount { get; set; }
             public int AvailableStock { get; set; }
-            public decimal LineTotal => Quantity * UnitPrice;
+            public decimal LineTotal => Math.Round(
+                Quantity * Math.Round(UnitPrice, 2, MidpointRounding.ToEven)
+                    - Math.Round(DiscountAmount, 2, MidpointRounding.ToEven)
+                    + Math.Round(TaxAmount, 2, MidpointRounding.ToEven),
+                2,
+                MidpointRounding.ToEven);
         }
 
         #endregion

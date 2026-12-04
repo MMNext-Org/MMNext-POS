@@ -6,25 +6,33 @@ using System.Threading.Tasks;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.Infrastructure.Repositories;
 using MMNextPOS.Application;
+using MMNextPOS.Infrastructure;
 
 namespace MMNextPOS.Application.Services
 {
     public class ExpiryManagementService
     {
+        private const int SystemUserId = 1;
         private readonly ISerialBatchRepository _batchRepo;
         private readonly ISerialNumberRepository _serialRepo;
         private readonly IProductRepository _productRepo;
+        private readonly IStockMovementService _stockMovementService;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditService _auditService;
 
         public ExpiryManagementService(
             ISerialBatchRepository batchRepo,
             ISerialNumberRepository serialRepo,
             IProductRepository productRepo,
+            IStockMovementService stockMovementService,
+            IUnitOfWork unitOfWork,
             IAuditService auditService)
         {
             _batchRepo = batchRepo ?? throw new ArgumentNullException(nameof(batchRepo));
             _serialRepo = serialRepo ?? throw new ArgumentNullException(nameof(serialRepo));
             _productRepo = productRepo ?? throw new ArgumentNullException(nameof(productRepo));
+            _stockMovementService = stockMovementService ?? throw new ArgumentNullException(nameof(stockMovementService));
+            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _auditService = auditService ?? throw new ArgumentNullException(nameof(auditService));
         }
 
@@ -72,24 +80,78 @@ namespace MMNextPOS.Application.Services
             if (!expiredBatches.Any())
                 return;
 
+            var asOfUtc = DateTime.UtcNow;
             foreach (var batch in expiredBatches)
             {
-                // Update serial number status to expired
-                var serials = await _serialRepo.GetByProductIdAsync(batch.ProductId, cancellationToken);
-                var batchSerials = serials.Where(s => s.BatchId == batch.Id && s.Status == SerialStatus.Available).ToList();
+                if (batch.RemainingQuantity < 0)
+                    throw new InvalidOperationException($"Expired batch {batch.BatchNumber} has a negative remaining quantity.");
 
-                foreach (var serial in batchSerials)
+                await _unitOfWork.BeginTransactionAsync(cancellationToken);
+                try
                 {
-                    serial.Status = SerialStatus.Expired;
-                    await _serialRepo.UpdateAsync(serial, cancellationToken);
+                    var claimed = await _batchRepo.TryMarkExpiredBatchAsync(
+                        batch.Id, batch.ProductId, batch.RemainingQuantity, asOfUtc, cancellationToken);
+                    if (!claimed)
+                    {
+                        await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                        continue;
+                    }
 
-                    await _auditService.LogAsync(nameof(SerialNumber), serial.Id, "MarkExpired", null, serial, 1, "System",
-                        $"Serial {serial.SerialNumberValue} marked as expired (Batch: {batch.BatchNumber})", cancellationToken);
+                    if (batch.RemainingQuantity > 0)
+                    {
+                        var decremented = await _productRepo.TryDecrementStockAsync(
+                            batch.ProductId, batch.RemainingQuantity, SystemUserId,
+                            $"Expired batch {batch.BatchNumber}", cancellationToken);
+                        if (!decremented)
+                        {
+                            throw new InvalidOperationException(
+                                $"Could not write off {batch.RemainingQuantity} expired units from product {batch.ProductId}.");
+                        }
+
+                        await _stockMovementService.AddExpiredMovementAsync(
+                            batch.LocationId, batch.ProductId, batch.RemainingQuantity, batch.CostPerUnit,
+                            batch.BatchNumber, batch.ExpiryDate, SystemUserId, cancellationToken);
+                    }
+
+                    var serials = await _serialRepo.GetByProductIdAsync(batch.ProductId, cancellationToken);
+                    var batchSerials = serials
+                        .Where(serial => serial.BatchId == batch.Id && serial.Status == SerialStatus.Available)
+                        .ToList();
+
+                    foreach (var serial in batchSerials)
+                    {
+                        serial.Status = SerialStatus.Expired;
+                        await _serialRepo.UpdateAsync(serial, cancellationToken);
+
+                        await _auditService.LogAsync(nameof(SerialNumber), serial.Id, "MarkExpired", null, serial,
+                            SystemUserId, "System",
+                            $"Serial {serial.SerialNumberValue} marked as expired (Batch: {batch.BatchNumber})",
+                            cancellationToken);
+                    }
+
+                    var previousBatchState = new { batch.IsActive, batch.RemainingQuantity };
+                    batch.IsActive = false;
+                    batch.RemainingQuantity = 0;
+                    await _auditService.LogAsync(nameof(SerialBatch), batch.Id, "MarkExpired", previousBatchState,
+                        batch, SystemUserId, "System",
+                        $"Expired batch {batch.BatchNumber} written off ({previousBatchState.RemainingQuantity} units)",
+                        cancellationToken);
+
+                    await _unitOfWork.CommitAsync(cancellationToken);
                 }
+                catch (Exception failure)
+                {
+                    try
+                    {
+                        await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (Exception rollbackFailure)
+                    {
+                        failure.Data["RollbackFailure"] = rollbackFailure;
+                    }
 
-                // Update batch status
-                batch.IsActive = false;
-                await _batchRepo.UpdateAsync(batch, cancellationToken);
+                    throw;
+                }
             }
         }
 

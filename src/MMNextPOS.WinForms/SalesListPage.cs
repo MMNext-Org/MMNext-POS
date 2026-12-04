@@ -32,6 +32,7 @@ namespace MMNextPOS.WinForms
             : base(service, serviceProvider)
         {
             _saleTempService = saleTempService ?? throw new ArgumentNullException(nameof(saleTempService));
+            SetStatusFilterOptions(new[] { "All", "Completed", "PartiallyReturned", "Returned", "Voided" });
         }
 
         protected override string GetPageTitle() => "Sales";
@@ -100,9 +101,9 @@ namespace MMNextPOS.WinForms
             }
 
             // Apply status filter
-            if (!string.IsNullOrWhiteSpace(_statusFilter?.EditValue?.ToString()))
+            if (!string.IsNullOrWhiteSpace(_filterStatus))
             {
-                var status = _statusFilter.EditValue.ToString();
+                var status = _filterStatus;
                 sales = sales.Where(s => s.Status == status).ToList();
             }
 

@@ -16,17 +16,23 @@ namespace MMNextPOS.Application.Services
         private readonly IUserRoleRepository _userRoleRepo;
         private readonly IRoleRepository _roleRepo;
         private readonly IVerificationCodeRepository _verificationCodeRepo;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IPasswordHashingService _passwordHasher;
 
         public UserService(
             IUserRepository repo,
             IUserRoleRepository userRoleRepo,
                     IRoleRepository roleRepo,
-                    IVerificationCodeRepository verificationCodeRepo)
+                    IVerificationCodeRepository verificationCodeRepo,
+                    IPasswordHashingService passwordHasher,
+                    IUnitOfWork unitOfWork)
         {
             _repo = repo ?? throw new ArgumentNullException(nameof(repo));
             _userRoleRepo = userRoleRepo ?? throw new ArgumentNullException(nameof(userRoleRepo));
             _roleRepo = roleRepo ?? throw new ArgumentNullException(nameof(roleRepo));
             _verificationCodeRepo = verificationCodeRepo ?? throw new ArgumentNullException(nameof(verificationCodeRepo));
+            _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
+            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         }
 
         public Task<User> AddAsync(User user, CancellationToken cancellationToken = default)
@@ -59,7 +65,7 @@ namespace MMNextPOS.Application.Services
             bool passwordValid = false;
             try
             {
-                passwordValid = BCryptNet.Verify(password, user.PasswordHash);
+                passwordValid = _passwordHasher.VerifyPassword(password, user.PasswordHash);
             }
             catch
             {
@@ -86,7 +92,7 @@ namespace MMNextPOS.Application.Services
                 return Array.Empty<Role>();
 
             var roles = await _roleRepo.GetAllAsync(cancellationToken);
-            return roles.Where(r => roleIds.Contains(r.Id) && r.IsActive).ToList();
+            return roles.Where(r => roleIds.Contains(r.Id) && r.IsActive && !r.IsDeleted).ToList();
         }
 
         public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword, CancellationToken cancellationToken = default)
@@ -94,8 +100,8 @@ namespace MMNextPOS.Application.Services
             if (string.IsNullOrWhiteSpace(currentPassword) || string.IsNullOrWhiteSpace(newPassword))
                 return false;
 
-            if (newPassword.Length < 6)
-                throw new ArgumentException("New password must be at least 6 characters long.");
+            if (!UserPasswordPolicy.MeetsMinimumLength(newPassword))
+                throw new ArgumentException(UserPasswordPolicy.MinimumLengthMessage);
 
             var user = await _repo.GetByIdAsync(userId, cancellationToken);
             if (user == null || !user.IsActive)
@@ -105,7 +111,7 @@ namespace MMNextPOS.Application.Services
             bool passwordValid = false;
             try
             {
-                passwordValid = BCryptNet.Verify(currentPassword, user.PasswordHash);
+                passwordValid = _passwordHasher.VerifyPassword(currentPassword, user.PasswordHash);
             }
             catch
             {
@@ -115,12 +121,9 @@ namespace MMNextPOS.Application.Services
             if (!passwordValid)
                 return false;
 
-            // Hash new password and update
-            user.PasswordHash = BCryptNet.HashPassword(newPassword, BCryptNet.GenerateSalt(12));
-            user.UpdatedAt = DateTime.UtcNow;
-            await _repo.UpdateAsync(user, cancellationToken);
-
-            return true;
+            // Persist the password through the guarded targeted update, never through generic profile writes.
+            var passwordHash = _passwordHasher.HashPassword(newPassword);
+            return await _repo.UpdatePasswordIfActiveAsync(userId, passwordHash, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<bool> ResetPasswordAsync(int userId, string newPassword, string verificationCode, CancellationToken cancellationToken = default)
@@ -128,26 +131,34 @@ namespace MMNextPOS.Application.Services
             if (string.IsNullOrWhiteSpace(newPassword))
                 return false;
 
-            if (newPassword.Length < 6)
-                throw new ArgumentException("New password must be at least 6 characters long.");
+            if (!UserPasswordPolicy.MeetsMinimumLength(newPassword))
+                throw new ArgumentException(UserPasswordPolicy.MinimumLengthMessage);
 
-            // Verify that verification code matches what was sent to the user
-            var verificationResult = await VerifyPasswordResetCodeAsync(userId, verificationCode, cancellationToken);
-            if (!verificationResult)
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                return false;
+                // Consume the one-time code in the same transaction as the password update.
+                if (!await _verificationCodeRepo.ConsumeCodeAsync(userId, verificationCode, cancellationToken).ConfigureAwait(false))
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                    return false;
+                }
+
+                var passwordHash = _passwordHasher.HashPassword(newPassword);
+                if (!await _repo.UpdatePasswordIfActiveAsync(userId, passwordHash, cancellationToken).ConfigureAwait(false))
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                    return false;
+                }
+
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return true;
             }
-
-            var user = await _repo.GetByIdAsync(userId, cancellationToken);
-            if (user == null || !user.IsActive)
-                return false;
-
-            // Hash new password and update (no current password verification - this is for verified reset)
-            user.PasswordHash = BCryptNet.HashPassword(newPassword, BCryptNet.GenerateSalt(12));
-            user.UpdatedAt = DateTime.UtcNow;
-            await _repo.UpdateAsync(user, cancellationToken);
-
-            return true;
+            catch (Exception failure)
+            {
+                await TryRollbackAsync(failure).ConfigureAwait(false);
+                throw;
+            }
         }
 
         public async Task<string> GenerateVerificationCodeAsync(int userId, CancellationToken cancellationToken = default)
@@ -155,9 +166,16 @@ namespace MMNextPOS.Application.Services
             return await _verificationCodeRepo.GenerateCodeAsync(userId, cancellationToken);
         }
 
-        private async Task<bool> VerifyPasswordResetCodeAsync(int userId, string verificationCode, CancellationToken cancellationToken)
+        private async Task TryRollbackAsync(Exception originalFailure)
         {
-            return await _verificationCodeRepo.ValidateCodeAsync(userId, verificationCode, cancellationToken);
+            try
+            {
+                await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception rollbackFailure)
+            {
+                originalFailure.Data["RollbackFailure"] = rollbackFailure;
+            }
         }
 
         private class VerificationCodeEntry

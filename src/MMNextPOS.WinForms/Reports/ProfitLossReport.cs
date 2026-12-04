@@ -109,6 +109,7 @@ namespace MMNextPOS.WinForms.Reports
         {
             _detailTable = new XRTable
             {
+                Name = "ProfitLossDetailTable",
                 LocationF = new PointF(0, 0),
                 SizeF = new SizeF(727, 25),
                 Font = new Font("Segoe UI", 9)
@@ -141,13 +142,13 @@ namespace MMNextPOS.WinForms.Reports
                 Font = new Font("Segoe UI", 9)
             };
 
-            _totalRevenueLabel = new XRLabel { Text = "Total Revenue: ", Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            _cogsLabel = new XRLabel { Text = "Cost of Goods Sold: ", Font = new Font("Segoe UI", 9) };
-            _grossProfitLabel = new XRLabel { Text = "Gross Profit: ", Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = Color.Green };
-            _grossMarginLabel = new XRLabel { Text = "Gross Margin: ", Font = new Font("Segoe UI", 9) };
-            _operatingExpensesLabel = new XRLabel { Text = "Operating Expenses: ", Font = new Font("Segoe UI", 9) };
-            _netProfitLabel = new XRLabel { Text = "Net Profit: ", Font = new Font("Segoe UI", 10, FontStyle.Bold) };
-            _netMarginLabel = new XRLabel { Text = "Net Margin: ", Font = new Font("Segoe UI", 9) };
+            _totalRevenueLabel = new XRLabel { Name = "TotalRevenueValueLabel", Text = "Total Revenue: ", Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            _cogsLabel = new XRLabel { Name = "CostOfGoodsSoldValueLabel", Text = "Cost of Goods Sold: ", Font = new Font("Segoe UI", 9) };
+            _grossProfitLabel = new XRLabel { Name = "GrossProfitValueLabel", Text = "Gross Profit: ", Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = Color.Green };
+            _grossMarginLabel = new XRLabel { Name = "GrossMarginValueLabel", Text = "Gross Margin: ", Font = new Font("Segoe UI", 9) };
+            _operatingExpensesLabel = new XRLabel { Name = "OperatingExpensesValueLabel", Text = "Operating Expenses: ", Font = new Font("Segoe UI", 9) };
+            _netProfitLabel = new XRLabel { Name = "NetProfitValueLabel", Text = "Net Profit: ", Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+            _netMarginLabel = new XRLabel { Name = "NetMarginValueLabel", Text = "Net Margin: ", Font = new Font("Segoe UI", 9) };
 
             summaryTable.Rows.Add(CreateTotalRow("Total Revenue:", _totalRevenueLabel));
             summaryTable.Rows.Add(CreateTotalRow("Cost of Goods Sold:", _cogsLabel));
@@ -192,44 +193,57 @@ namespace MMNextPOS.WinForms.Reports
         {
             _plReports = (await _reportService!.GetProfitLossReportsAsync(locationId, fromDate, toDate, cancellationToken)).ToList();
 
-            if (!_plReports.Any())
-                return;
-
-            var report = _plReports.First(); // Aggregate or use first for period
-
             // Update header
             _periodLabel.Text = $"Period: {FormatDate(fromDate)} to {FormatDate(toDate)}";
-
-            var location = await _locationService!.GetByIdAsync(locationId, cancellationToken);
-            _locationLabel.Text = location != null ? $"Location: {location.Name}" : $"Location ID: {locationId}";
+            var location = locationId > 0
+                ? await _locationService!.GetByIdAsync(locationId, cancellationToken)
+                : null;
+            _locationLabel.Text = locationId > 0
+                ? location != null ? $"Location: {location.Name}" : $"Location ID: {locationId}"
+                : "Location: All Locations";
             _generatedLabel.Text = $"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
 
-            // Update footer
-            _totalRevenueLabel.Text = $"Total Revenue: {FormatCurrency(report.TotalRevenue)}";
-            _cogsLabel.Text = $"Cost of Goods Sold: {FormatCurrency(report.CostOfGoodsSold)}";
+            var summary = ProfitLossSummaryCalculator.Calculate(_plReports);
+            _totalRevenueLabel.Text = $"Total Revenue: {FormatCurrency(summary.TotalRevenue)}";
+            _cogsLabel.Text = $"Cost of Goods Sold: {FormatCurrency(summary.CostOfGoodsSold)}";
+            _grossProfitLabel.Text = $"Gross Profit: {FormatCurrency(summary.GrossProfit)}";
+            _grossMarginLabel.Text = $"Gross Margin: {summary.GrossMarginPercent:F2}%";
+            _operatingExpensesLabel.Text = $"Operating Expenses: {FormatCurrency(summary.OperatingExpenses)}";
+            _netProfitLabel.Text = $"Net Profit: {FormatCurrency(summary.NetProfit)}";
+            _netMarginLabel.Text = $"Net Margin: {summary.NetMarginPercent:F2}%";
 
-            var grossProfit = report.TotalRevenue - report.CostOfGoodsSold;
-            _grossProfitLabel.Text = $"Gross Profit: {FormatCurrency(grossProfit)}";
-
-            var grossMargin = report.TotalRevenue > 0 ? (grossProfit / report.TotalRevenue) * 100 : 0;
-            _grossMarginLabel.Text = $"Gross Margin: {grossMargin:F2}%";
-
-            _operatingExpensesLabel.Text = $"Operating Expenses: {FormatCurrency(report.OperatingExpenses)}";
-
-            var netProfit = grossProfit - report.OperatingExpenses;
-            _netProfitLabel.Text = $"Net Profit: {FormatCurrency(netProfit)}";
-
-            var netMargin = report.TotalRevenue > 0 ? (netProfit / report.TotalRevenue) * 100 : 0;
-            _netMarginLabel.Text = $"Net Margin: {netMargin:F2}%";
-
-            // Build detail rows for each location/report
-            foreach (var pl in _plReports)
+            for (var rowIndex = _detailTable.Rows.Count - 1; rowIndex > 0; rowIndex--)
             {
+                _detailTable.Rows.RemoveAt(rowIndex);
+            }
+
+            if (_plReports.Count == 0)
+            {
+                _detailTable.Rows.Add(CreateDetailRow(new[] { "No data for selected period", "-", "-" }));
+                return;
+            }
+
+            var revenueByLocation = _plReports
+                .GroupBy(report => report.LocationId)
+                .Select(group => new
+                {
+                    LocationId = group.Key,
+                    TotalRevenue = group.Sum(report => report.TotalRevenue)
+                })
+                .OrderBy(group => group.LocationId);
+
+            foreach (var locationReport in revenueByLocation)
+            {
+                var detailLocation = await _locationService!.GetByIdAsync(locationReport.LocationId, cancellationToken);
+                var locationName = detailLocation?.Name ?? $"Location {locationReport.LocationId}";
+                var revenueShare = ProfitLossSummaryCalculator.CalculateRevenueSharePercent(
+                    locationReport.TotalRevenue,
+                    summary.TotalRevenue);
                 var row = CreateDetailRow(new[]
                 {
-                    pl.LocationId.ToString(), // Would need location name lookup
-                    FormatCurrency(pl.TotalRevenue),
-                    ((pl.TotalRevenue > 0 ? pl.TotalRevenue / pl.TotalRevenue * 100 : 0).ToString("F2")) + "%"
+                    locationName,
+                    FormatCurrency(locationReport.TotalRevenue),
+                    $"{revenueShare:F2}%"
                 });
                 _detailTable.Rows.Add(row);
             }

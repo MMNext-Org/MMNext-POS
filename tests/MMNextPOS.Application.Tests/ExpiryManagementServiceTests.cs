@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure;
 using MMNextPOS.Infrastructure.Repositories;
 using Moq;
 using Xunit;
@@ -15,6 +16,8 @@ namespace MMNextPOS.Application.Tests
         private readonly Mock<ISerialBatchRepository> _batchRepoMock = new();
         private readonly Mock<ISerialNumberRepository> _serialRepoMock = new();
         private readonly Mock<IProductRepository> _productRepoMock = new();
+        private readonly Mock<IStockMovementService> _stockMovementServiceMock = new();
+        private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
         private readonly Mock<IAuditService> _auditServiceMock = new();
 
         private ExpiryManagementService CreateService()
@@ -23,6 +26,8 @@ namespace MMNextPOS.Application.Tests
                 _batchRepoMock.Object,
                 _serialRepoMock.Object,
                 _productRepoMock.Object,
+                _stockMovementServiceMock.Object,
+                _unitOfWorkMock.Object,
                 _auditServiceMock.Object);
         }
 
@@ -31,7 +36,17 @@ namespace MMNextPOS.Application.Tests
             var today = DateTime.UtcNow;
             var batch1 = new SerialBatch { Id = 1, BatchNumber = "BATCH-001", ProductId = 1, ExpiryDate = today.AddDays(5), IsActive = true };
             var batch2 = new SerialBatch { Id = 2, BatchNumber = "BATCH-002", ProductId = 1, ExpiryDate = today.AddDays(15), IsActive = true };
-            var batch3 = new SerialBatch { Id = 3, BatchNumber = "BATCH-003", ProductId = 1, ExpiryDate = today.AddDays(-1), IsActive = false }; // Expired
+            var batch3 = new SerialBatch
+            {
+                Id = 3,
+                BatchNumber = "BATCH-003",
+                ProductId = 1,
+                ExpiryDate = today.AddDays(-1),
+                RemainingQuantity = 3,
+                CostPerUnit = 9.25m,
+                LocationId = 5,
+                IsActive = true
+            };
 
             _batchRepoMock.Setup(r => r.GetExpiringBatchesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((int days, CancellationToken _) =>
@@ -53,6 +68,9 @@ namespace MMNextPOS.Application.Tests
                 .ReturnsAsync(new List<SerialBatch> { batch1, batch2 }); // FEFO order: 5 days, then 15 days
             _batchRepoMock.Setup(r => r.UpdateAsync(It.IsAny<SerialBatch>(), It.IsAny<CancellationToken>()))
                 .Returns(Task.CompletedTask);
+            _batchRepoMock.Setup(r => r.TryMarkExpiredBatchAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(),
+                    It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
 
             _serialRepoMock.Setup(r => r.GetByProductIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((int productId, CancellationToken _) =>
@@ -69,6 +87,17 @@ namespace MMNextPOS.Application.Tests
                 .ReturnsAsync(new Product { Id = 1, Name = "Test Product", StockQuantity = 100 });
             _productRepoMock.Setup(r => r.TryIncrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
+            _productRepoMock.Setup(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            _stockMovementServiceMock.Setup(m => m.AddExpiredMovementAsync(It.IsAny<int?>(), It.IsAny<int>(),
+                    It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+                    It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new StockMovement());
+
+            _unitOfWorkMock.Setup(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            _unitOfWorkMock.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            _unitOfWorkMock.Setup(u => u.RollbackAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
             _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
                 It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(),
@@ -164,8 +193,91 @@ namespace MMNextPOS.Application.Tests
 
             // Assert
             _batchRepoMock.Verify(r => r.GetExpiredBatchesAsync(It.IsAny<CancellationToken>()), Times.Once);
-            _batchRepoMock.Verify(r => r.UpdateAsync(It.IsAny<SerialBatch>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce());
+            _batchRepoMock.Verify(r => r.TryMarkExpiredBatchAsync(3, 1, 3, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(1, 3, 1, "Expired batch BATCH-003", It.IsAny<CancellationToken>()), Times.Once);
+            _stockMovementServiceMock.Verify(m => m.AddExpiredMovementAsync(5, 1, 3, 9.25m, "BATCH-003",
+                It.IsAny<DateTime?>(), 1, It.IsAny<CancellationToken>()), Times.Once);
             _serialRepoMock.Verify(r => r.UpdateAsync(It.IsAny<SerialNumber>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce());
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ProcessExpiryBatchAsync_ZeroRemainingQuantity_DeactivatesWithoutStockMovement()
+        {
+            // Arrange
+            SetupHappyPath();
+            var emptyBatch = new SerialBatch
+            {
+                Id = 8,
+                BatchNumber = "BATCH-EMPTY",
+                ProductId = 4,
+                ExpiryDate = DateTime.UtcNow.AddDays(-1),
+                RemainingQuantity = 0,
+                IsActive = true
+            };
+            _batchRepoMock.Setup(r => r.GetExpiredBatchesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<SerialBatch> { emptyBatch });
+            _serialRepoMock.Setup(r => r.GetByProductIdAsync(4, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<SerialNumber>());
+
+            var service = CreateService();
+
+            // Act
+            await service.ProcessExpiryBatchAsync();
+
+            // Assert
+            _batchRepoMock.Verify(r => r.TryMarkExpiredBatchAsync(8, 4, 0, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _stockMovementServiceMock.Verify(m => m.AddExpiredMovementAsync(It.IsAny<int?>(), It.IsAny<int>(),
+                It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ProcessExpiryBatchAsync_StockDecrementFails_RollsBackWithoutMovementOrSerialUpdates()
+        {
+            // Arrange
+            SetupHappyPath();
+            _productRepoMock.Setup(r => r.TryDecrementStockAsync(1, 3, 1, "Expired batch BATCH-003", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            var service = CreateService();
+
+            // Act + Assert
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.ProcessExpiryBatchAsync());
+
+            _stockMovementServiceMock.Verify(m => m.AddExpiredMovementAsync(It.IsAny<int?>(), It.IsAny<int>(),
+                It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+            _serialRepoMock.Verify(r => r.UpdateAsync(It.IsAny<SerialNumber>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(CancellationToken.None), Times.Once);
+        }
+
+        [Fact]
+        public async Task ProcessExpiryBatchAsync_BatchWasAlreadyClaimed_SkipsDuplicateWriteOff()
+        {
+            // Arrange
+            SetupHappyPath();
+            _batchRepoMock.Setup(r => r.TryMarkExpiredBatchAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(),
+                    It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            var service = CreateService();
+
+            // Act
+            await service.ProcessExpiryBatchAsync();
+
+            // Assert
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _stockMovementServiceMock.Verify(m => m.AddExpiredMovementAsync(It.IsAny<int?>(), It.IsAny<int>(),
+                It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+            _serialRepoMock.Verify(r => r.UpdateAsync(It.IsAny<SerialNumber>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(CancellationToken.None), Times.Once);
         }
 
         [Fact]

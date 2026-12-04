@@ -64,6 +64,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<NewSaleForm>();
                     services.AddTransient<OutstandingForm>();
                     services.AddTransient<ReportsViewerForm>(); // Reports viewer
+                    services.AddTransient<ExpenseSummaryForm>();
                     services.AddTransient<ChangePasswordForm>();
                     services.AddTransient<ResetPasswordForm>();
                     services.AddTransient<LicenseRegistrationForm>(); // License activation
@@ -112,6 +113,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<StockTransfersListPage>();
                     services.AddTransient<ExpensesListPage>();
                     services.AddTransient<ExpenseTypesListPage>();
+                    services.AddTransient<RecurringExpensesListPage>();
                     services.AddTransient<JournalVouchersListPage>();
                     services.AddTransient<PaymentsListPage>();
 
@@ -124,6 +126,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<EmailSettingEditForm>();
                     services.AddTransient<ExpenseEditForm>();
                     services.AddTransient<ExpenseTypeEditForm>();
+                    services.AddTransient<RecurringExpenseTemplateEditForm>();
                     services.AddTransient<JournalVoucherEditForm>();
                     services.AddTransient<GroupEditForm>();
                     services.AddTransient<LanguageEditForm>();
@@ -150,9 +153,9 @@ namespace MMNextPOS.WinForms
 
                     // Ensure DB schema exists before launching UI
                     var dbInit = serviceProvider.GetRequiredService<DatabaseInitializer>();
-                    await dbInit.InitializeAsync();
+                    dbInit.InitializeAsync().GetAwaiter().GetResult();
 
-                    await ReportMenuInitializer.InitializeAsync(serviceProvider);
+                    ReportMenuInitializer.InitializeAsync(serviceProvider).GetAwaiter().GetResult();
 
                     // Initialise WinForms application styles (required before any form is shown).
                     System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.SystemAware);
@@ -160,7 +163,7 @@ namespace MMNextPOS.WinForms
                     System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
 
                     // License gate: enforce activation + device binding before login.
-                    if (!EnforceLicenseAsync(serviceProvider).GetAwaiter().GetResult())
+                    if (!EnforceLicense(serviceProvider))
                     {
                         return;
                     }
@@ -225,10 +228,18 @@ namespace MMNextPOS.WinForms
         /// <summary>
         /// Verifies the active license + device binding. When invalid, shows
         /// the registration form so the user can activate. Returns false if
-        /// the user cancels — the caller should exit the application.
+        /// the user cancels — the caller should exit the application. Keep
+        /// this synchronous at startup so forms are always created on the
+        /// [STAThread] entry thread; awaiting the database check here without
+        /// a WinForms message loop can resume on an MTA thread.
         /// </summary>
-        static async Task<bool> EnforceLicenseAsync(IServiceProvider rootProvider)
+        static bool EnforceLicense(IServiceProvider rootProvider)
         {
+            if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+            {
+                throw new InvalidOperationException("The license gate must run on the WinForms STA thread.");
+            }
+
             const int maxAttempts = 3;
 
             for (int attempt = 0; attempt < maxAttempts; attempt++)
@@ -237,7 +248,7 @@ namespace MMNextPOS.WinForms
                 using (var scope = rootProvider.CreateScope())
                 {
                     var guard = scope.ServiceProvider.GetRequiredService<ILicenseGuard>();
-                    status = await guard.CheckAsync().ConfigureAwait(false);
+                    status = guard.CheckAsync().ConfigureAwait(false).GetAwaiter().GetResult();
                 }
 
                 if (status.IsValid)
@@ -436,6 +447,7 @@ namespace MMNextPOS.WinForms
             var configuration = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
                 .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+                .AddEnvironmentVariables()
                 .Build();
 
             var envConnectionString = Environment.GetEnvironmentVariable("MMNEXTPOS_CONNECTION_STRING");

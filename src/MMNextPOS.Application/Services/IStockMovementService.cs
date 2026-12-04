@@ -83,6 +83,21 @@ namespace MMNextPOS.Application.Services
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Persist an outgoing supplier-return movement, linked to both the return
+        /// header and source purchase line. The quantity is positive and the
+        /// movement type is Issue.
+        /// </summary>
+        Task<StockMovement> AddPurchaseReturnIssueMovementAsync(
+            PurchaseReturn purchaseReturn,
+            int sourcePurchaseDetailId,
+            int productId,
+            int quantity,
+            decimal unitCost,
+            int? locationId,
+            int? createdByUserId,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Persist a stock movement for a receipt (e.g., purchase receipt, return receipt, found stock).
         /// MovementType is "Receive". Returns the created movement header.
         /// </summary>

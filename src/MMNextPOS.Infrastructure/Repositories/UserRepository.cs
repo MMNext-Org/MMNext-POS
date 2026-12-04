@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
@@ -10,6 +11,29 @@ namespace MMNextPOS.Infrastructure.Repositories
         public UserRepository(IUnitOfWork unitOfWork)
             : base(unitOfWork, "Users")
         {
+        }
+
+        protected override bool ShouldUpdateProperty(PropertyInfo property)
+        {
+            return property.Name != nameof(User.PasswordHash) && base.ShouldUpdateProperty(property);
+        }
+
+        public async Task<bool> UpdatePasswordIfActiveAsync(int userId, string passwordHash, CancellationToken cancellationToken = default)
+        {
+            const string sql = @"
+UPDATE Users
+SET PasswordHash = @PasswordHash
+WHERE Id = @UserId
+  AND IsActive = 1
+  AND IsDeleted = 0";
+
+            var command = new CommandDefinition(
+                sql,
+                new { UserId = userId, PasswordHash = passwordHash },
+                transaction: Transaction,
+                cancellationToken: cancellationToken);
+            var affectedRows = await Connection.ExecuteAsync(command).ConfigureAwait(false);
+            return affectedRows == 1;
         }
 
         public async Task<User?> GetByUsernameAsync(string username, CancellationToken cancellationToken = default)

@@ -13,10 +13,23 @@ namespace MMNextPOS.Application.Tests
     public class CustomerServiceTests
     {
         private readonly Mock<ICustomerRepository> _customerRepoMock = new();
+        private readonly Mock<IMenuRoleService> _menuRoleServiceMock = new();
+        private readonly UserSession _userSession = new()
+        {
+            CurrentUser = new User { Id = 42, Username = "customer-manager" },
+            Roles = new[] { new Role { Id = 7, Code = "Manager" } }
+        };
+
+        public CustomerServiceTests()
+        {
+            _menuRoleServiceMock
+                .Setup(service => service.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { new MenuRole { RoleId = 7, MenuCode = "CUSTOMER", CanDelete = true } });
+        }
 
         private ICustomerService CreateService()
         {
-            return new CustomerService(_customerRepoMock.Object);
+            return new CustomerService(_customerRepoMock.Object, _menuRoleServiceMock.Object, _userSession);
         }
 
         [Fact]
@@ -151,6 +164,37 @@ namespace MMNextPOS.Application.Tests
 
             // Assert
             _customerRepoMock.Verify(r => r.DeleteAsync(customer.Id, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_CashierWithoutCustomerDeleteGrant_ThrowsAndDoesNotDelete()
+        {
+            _userSession.Roles = new[] { new Role { Id = 9, Code = "Cashier" } };
+            _menuRoleServiceMock
+                .Setup(service => service.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[]
+                {
+                    new MenuRole { RoleId = 9, MenuCode = "CUSTOMER", CanView = true, CanCreate = true, CanEdit = true, CanDelete = false },
+                    new MenuRole { RoleId = 9, MenuCode = "PRODUCT", CanDelete = true }
+                });
+
+            var service = CreateService();
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.DeleteAsync(12));
+
+            _customerRepoMock.Verify(repository => repository.DeleteAsync(12, It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_UnauthenticatedSession_ThrowsBeforePermissionOrRepositoryAccess()
+        {
+            _userSession.CurrentUser = null;
+            var service = CreateService();
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.DeleteAsync(12));
+
+            _menuRoleServiceMock.Verify(service => service.GetAllAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _customerRepoMock.Verify(repository => repository.DeleteAsync(12, It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

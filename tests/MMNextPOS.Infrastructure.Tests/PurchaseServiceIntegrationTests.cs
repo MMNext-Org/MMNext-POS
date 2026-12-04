@@ -32,7 +32,7 @@ namespace MMNextPOS.Infrastructure.Tests
             _fixture = fixture;
         }
 
-        private async Task<(int productId, int supplierId)> SeedProductAndSupplierAsync(
+        private async Task<(int productId, int supplierId, int userId)> SeedProductAndSupplierAsync(
             int initialStock, decimal price, string sku = "PUR-SKU", string supplierCode = "PUR-SUP")
         {
             await using var conn = new MySqlConnection(_fixture.ConnectionString);
@@ -52,7 +52,72 @@ SELECT LAST_INSERT_ID();";
             var productId = (int)await conn.ExecuteScalarAsync<long>(
                 insertProduct, new { Sku = sku, Name = "Test Product", Price = price, Stock = initialStock });
 
-            return (productId, supplierId);
+            var userId = await SeedPurchaseActorAsync();
+            return (productId, supplierId, userId);
+        }
+
+        private async Task<int> SeedPurchaseActorAsync()
+        {
+            await using var conn = new MySqlConnection(_fixture.ConnectionString);
+            await conn.OpenAsync();
+
+            var username = $"purchase-actor-{Guid.NewGuid():N}";
+            const string insertUser = @"
+INSERT INTO Users (Username, PasswordHash, Email, FullName, IsActive, IsDeleted)
+VALUES (@Username, 'integration-test-hash', @Email, 'Purchase Integration Test', 1, 0);
+SELECT LAST_INSERT_ID();";
+            return (int)await conn.ExecuteScalarAsync<long>(insertUser, new
+            {
+                Username = username,
+                Email = $"{username}@test.local"
+            });
+        }
+
+        private static IPurchaseService CreatePurchaseService(IServiceScope scope, int userId)
+        {
+            var session = scope.ServiceProvider.GetRequiredService<IUserSession>();
+            session.CurrentUser = new User
+            {
+                Id = userId,
+                Username = $"purchase-actor-{userId}",
+                FullName = "Purchase Integration Test"
+            };
+            session.Roles = new[] { new Role { Code = "Admin", Name = "Administrator" } };
+            return scope.ServiceProvider.GetRequiredService<IPurchaseService>();
+        }
+
+        private async Task<(int productId, int userId, int purchaseId, int deletedDetailId, int activeDetailId)>
+            CreatePurchaseWithReplacedDetailAsync()
+        {
+            await _fixture.ResetDatabaseAsync();
+            await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+            var (productId, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 5, price: 10m);
+
+            int purchaseId;
+            int deletedDetailId;
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                var created = await purchaseService.CreatePurchaseWithDetailsAsync(
+                    new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
+                    new[] { new PurchaseDetail { ProductId = productId, Quantity = 2, UnitPrice = 10m } });
+                purchaseId = created.Id;
+                deletedDetailId = await ScalarAsync<int>(@"
+SELECT Id FROM PurchaseDetails
+WHERE PurchaseId = @PurchaseId AND IsDeleted = 0
+ORDER BY Id
+LIMIT 1", new { PurchaseId = purchaseId });
+
+                await purchaseService.UpdatePurchaseWithDetailsAsync(created,
+                    new[] { new PurchaseDetail { ProductId = productId, Quantity = 2, UnitPrice = 10m } });
+            }
+
+            var activeDetailId = await ScalarAsync<int>(@"
+SELECT Id FROM PurchaseDetails
+WHERE PurchaseId = @PurchaseId AND IsDeleted = 0
+ORDER BY Id
+LIMIT 1", new { PurchaseId = purchaseId });
+            return (productId, userId, purchaseId, deletedDetailId, activeDetailId);
         }
 
         private async Task<T?> ScalarAsync<T>(string sql, object? parameters = null)
@@ -78,15 +143,15 @@ SELECT LAST_INSERT_ID();";
         }
 
         [Fact]
-        public async Task CreatePurchaseAsync_HappyPath_WritesAllSideEffects()
+        public async Task CreatePurchaseAsync_HappyPath_PersistsOrderWithoutPostingInventory()
         {
             // Arrange — fresh DB, seeded product (initial stock 50) and supplier
             await _fixture.ResetDatabaseAsync();
             await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
-            var (productId, supplierId) = await SeedProductAndSupplierAsync(initialStock: 50, price: 10.00m);
+            var (productId, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 50, price: 10.00m);
 
             using var scope = _fixture.ServiceProvider.CreateScope();
-            var purchaseService = scope.ServiceProvider.GetRequiredService<IPurchaseService>();
+            var purchaseService = CreatePurchaseService(scope, userId);
             var purchase = new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow, TotalAmount = 0m };
             var details = new List<PurchaseDetail>
             {
@@ -106,27 +171,14 @@ SELECT LAST_INSERT_ID();";
                 "SELECT COUNT(*) FROM PurchaseDetails WHERE PurchaseId = @Id", new { created.Id });
             Assert.Equal(1, detailCount);
 
-            // Assert — products.StockQuantity incremented (50 + 5 = 55)
+            // A purchase order is not on-hand inventory until goods are received.
             var newStock = await ScalarAsync<int>(
                 "SELECT StockQuantity FROM Products WHERE Id = @Id", new { Id = productId });
-            Assert.Equal(55, newStock);
+            Assert.Equal(50, newStock);
 
-            // Assert — stock movement header (MovementType = 'Purchase')
-            // MySQL 8.0 forbids LIMIT inside IN subquery, so JOIN explicitly.
-            var movementType = await ScalarAsync<string?>(@"
-SELECT sm.MovementType
-FROM StockMovements sm
-INNER JOIN StockMovementDetails smd ON smd.StockMovementId = sm.Id
-WHERE smd.ProductId = @Id
-LIMIT 1", new { Id = productId });
-            Assert.Equal("Purchase", movementType);
-
-            // Assert — exactly one StockMovementDetails row for this purchase/product, quantity = 5
-            var movementDetails = await QueryAsync<(int ProductId, int Quantity)>(
-                "SELECT ProductId, Quantity FROM StockMovementDetails WHERE ProductId = @Id",
-                new { Id = productId });
-            Assert.Single(movementDetails);
-            Assert.Equal((productId, 5), movementDetails[0]);
+            // No stock movement is posted until an actual receipt.
+            Assert.Equal(0, await CountAsync("SELECT COUNT(*) FROM StockMovements"));
+            Assert.Equal(0, await CountAsync("SELECT COUNT(*) FROM StockMovementDetails"));
 
             // Assert — auto-generated purchase-order number with PUR-YYYY-NNNNNN format
             var poNo = await ScalarAsync<string?>(
@@ -156,15 +208,40 @@ LIMIT 1", new { Id = productId });
         }
 
         [Fact]
+        public async Task GetByInvoiceNoAsync_ReturnsPurchaseByExactInvoiceNumber()
+        {
+            await _fixture.ResetDatabaseAsync();
+            await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+            var (productId, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 10, price: 4.25m);
+
+            Purchase created;
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                created = await purchaseService.CreatePurchaseWithDetailsAsync(
+                    new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
+                    new[] { new PurchaseDetail { ProductId = productId, Quantity = 2, UnitPrice = 4.25m } });
+            }
+
+            using var lookupScope = _fixture.ServiceProvider.CreateScope();
+            var repository = lookupScope.ServiceProvider.GetRequiredService<IPurchaseRepository>();
+            var found = await repository.GetByInvoiceNoAsync(created.InvoiceNo);
+
+            Assert.NotNull(found);
+            Assert.Equal(created.Id, found.Id);
+            Assert.Equal(created.InvoiceNo, found.InvoiceNo);
+        }
+
+        [Fact]
         public async Task CreatePurchaseAsync_ProductNotFound_RollsBackAllWrites()
         {
             // Arrange
             await _fixture.ResetDatabaseAsync();
             await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
-            var (_, supplierId) = await SeedProductAndSupplierAsync(initialStock: 10, price: 5.00m);
+            var (_, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 10, price: 5.00m);
 
             using var scope = _fixture.ServiceProvider.CreateScope();
-            var purchaseService = scope.ServiceProvider.GetRequiredService<IPurchaseService>();
+            var purchaseService = CreatePurchaseService(scope, userId);
             var purchase = new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow };
             var details = new List<PurchaseDetail>
             {
@@ -201,10 +278,10 @@ LIMIT 1", new { Id = productId });
             // Arrange
             await _fixture.ResetDatabaseAsync();
             await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
-            var (productId, supplierId) = await SeedProductAndSupplierAsync(initialStock: 50, price: 5.00m);
+            var (productId, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 50, price: 5.00m);
 
             using var scope = _fixture.ServiceProvider.CreateScope();
-            var purchaseService = scope.ServiceProvider.GetRequiredService<IPurchaseService>();
+            var purchaseService = CreatePurchaseService(scope, userId);
             // NetAmount = 25 (5 qty * 5 price), PaidAmount = 25 (fully paid)
             var purchase = new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow, PaidAmount = 25m };
             var details = new List<PurchaseDetail>
@@ -224,20 +301,19 @@ LIMIT 1", new { Id = productId });
         }
 
         [Fact]
-        public async Task ReceivePurchaseAsync_IncrementsStockAndWritesMovement()
+        public async Task PurchaseLifecycle_PartialReceiptReplayAndRemainder_PostsEachQuantityOnce()
         {
             // Arrange
             await _fixture.ResetDatabaseAsync();
             await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
-            var (productId, supplierId) = await SeedProductAndSupplierAsync(initialStock: 50, price: 10.00m);
+            var (productId, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 50, price: 10.00m);
 
             // Create the purchase first (so we have an Id to receive against).
             int purchaseId;
             int detailId1;
-            int detailId2;
             using (var scope = _fixture.ServiceProvider.CreateScope())
             {
-                var purchaseService = scope.ServiceProvider.GetRequiredService<IPurchaseService>();
+                var purchaseService = CreatePurchaseService(scope, userId);
                 var purchase = new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow };
                 var details = new List<PurchaseDetail>
                 {
@@ -247,18 +323,19 @@ LIMIT 1", new { Id = productId });
                 purchaseId = created.Id;
                 detailId1 = (await QueryAsync<int>(
                     "SELECT Id FROM PurchaseDetails WHERE PurchaseId = @Id ORDER BY Id LIMIT 1", new { Id = purchaseId })).Single();
-                detailId2 = detailId1; // only one detail row
             }
 
-            // Reset the stock to a known state (the create flow already incremented it 50→55)
-            await ScalarAsync<int>("UPDATE Products SET StockQuantity = 50 WHERE Id = @Id", new { Id = productId });
+            var stockAfterOrder = await ScalarAsync<int>(
+                "SELECT StockQuantity FROM Products WHERE Id = @Id", new { Id = productId });
+            Assert.Equal(50, stockAfterOrder);
             var movementCountBefore = await CountAsync("SELECT COUNT(*) FROM StockMovements");
+            Assert.Equal(0, movementCountBefore);
 
             // Act — receive 3 of the 5 units ordered
             using (var scope = _fixture.ServiceProvider.CreateScope())
             {
-                var purchaseService = scope.ServiceProvider.GetRequiredService<IPurchaseService>();
-                await purchaseService.ReceivePurchaseAsync(purchaseId, 1, new List<(int, int)>
+                var purchaseService = CreatePurchaseService(scope, userId);
+                await purchaseService.ReceivePurchaseAsync(purchaseId, userId, new List<(int, int)>
                 {
                     (detailId1, 3)
                 });
@@ -269,20 +346,238 @@ LIMIT 1", new { Id = productId });
                 "SELECT StockQuantity FROM Products WHERE Id = @Id", new { Id = productId });
             Assert.Equal(53, newStock);
 
-            // Assert — one new StockMovement row was created (the receive's movement)
+            // Assert — first receipt creates one movement for the received delta only.
             var movementCountAfter = await CountAsync("SELECT COUNT(*) FROM StockMovements");
             Assert.Equal(movementCountBefore + 1, movementCountAfter);
+
+            // Act — replaying the same cumulative target must be a no-op for stock and movement.
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                await purchaseService.ReceivePurchaseAsync(purchaseId, userId, new List<(int, int)>
+                {
+                    (detailId1, 3)
+                });
+            }
+
+            var stockAfterReplay = await ScalarAsync<int>(
+                "SELECT StockQuantity FROM Products WHERE Id = @Id", new { Id = productId });
+            Assert.Equal(53, stockAfterReplay);
+            var movementCountAfterReplay = await CountAsync("SELECT COUNT(*) FROM StockMovements");
+            Assert.Equal(movementCountAfter, movementCountAfterReplay);
+            var firstReceiptMovement = await QueryAsync<(string MovementNo, int Quantity)>(@"
+SELECT sm.MovementNo, smd.Quantity
+FROM StockMovements sm
+INNER JOIN StockMovementDetails smd ON smd.StockMovementId = sm.Id
+WHERE smd.ProductId = @ProductId
+ORDER BY sm.Id ASC
+LIMIT 1", new { ProductId = productId });
+            Assert.Single(firstReceiptMovement);
+            Assert.Equal(3, firstReceiptMovement[0].Quantity);
+            var receivedQuantity = await ScalarAsync<int>(
+                "SELECT ReceivedQuantity FROM PurchaseDetails WHERE Id = @Id", new { Id = detailId1 });
+            Assert.Equal(3, receivedQuantity);
 
             // Assert — purchase status updated to "PartiallyReceived"
             var status = await ScalarAsync<string?>(
                 "SELECT Status FROM Purchases WHERE Id = @Id", new { Id = purchaseId });
             Assert.Equal("PartiallyReceived", status);
 
-            // Assert — audit row written
+            // Finish receipt at cumulative target 5; only the remaining two units are posted.
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                await purchaseService.ReceivePurchaseAsync(purchaseId, userId, new List<(int, int)>
+                {
+                    (detailId1, 5)
+                });
+            }
+
+            var finalStock = await ScalarAsync<int>(
+                "SELECT StockQuantity FROM Products WHERE Id = @Id", new { Id = productId });
+            Assert.Equal(55, finalStock);
+            Assert.Equal(2, await CountAsync("SELECT COUNT(*) FROM StockMovements"));
+            var receiptMovements = await QueryAsync<(string MovementNo, int Quantity)>(@"
+SELECT sm.MovementNo, smd.Quantity
+FROM StockMovements sm
+INNER JOIN StockMovementDetails smd ON smd.StockMovementId = sm.Id
+WHERE smd.ProductId = @ProductId
+ORDER BY sm.Id ASC", new { ProductId = productId });
+            Assert.Equal(new[] { 3, 2 }, receiptMovements.Select(movement => movement.Quantity));
+            Assert.Equal(2, receiptMovements.Select(movement => movement.MovementNo).Distinct().Count());
+            Assert.Equal(5, await ScalarAsync<int>(
+                "SELECT ReceivedQuantity FROM PurchaseDetails WHERE Id = @Id", new { Id = detailId1 }));
+            Assert.Equal("Received", await ScalarAsync<string?>(
+                "SELECT Status FROM Purchases WHERE Id = @Id", new { Id = purchaseId }));
+
+            // Each non-empty receipt is audited; replaying a target is not.
             var auditCount = await CountAsync(
                 "SELECT COUNT(*) FROM ChangeDateLogs WHERE EntityName = 'Purchase' AND Action = 'Receive' AND EntityId = @Id",
                 new { Id = purchaseId });
-            Assert.Equal(1, auditCount);
+            Assert.Equal(2, auditCount);
+        }
+
+        [Fact]
+        public async Task GetByPurchaseIdForUpdateAsync_SeesCommittedDetailAfterRepeatableReadSnapshot()
+        {
+            await _fixture.ResetDatabaseAsync();
+            await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+            var (productId, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 10, price: 4.25m);
+
+            int purchaseId;
+            int detailId;
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                var created = await purchaseService.CreatePurchaseWithDetailsAsync(
+                    new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
+                    new[] { new PurchaseDetail { ProductId = productId, Quantity = 2, UnitPrice = 4.25m } });
+                purchaseId = created.Id;
+                detailId = await ScalarAsync<int>(
+                    "SELECT Id FROM PurchaseDetails WHERE PurchaseId = @PurchaseId ORDER BY Id LIMIT 1",
+                    new { PurchaseId = purchaseId });
+            }
+
+            await using var unitOfWork = new MMNextPOS.Infrastructure.MySqlUnitOfWork(_fixture.ConnectionString);
+            await unitOfWork.Connection.OpenAsync();
+            await unitOfWork.Connection.ExecuteAsync("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+            await unitOfWork.BeginTransactionAsync();
+
+            var staleSnapshot = await unitOfWork.Connection.QuerySingleAsync<int>(new CommandDefinition(
+                "SELECT ReceivedQuantity FROM PurchaseDetails WHERE Id = @Id",
+                new { Id = detailId },
+                transaction: unitOfWork.Transaction));
+            Assert.Equal(0, staleSnapshot);
+
+            await using (var concurrentConnection = new MySqlConnection(_fixture.ConnectionString))
+            {
+                await concurrentConnection.OpenAsync();
+                var changedRows = await concurrentConnection.ExecuteAsync(
+                    "UPDATE PurchaseDetails SET ReceivedQuantity = 1 WHERE Id = @Id",
+                    new { Id = detailId });
+                Assert.Equal(1, changedRows);
+            }
+
+            var lockedPurchase = await unitOfWork.Purchases.GetByIdForUpdateAsync(purchaseId);
+            Assert.NotNull(lockedPurchase);
+            var lockedDetails = await unitOfWork.PurchaseDetails.GetByPurchaseIdForUpdateAsync(purchaseId);
+            var currentDetail = Assert.Single(lockedDetails);
+            Assert.Equal(1, currentDetail.ReceivedQuantity);
+
+            await unitOfWork.RollbackAsync();
+        }
+
+        [Fact]
+        public async Task GetByPurchaseIdAsync_ReturnsOnlyActiveDetailsForRequestedPurchase()
+        {
+            await _fixture.ResetDatabaseAsync();
+            await _fixture.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+            var (productId, supplierId, userId) = await SeedProductAndSupplierAsync(initialStock: 5, price: 4.25m);
+
+            int secondProductId;
+            await using (var connection = new MySqlConnection(_fixture.ConnectionString))
+            {
+                await connection.OpenAsync();
+                secondProductId = (int)await connection.ExecuteScalarAsync<long>(@"
+INSERT INTO Products (Sku, Name, Price, StockQuantity, IsActive, IsDeleted)
+VALUES (@Sku, 'Second Test Product', 6.50, 0, 1, 0);
+SELECT LAST_INSERT_ID();", new { Sku = $"PUR-SKU-{Guid.NewGuid():N}" });
+            }
+
+            int purchaseId;
+            int otherPurchaseId;
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                var purchase = await purchaseService.CreatePurchaseWithDetailsAsync(
+                    new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
+                    new[]
+                    {
+                        new PurchaseDetail { ProductId = productId, Quantity = 2, UnitPrice = 4.25m },
+                        new PurchaseDetail { ProductId = secondProductId, Quantity = 1, UnitPrice = 6.50m }
+                    });
+                purchaseId = purchase.Id;
+
+                var otherPurchase = await purchaseService.CreatePurchaseWithDetailsAsync(
+                    new Purchase { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
+                    new[] { new PurchaseDetail { ProductId = productId, Quantity = 1, UnitPrice = 4.25m } });
+                otherPurchaseId = otherPurchase.Id;
+            }
+
+            int deletedDetailId;
+            int expectedActiveDetailId;
+            await using (var connection = new MySqlConnection(_fixture.ConnectionString))
+            {
+                await connection.OpenAsync();
+                var detailIds = (await connection.QueryAsync<int>(@"
+SELECT Id FROM PurchaseDetails WHERE PurchaseId = @PurchaseId ORDER BY Id",
+                    new { PurchaseId = purchaseId })).ToList();
+                Assert.Equal(2, detailIds.Count);
+                deletedDetailId = detailIds[0];
+                expectedActiveDetailId = detailIds[1];
+                Assert.Equal(1, await connection.ExecuteAsync(
+                    "UPDATE PurchaseDetails SET IsDeleted = 1 WHERE Id = @Id",
+                    new { Id = deletedDetailId }));
+            }
+
+            await using var unitOfWork = new MMNextPOS.Infrastructure.MySqlUnitOfWork(_fixture.ConnectionString);
+            await unitOfWork.Connection.OpenAsync();
+            var details = await unitOfWork.PurchaseDetails.GetByPurchaseIdAsync(purchaseId);
+
+            var detail = Assert.Single(details);
+            Assert.Equal(expectedActiveDetailId, detail.Id);
+            Assert.Equal(purchaseId, detail.PurchaseId);
+            Assert.NotEqual(otherPurchaseId, detail.PurchaseId);
+        }
+
+        [Fact]
+        public async Task ReplacedPurchaseLines_ReceivingAllActiveLines_SetsReceived()
+        {
+            var (productId, userId, purchaseId, deletedDetailId, activeDetailId) =
+                await CreatePurchaseWithReplacedDetailAsync();
+
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                await purchaseService.ReceivePurchaseAsync(purchaseId, userId, new[] { (activeDetailId, 2) });
+            }
+
+            Assert.Equal(1, await CountAsync(
+                "SELECT COUNT(*) FROM PurchaseDetails WHERE Id = @Id AND IsDeleted = 1", new { Id = deletedDetailId }));
+            Assert.Equal(0, await ScalarAsync<int>(
+                "SELECT ReceivedQuantity FROM PurchaseDetails WHERE Id = @Id", new { Id = deletedDetailId }));
+            Assert.Equal(2, await ScalarAsync<int>(
+                "SELECT ReceivedQuantity FROM PurchaseDetails WHERE Id = @Id", new { Id = activeDetailId }));
+            Assert.Equal(1, await CountAsync(
+                "SELECT COUNT(*) FROM PurchaseDetails WHERE PurchaseId = @Id AND IsDeleted = 0", new { Id = purchaseId }));
+            Assert.Equal("Received", await ScalarAsync<string?>(
+                "SELECT Status FROM Purchases WHERE Id = @Id", new { Id = purchaseId }));
+            Assert.Equal(7, await ScalarAsync<int>(
+                "SELECT StockQuantity FROM Products WHERE Id = @Id", new { Id = productId }));
+        }
+
+        [Fact]
+        public async Task ReceivePurchaseAsync_DeletedDetailId_IsRejectedWithoutPostingStock()
+        {
+            var (productId, userId, purchaseId, deletedDetailId, activeDetailId) =
+                await CreatePurchaseWithReplacedDetailAsync();
+
+            using (var scope = _fixture.ServiceProvider.CreateScope())
+            {
+                var purchaseService = CreatePurchaseService(scope, userId);
+                await Assert.ThrowsAsync<ValidationException>(() => purchaseService.ReceivePurchaseAsync(
+                    purchaseId, userId, new[] { (deletedDetailId, 1) }));
+            }
+
+            Assert.Equal(0, await ScalarAsync<int>(
+                "SELECT ReceivedQuantity FROM PurchaseDetails WHERE Id = @Id", new { Id = activeDetailId }));
+            Assert.Equal(0, await ScalarAsync<int>(
+                "SELECT ReceivedQuantity FROM PurchaseDetails WHERE Id = @Id", new { Id = deletedDetailId }));
+            Assert.Equal("Active", await ScalarAsync<string?>(
+                "SELECT Status FROM Purchases WHERE Id = @Id", new { Id = purchaseId }));
+            Assert.Equal(5, await ScalarAsync<int>(
+                "SELECT StockQuantity FROM Products WHERE Id = @Id", new { Id = productId }));
+            Assert.Equal(0, await CountAsync("SELECT COUNT(*) FROM StockMovements"));
         }
     }
 }

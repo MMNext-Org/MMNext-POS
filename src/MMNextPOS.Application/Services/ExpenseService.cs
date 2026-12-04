@@ -57,5 +57,17 @@ namespace MMNextPOS.Application.Services
                 .OrderBy(e => e.ExpenseDate)
                 .ToList();
         }
+
+        public async Task<IReadOnlyList<Expense>> GetByCalendarDateRangeAsync(DateTime fromDate, DateTime throughDate, CancellationToken cancellationToken = default)
+        {
+            var firstDate = fromDate.Date;
+            var lastDate = throughDate.Date;
+            var allExpenses = await _repo.GetAllAsync(cancellationToken).ConfigureAwait(false);
+            return allExpenses
+                .Where(e => e.ExpenseDate >= firstDate &&
+                    (lastDate == DateTime.MaxValue.Date || e.ExpenseDate < lastDate.AddDays(1)))
+                .OrderBy(e => e.ExpenseDate)
+                .ToList();
+        }
     }
 }

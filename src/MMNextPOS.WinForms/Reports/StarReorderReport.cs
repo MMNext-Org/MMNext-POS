@@ -1,15 +1,13 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
-using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using DevExpress.Drawing.Printing;
 using DevExpress.XtraPrinting;
 using DevExpress.XtraReports.UI;
 using MMNextPOS.Application.Services;
-using MMNextPOS.Domain.Models;
-using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms.Reports
 {
@@ -18,28 +16,16 @@ namespace MMNextPOS.WinForms.Reports
     /// </summary>
     public class StarReorderReport : BaseReport
     {
-        private readonly IProductService _productService;
-        private readonly IInventoryService _inventoryService;
-        private readonly ISupplierService _supplierService;
-        private readonly ITranslationService _translationService;
-        private readonly IStarReorderReportRepository _reorderRepo;
+        private readonly IReportService _queryService;
         private XRTable? _detailTable;
         private XRLabel? _reportDateLabel;
+        private XRLabel? _historicalSnapshotNoteLabel;
         private XRLabel? _totalProductsLabel;
         private XRLabel? _totalReorderLabel;
 
-        public StarReorderReport(
-            IProductService productService,
-            IInventoryService inventoryService,
-            ISupplierService supplierService,
-            ITranslationService translationService,
-            IStarReorderReportRepository reorderRepo)
+        public StarReorderReport(IReportService reportService)
         {
-            _productService = productService ?? throw new ArgumentNullException(nameof(productService));
-            _inventoryService = inventoryService ?? throw new ArgumentNullException(nameof(inventoryService));
-            _supplierService = supplierService ?? throw new ArgumentNullException(nameof(supplierService));
-            _translationService = translationService ?? throw new ArgumentNullException(nameof(translationService));
-            _reorderRepo = reorderRepo ?? throw new ArgumentNullException(nameof(reorderRepo));
+            _queryService = reportService ?? throw new ArgumentNullException(nameof(reportService));
 
             InitializeReport();
         }
@@ -54,7 +40,7 @@ namespace MMNextPOS.WinForms.Reports
             PaperKind = DXPaperKind.A4;
             Font = new Font("Segoe UI", 9);
 
-            var headerBand = new ReportHeaderBand { HeightF = 120 };
+            var headerBand = new ReportHeaderBand { HeightF = 170 };
             var detailBand = new DetailBand { HeightF = 25 };
             var footerBand = new ReportFooterBand { HeightF = 100 };
 
@@ -84,13 +70,27 @@ namespace MMNextPOS.WinForms.Reports
             // Date parameter
             _reportDateLabel = new XRLabel
             {
-                Text = "Date: ",
+                Name = "ReorderReportDateLabel",
+                Text = "Filter date (current records only): ",
                 Font = new Font("Segoe UI", 10),
                 LocationF = new PointF(0, yPos),
                 SizeF = new SizeF(827, 22),
                 TextAlignment = TextAlignment.MiddleLeft
             };
             band.Controls.Add(_reportDateLabel);
+            yPos += 25;
+
+            _historicalSnapshotNoteLabel = new XRLabel
+            {
+                Name = "ReorderHistoricalSnapshotNoteLabel",
+                Text = "This filter date does not show historical stock. Historical stock levels cannot be reconstructed.",
+                Font = new Font("Segoe UI", 8),
+                ForeColor = Color.DarkGoldenrod,
+                LocationF = new PointF(0, yPos),
+                SizeF = new SizeF(827, 22),
+                TextAlignment = TextAlignment.MiddleLeft
+            };
+            band.Controls.Add(_historicalSnapshotNoteLabel);
             yPos += 25;
 
             // Separator
@@ -117,11 +117,12 @@ namespace MMNextPOS.WinForms.Reports
         {
             _detailTable = new XRTable
             {
+                Name = "StarReorderDetailTable",
                 LocationF = new PointF(0, 0),
                 SizeF = new SizeF(827, 25),
                 Font = new Font("Segoe UI", 9)
             };
-            // Add a placeholder row (will be replaced with actual data)
+            // Add a placeholder row that is removed before data is populated.
             _detailTable.Rows.Add(CreateDetailRow(new[] { "", "", "", "", "", "" }));
             band.Controls.Add(_detailTable);
         }
@@ -143,6 +144,7 @@ namespace MMNextPOS.WinForms.Reports
             // Summary labels
             _totalProductsLabel = new XRLabel
             {
+                Name = "TotalProductsLabel",
                 Text = "Total Products: ",
                 Font = new Font("Segoe UI", 10, FontStyle.Bold),
                 LocationF = new PointF(0, yPos),
@@ -153,6 +155,7 @@ namespace MMNextPOS.WinForms.Reports
 
             _totalReorderLabel = new XRLabel
             {
+                Name = "ProductsNeedingReorderLabel",
                 Text = "Products Needing Reorder: ",
                 Font = new Font("Segoe UI", 10, FontStyle.Bold),
                 LocationF = new PointF(270, yPos),
@@ -167,29 +170,56 @@ namespace MMNextPOS.WinForms.Reports
         /// </summary>
         public async Task<byte[]> GenerateReorderReportAsync(int locationId, DateTime asOfDate, CancellationToken cancellationToken = default)
         {
-            // Clear existing detail rows (keep header row)
-            if (_detailTable != null)
+            await PopulateAsync(locationId, asOfDate, cancellationToken);
+
+            using var stream = new MemoryStream();
+            this.ExportToPdf(stream);
+            return stream.ToArray();
+        }
+
+        public async Task PopulateAsync(int locationId, DateTime asOfDate, CancellationToken cancellationToken = default)
+        {
+            if (locationId <= 0)
             {
-                while (_detailTable.Rows.Count > 1)
-                {
-                    _detailTable.Rows.RemoveAt(_detailTable.Rows.Count - 1);
-                }
+                throw new ArgumentOutOfRangeException(nameof(locationId), "A positive location ID is required for the reorder report.");
             }
 
-            // Get reorder reports for the location and date
-            var reports = await _reorderRepo.GetAllAsync(cancellationToken);
-            var filteredReports = reports
-                .Where(r => r.LocationId == locationId)
-                .ToList();
+            var asOfCalendarDate = asOfDate.Date;
+            var filteredReports = await _queryService
+                .GetReorderReportsAsync(locationId, asOfCalendarDate, cancellationToken)
+                .ConfigureAwait(false);
 
-            // If no reports found, we still need to show a message or empty table
-            decimal totalProducts = 0;
+            var detailTable = _detailTable ?? throw new InvalidOperationException("Report detail table is not initialized.");
+            while (detailTable.Rows.Count > 0)
+            {
+                detailTable.Rows.RemoveAt(detailTable.Rows.Count - 1);
+            }
+
+            if (_reportDateLabel != null)
+            {
+                _reportDateLabel.Text = $"Filter date (current records only): {FormatDate(asOfCalendarDate)}";
+            }
+
+            if (filteredReports.Count == 0)
+            {
+                detailTable.Rows.Add(CreateDetailRow(new[]
+                {
+                    "No reorder data for selected date",
+                    "",
+                    "",
+                    "",
+                    "",
+                    ""
+                }));
+            }
+
+            var totalProducts = 0;
             int totalReorderNeeded = 0;
 
-            foreach (var report in filteredReports.OrderBy(r => r.ProductName))
+            foreach (var report in filteredReports)
             {
                 // Create a detail row for each product
-                var row = _detailTable.Rows.Add(CreateDetailRow(new[]
+                detailTable.Rows.Add(CreateDetailRow(new[]
                 {
                     report.ProductName,
                     report.CurrentStock.ToString(),
@@ -213,10 +243,6 @@ namespace MMNextPOS.WinForms.Reports
             if (_totalReorderLabel != null)
                 _totalReorderLabel.Text = $"Products Needing Reorder: {totalReorderNeeded}";
 
-            // Generate report bytes
-            using var stream = new MemoryStream();
-            this.ExportToPdf(stream);
-            return stream.ToArray();
         }
     }
 }

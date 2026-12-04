@@ -56,7 +56,7 @@ namespace MMNextPOS.Application.Services
         public async Task<LicenseInfo> AddAsync(LicenseInfo entity, CancellationToken cancellationToken = default)
         {
             var result = await _repo.AddAsync(entity, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(LicenseInfo), result.Id, "Create", null, result, 1, "System", $"Created license {result.LicenseKey}", cancellationToken).ConfigureAwait(false);
+            await _auditService.LogAsync(nameof(LicenseInfo), result.Id, "Create", null, result, 1, "System", $"Created license record {result.Id}", cancellationToken).ConfigureAwait(false);
             return result;
         }
 
@@ -64,14 +64,14 @@ namespace MMNextPOS.Application.Services
         {
             var existing = await _repo.GetByIdAsync(entity.Id, cancellationToken).ConfigureAwait(false);
             await _repo.UpdateAsync(entity, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(LicenseInfo), entity.Id, "Update", existing, entity, 1, "System", $"Updated license {entity.LicenseKey}", cancellationToken).ConfigureAwait(false);
+            await _auditService.LogAsync(nameof(LicenseInfo), entity.Id, "Update", existing, entity, 1, "System", $"Updated license record {entity.Id}", cancellationToken).ConfigureAwait(false);
         }
 
         public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
             var existing = await _repo.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
             await _repo.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(LicenseInfo), id, "Delete", existing, null, 1, "System", $"Deleted license {existing?.LicenseKey ?? id.ToString()}", cancellationToken).ConfigureAwait(false);
+            await _auditService.LogAsync(nameof(LicenseInfo), id, "Delete", existing, null, 1, "System", $"Deleted license record {id}", cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<LicenseInfo> ActivateAsync(LicenseActivationRequest request, CancellationToken cancellationToken = default)
@@ -147,9 +147,17 @@ namespace MMNextPOS.Application.Services
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
-            catch
+            catch (Exception originalFailure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    originalFailure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
 
@@ -161,7 +169,7 @@ namespace MMNextPOS.Application.Services
                 license,
                 userId: 1,
                 userName: "System",
-                description: $"Activated license {license.LicenseKey} on device {fingerprint.Hash}",
+                description: $"Activated license record {license.Id} on device {fingerprint.Hash}",
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return license;

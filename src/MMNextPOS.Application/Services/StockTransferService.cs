@@ -55,6 +55,9 @@ namespace MMNextPOS.Application.Services
                 // Validate stock availability
                 foreach (var detail in details)
                 {
+                    if (detail.Quantity <= 0)
+                        throw new ValidationException($"Transfer quantity for product {detail.ProductId} must be positive.");
+
                     var product = await _productRepo.GetByIdAsync(detail.ProductId, cancellationToken);
                     if (product == null)
                         throw new ValidationException($"Product {detail.ProductId} not found.");
@@ -83,28 +86,43 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return created;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
 
         public async Task<StockTransfer> ReleaseTransferAsync(int transferId, int userId, CancellationToken cancellationToken = default)
         {
-            var transfer = await GetByIdAsync(transferId, cancellationToken);
-            if (transfer == null)
-                throw new KeyNotFoundException($"Transfer {transferId} not found.");
-
-            if (transfer.Status != "Draft")
-                throw new InvalidOperationException($"Cannot release transfer with status {transfer.Status}. Only Draft transfers can be released.");
-
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
             try
             {
+                var transfer = await _transferRepo.GetByIdForUpdateAsync(transferId, cancellationToken);
+                if (transfer == null)
+                    throw new KeyNotFoundException($"Transfer {transferId} not found.");
+
+                if (transfer.Status != "Draft")
+                    throw new InvalidOperationException($"Cannot release transfer with status {transfer.Status}. Only Draft transfers can be released.");
+
                 var details = await _detailRepo.GetAllAsync(cancellationToken);
                 var transferDetails = details.Where(d => d.StockTransferId == transferId).ToList();
+
+                // Validate every line before any stock or movement writes.
+                foreach (var detail in transferDetails)
+                {
+                    if (detail.Quantity <= 0)
+                        throw new ValidationException($"Transfer quantity for product {detail.ProductId} must be positive.");
+                }
 
                 // For each detail, decrement stock at source and create stock movement
                 foreach (var detail in transferDetails)
@@ -138,26 +156,34 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return transfer;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
 
         public async Task<StockTransfer> ReceiveTransferAsync(int transferId, IEnumerable<(int detailId, int receivedQuantity, string? serialNumber)> receivedItems, int receivedByUserId, CancellationToken cancellationToken = default)
         {
-            var transfer = await GetByIdAsync(transferId, cancellationToken);
-            if (transfer == null)
-                throw new KeyNotFoundException($"Transfer {transferId} not found.");
-
-            if (transfer.Status != "InTransit" && transfer.Status != "PartiallyReceived")
-                throw new InvalidOperationException($"Cannot receive transfer with status {transfer.Status}. Only InTransit or PartiallyReceived transfers can be received.");
-
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
             try
             {
+                var transfer = await _transferRepo.GetByIdForUpdateAsync(transferId, cancellationToken);
+                if (transfer == null)
+                    throw new KeyNotFoundException($"Transfer {transferId} not found.");
+
+                if (transfer.Status != "InTransit" && transfer.Status != "PartiallyReceived")
+                    throw new InvalidOperationException($"Cannot receive transfer with status {transfer.Status}. Only InTransit or PartiallyReceived transfers can be received.");
+
                 var details = await _detailRepo.GetAllAsync(cancellationToken);
                 var transferDetails = details.Where(d => d.StockTransferId == transferId).ToList();
 
@@ -215,26 +241,34 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return transfer;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
 
         public async Task<StockTransfer> CancelTransferAsync(int transferId, int userId, string? reason, CancellationToken cancellationToken = default)
         {
-            var transfer = await GetByIdAsync(transferId, cancellationToken);
-            if (transfer == null)
-                throw new KeyNotFoundException($"Transfer {transferId} not found.");
-
-            if (transfer.Status == "Received" || transfer.Status == "Cancelled")
-                throw new InvalidOperationException($"Cannot cancel transfer with status {transfer.Status}.");
-
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
             try
             {
+                var transfer = await _transferRepo.GetByIdForUpdateAsync(transferId, cancellationToken);
+                if (transfer == null)
+                    throw new KeyNotFoundException($"Transfer {transferId} not found.");
+
+                if (transfer.Status == "Received" || transfer.Status == "Cancelled")
+                    throw new InvalidOperationException($"Cannot cancel transfer with status {transfer.Status}.");
+
                 var details = await _detailRepo.GetAllAsync(cancellationToken);
                 var transferDetails = details.Where(d => d.StockTransferId == transferId).ToList();
 
@@ -243,20 +277,20 @@ namespace MMNextPOS.Application.Services
                 {
                     foreach (var detail in transferDetails)
                     {
-                        // Reverse the shipment (decremented from source)
-                        if (detail.ReceivedQuantity.HasValue && detail.ReceivedQuantity > 0)
-                        {
-                            var product = await _productRepo.GetByIdAsync(detail.ProductId, cancellationToken);
-                            if (product != null)
-                            {
-                                // Increment back the received amount at destination
-                                var success = await _productRepo.TryDecrementStockAsync(detail.ProductId, detail.ReceivedQuantity.Value, userId, $"Cancel Transfer {transfer.TransferNo}", cancellationToken);
-                                if (!success)
-                                {
-                                    // If decrement fails, try to log but don't fail the cancel
-                                }
-                            }
-                        }
+                        var quantityToRestore = detail.Quantity - detail.ReceivedQuantity.GetValueOrDefault();
+                        if (quantityToRestore <= 0)
+                            continue;
+
+                        var product = await _productRepo.GetByIdAsync(detail.ProductId, cancellationToken);
+                        if (product == null)
+                            throw new ValidationException($"Product {detail.ProductId} not found while restoring cancelled transfer stock.");
+
+                        // Release decremented the full line; receipt already added back the received part.
+                        var restored = await _productRepo.TryIncrementStockAsync(
+                            detail.ProductId, quantityToRestore, userId,
+                            $"Cancel Transfer {transfer.TransferNo}", cancellationToken);
+                        if (!restored)
+                            throw new ValidationException($"Failed to restore stock for product {product.Name} while cancelling transfer {transfer.TransferNo}.");
                     }
                 }
 
@@ -272,9 +306,17 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return transfer;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }

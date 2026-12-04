@@ -40,43 +40,63 @@ namespace MMNextPOS.Application.Tests
             };
         }
 
-        private static Mock<IJournalVoucherRepository> MockVoucherRepo(JournalVoucher? existing = null)
+        private static Mock<IJournalVoucherRepository> MockVoucherRepo(
+            JournalVoucher? existing = null,
+            CancellationToken cancellationToken = default)
         {
             var repo = new Mock<IJournalVoucherRepository>();
-            repo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), Ct))
+            repo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), cancellationToken))
                 .ReturnsAsync(existing);
-            repo.Setup(r => r.AddAsync(It.IsAny<JournalVoucher>(), Ct))
+            repo.Setup(r => r.AddAsync(It.IsAny<JournalVoucher>(), cancellationToken))
                 .Returns((JournalVoucher v, CancellationToken _) =>
                 {
                     v.Id = 42;
                     return Task.FromResult(v);
                 });
-            repo.Setup(r => r.UpdateAsync(It.IsAny<JournalVoucher>(), Ct))
+            repo.Setup(r => r.UpdateAsync(It.IsAny<JournalVoucher>(), cancellationToken))
                 .Returns(Task.CompletedTask);
-            repo.Setup(r => r.DeleteAsync(It.IsAny<int>(), Ct))
+            repo.Setup(r => r.DeleteAsync(It.IsAny<int>(), cancellationToken))
                 .Returns(Task.CompletedTask);
             return repo;
         }
 
-        private static Mock<IJournalVoucherDetailRepository> MockDetailRepo()
+        private static Mock<IJournalVoucherDetailRepository> MockDetailRepo(
+            CancellationToken cancellationToken = default)
         {
             var repo = new Mock<IJournalVoucherDetailRepository>();
-            repo.Setup(r => r.AddAsync(It.IsAny<JournalVoucherDetail>(), Ct))
+            repo.Setup(r => r.AddAsync(It.IsAny<JournalVoucherDetail>(), cancellationToken))
                 .Returns((JournalVoucherDetail d, CancellationToken _) => Task.FromResult(d));
-            repo.Setup(r => r.DeleteAsync(It.IsAny<int>(), Ct))
+            repo.Setup(r => r.DeleteAsync(It.IsAny<int>(), cancellationToken))
                 .Returns(Task.CompletedTask);
-            repo.Setup(r => r.GetByVoucherIdAsync(It.IsAny<int>(), Ct))
+            repo.Setup(r => r.GetByVoucherIdAsync(It.IsAny<int>(), cancellationToken))
                 .ReturnsAsync(new List<JournalVoucherDetail>());
             return repo;
         }
 
-        private static Mock<IUnitOfWork> MockUnitOfWork()
+        private static Mock<IUnitOfWork> MockUnitOfWork(CancellationToken cancellationToken = default)
         {
             var uow = new Mock<IUnitOfWork>();
-            uow.Setup(u => u.BeginTransactionAsync(Ct)).Returns(Task.CompletedTask);
-            uow.Setup(u => u.CommitAsync(Ct)).Returns(Task.CompletedTask);
-            uow.Setup(u => u.RollbackAsync(Ct)).Returns(Task.CompletedTask);
+            uow.Setup(u => u.BeginTransactionAsync(cancellationToken)).Returns(Task.CompletedTask);
+            uow.Setup(u => u.CommitAsync(cancellationToken)).Returns(Task.CompletedTask);
+            uow.Setup(u => u.RollbackAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
             return uow;
+        }
+
+        private static void SetupCancelledTransactionAndFailingRollback(
+            Mock<IUnitOfWork> unitOfWork,
+            CancellationTokenSource cancellationSource,
+            Exception rollbackFailure,
+            Action<CancellationToken> captureRollbackToken)
+        {
+            unitOfWork.Setup(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>()))
+                .Callback<CancellationToken>(_ => cancellationSource.Cancel())
+                .Returns(Task.CompletedTask);
+            unitOfWork.Setup(u => u.RollbackAsync(It.IsAny<CancellationToken>()))
+                .Returns((CancellationToken token) =>
+                {
+                    captureRollbackToken(token);
+                    return Task.FromException(rollbackFailure);
+                });
         }
 
         private static Mock<IInvoiceNumberGenerator> MockNumberGenerator(string nextNo = "JV-2026-000001")
@@ -243,6 +263,102 @@ namespace MMNextPOS.Application.Tests
             uow.Verify(u => u.BeginTransactionAsync(Ct), Times.Once);
             uow.Verify(u => u.RollbackAsync(Ct), Times.Once);
             uow.Verify(u => u.CommitAsync(Ct), Times.Never);
+        }
+
+        [Fact]
+        public async Task AddAsync_CancelledRequest_RollsBackWithoutCancellationAndPreservesOriginalFailure()
+        {
+            using var cancellationSource = new CancellationTokenSource();
+            var cancellationToken = cancellationSource.Token;
+            var originalFailure = new OperationCanceledException(cancellationToken);
+            var rollbackFailure = new InvalidOperationException("Rollback failed.");
+            CancellationToken rollbackToken = default;
+
+            var voucherRepo = MockVoucherRepo(cancellationToken: cancellationToken);
+            voucherRepo.Setup(r => r.AddAsync(It.IsAny<JournalVoucher>(), cancellationToken))
+                .ThrowsAsync(originalFailure);
+            var detailRepo = MockDetailRepo(cancellationToken);
+            var audit = new Mock<IAuditService>();
+            var uow = MockUnitOfWork(cancellationToken);
+            SetupCancelledTransactionAndFailingRollback(uow, cancellationSource, rollbackFailure, token => rollbackToken = token);
+            var service = new JournalVoucherService(
+                voucherRepo.Object, detailRepo.Object, audit.Object, uow.Object, MockNumberGenerator().Object);
+
+            var failure = await Assert.ThrowsAsync<OperationCanceledException>(
+                () => service.AddAsync(NewVoucher(), cancellationToken));
+
+            Assert.Same(originalFailure, failure);
+            Assert.True(cancellationSource.IsCancellationRequested);
+            Assert.Equal(CancellationToken.None, rollbackToken);
+            Assert.Same(rollbackFailure, failure.Data["RollbackFailure"]);
+            uow.Verify(u => u.RollbackAsync(CancellationToken.None), Times.Once);
+            uow.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_CancelledRequest_RollsBackWithoutCancellationAndPreservesOriginalFailure()
+        {
+            using var cancellationSource = new CancellationTokenSource();
+            var cancellationToken = cancellationSource.Token;
+            var originalFailure = new OperationCanceledException(cancellationToken);
+            var rollbackFailure = new InvalidOperationException("Rollback failed.");
+            CancellationToken rollbackToken = default;
+            var existing = NewVoucher();
+            existing.Id = 1;
+
+            var voucherRepo = MockVoucherRepo(existing, cancellationToken);
+            voucherRepo.Setup(r => r.UpdateAsync(It.IsAny<JournalVoucher>(), cancellationToken))
+                .ThrowsAsync(originalFailure);
+            var detailRepo = MockDetailRepo(cancellationToken);
+            var audit = new Mock<IAuditService>();
+            var uow = MockUnitOfWork(cancellationToken);
+            SetupCancelledTransactionAndFailingRollback(uow, cancellationSource, rollbackFailure, token => rollbackToken = token);
+            var service = new JournalVoucherService(
+                voucherRepo.Object, detailRepo.Object, audit.Object, uow.Object, MockNumberGenerator().Object);
+            var update = NewVoucher();
+            update.Id = existing.Id;
+
+            var failure = await Assert.ThrowsAsync<OperationCanceledException>(
+                () => service.UpdateAsync(update, cancellationToken));
+
+            Assert.Same(originalFailure, failure);
+            Assert.True(cancellationSource.IsCancellationRequested);
+            Assert.Equal(CancellationToken.None, rollbackToken);
+            Assert.Same(rollbackFailure, failure.Data["RollbackFailure"]);
+            uow.Verify(u => u.RollbackAsync(CancellationToken.None), Times.Once);
+            uow.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_CancelledRequest_RollsBackWithoutCancellationAndPreservesOriginalFailure()
+        {
+            using var cancellationSource = new CancellationTokenSource();
+            var cancellationToken = cancellationSource.Token;
+            var originalFailure = new OperationCanceledException(cancellationToken);
+            var rollbackFailure = new InvalidOperationException("Rollback failed.");
+            CancellationToken rollbackToken = default;
+            var existing = NewVoucher();
+            existing.Id = 1;
+
+            var voucherRepo = MockVoucherRepo(existing, cancellationToken);
+            var detailRepo = MockDetailRepo(cancellationToken);
+            detailRepo.Setup(r => r.GetByVoucherIdAsync(existing.Id, cancellationToken))
+                .ThrowsAsync(originalFailure);
+            var audit = new Mock<IAuditService>();
+            var uow = MockUnitOfWork(cancellationToken);
+            SetupCancelledTransactionAndFailingRollback(uow, cancellationSource, rollbackFailure, token => rollbackToken = token);
+            var service = new JournalVoucherService(
+                voucherRepo.Object, detailRepo.Object, audit.Object, uow.Object, MockNumberGenerator().Object);
+
+            var failure = await Assert.ThrowsAsync<OperationCanceledException>(
+                () => service.DeleteAsync(existing.Id, cancellationToken));
+
+            Assert.Same(originalFailure, failure);
+            Assert.True(cancellationSource.IsCancellationRequested);
+            Assert.Equal(CancellationToken.None, rollbackToken);
+            Assert.Same(rollbackFailure, failure.Data["RollbackFailure"]);
+            uow.Verify(u => u.RollbackAsync(CancellationToken.None), Times.Once);
+            uow.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

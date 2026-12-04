@@ -13,6 +13,7 @@ namespace MMNextPOS.Application.Services
         Task<IReadOnlyList<Payment>> GetAllAsync(CancellationToken cancellationToken = default);
         Task<PagedResult<Payment>> GetPageAsync(int page, int pageSize, CancellationToken cancellationToken = default);
         Task<Payment> AddAsync(Payment payment, CancellationToken cancellationToken = default);
+        Task<Payment> AddInitialSalePaymentAsync(Payment payment, CancellationToken cancellationToken = default);
         Task UpdateAsync(Payment payment, CancellationToken cancellationToken = default);
         Task DeleteAsync(int id, CancellationToken cancellationToken = default);
 

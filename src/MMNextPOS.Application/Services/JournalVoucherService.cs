@@ -130,9 +130,17 @@ namespace MMNextPOS.Application.Services
 
                 return saved;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
@@ -215,9 +223,17 @@ namespace MMNextPOS.Application.Services
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
@@ -254,9 +270,17 @@ namespace MMNextPOS.Application.Services
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }

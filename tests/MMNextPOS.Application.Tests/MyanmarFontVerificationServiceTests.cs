@@ -43,6 +43,11 @@ namespace MMNextPOS.Application.Tests
 
     public class MockAuditService : MMNextPOS.Application.Services.IAuditService
     {
+        public Task LogRequiredAsync(string entityName, int entityId, string action, object? oldValues, object? newValues, int? userId = null, string? userName = null, string? description = null, CancellationToken cancellationToken = default)
+        {
+            return Task.CompletedTask;
+        }
+
         public Task LogAsync(string entityName, int entityId, string action, object? oldValues, object? newValues, int? userId = null, string? userName = null, string? description = null, CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;

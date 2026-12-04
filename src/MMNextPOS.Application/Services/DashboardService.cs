@@ -18,17 +18,26 @@ namespace MMNextPOS.Application.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditService _auditService;
         private readonly ISaleRepository _saleRepository;
+        private readonly IProductRepository _productRepository;
+        private readonly IOutstandingService _outstandingService;
+        private readonly IUserSession _userSession;
 
         public DashboardService(
             IRepository<DashboardWidget> widgetRepo,
             IUnitOfWork unitOfWork,
             IAuditService auditService,
-            ISaleRepository saleRepository)
+            ISaleRepository saleRepository,
+            IProductRepository productRepository,
+            IOutstandingService outstandingService,
+            IUserSession userSession)
         {
             _widgetRepo = widgetRepo ?? throw new ArgumentNullException(nameof(widgetRepo));
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _auditService = auditService ?? throw new ArgumentNullException(nameof(auditService));
             _saleRepository = saleRepository ?? throw new ArgumentNullException(nameof(saleRepository));
+            _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
+            _outstandingService = outstandingService ?? throw new ArgumentNullException(nameof(outstandingService));
+            _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
         }
 
         public async Task<DashboardWidget?> GetWidgetAsync(int id, CancellationToken cancellationToken = default)
@@ -36,15 +45,121 @@ namespace MMNextPOS.Application.Services
             return await _widgetRepo.GetByIdAsync(id, cancellationToken);
         }
 
-        private async Task<object?> GetDataSourceValue(string dataSource, string dataSourceMethod, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Returns recent sales for an authorized scope. Admins may request one location or all locations;
+        /// Managers are always restricted to their assigned positive location.
+        /// </summary>
+        public async Task<IReadOnlyList<Sale>> GetRecentSalesAsync(
+            int maxRecords = 20,
+            int? locationId = null,
+            CancellationToken cancellationToken = default)
         {
-            if (dataSource != "Sales" || dataSourceMethod != "GetTodayTotal")
+            var effectiveLocationId = GetAuthorizedRecentSalesLocation(locationId);
+            var safeMaxRecords = Math.Max(0, maxRecords);
+            if (safeMaxRecords == 0)
             {
-                return null;
+                return Array.Empty<Sale>();
             }
 
-            // Get today's total sales amount.
-            return await _saleRepository.GetTodayTotalAsync(cancellationToken);
+            var sales = await _saleRepository.GetRecentAsync(safeMaxRecords, effectiveLocationId, cancellationToken);
+            return sales.Take(safeMaxRecords).ToList();
+        }
+
+        private int? GetAuthorizedRecentSalesLocation(int? requestedLocationId)
+        {
+            if (!_userSession.IsAuthenticated || _userSession.CurrentUser == null)
+            {
+                throw new UnauthorizedAccessException("Sign in before viewing recent sales.");
+            }
+
+            if (_userSession.Roles.Any(role =>
+                role.IsActive && !role.IsDeleted &&
+                string.Equals(role.Code, "Admin", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (requestedLocationId.HasValue && requestedLocationId.Value <= 0)
+                {
+                    throw new UnauthorizedAccessException("The requested location must be a positive location ID.");
+                }
+
+                return requestedLocationId;
+            }
+
+            if (!_userSession.Roles.Any(role =>
+                role.IsActive && !role.IsDeleted &&
+                string.Equals(role.Code, "Manager", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new UnauthorizedAccessException("Only Admin or Manager users may view recent sales.");
+            }
+
+            var assignedLocationId = _userSession.CurrentUser.LocationId;
+            if (!assignedLocationId.HasValue || assignedLocationId.Value <= 0)
+            {
+                throw new UnauthorizedAccessException("Your account needs an assigned location to view recent sales.");
+            }
+
+            if (requestedLocationId.HasValue && requestedLocationId.Value != assignedLocationId.Value)
+            {
+                throw new UnauthorizedAccessException("Managers may only view recent sales for their assigned location.");
+            }
+
+            return assignedLocationId.Value;
+        }
+
+        private async Task<object?> GetDataSourceValue(string dataSource, string dataSourceMethod, int maxRecords, int? locationId, CancellationToken cancellationToken = default)
+        {
+            if (dataSource == "Sales" && dataSourceMethod == "GetTodayTotal")
+            {
+                // Get today's total sales amount.
+                return await _saleRepository.GetTodayTotalAsync(locationId, cancellationToken);
+            }
+
+            if (dataSource == "Sales" && dataSourceMethod == "GetTopSellingProducts")
+            {
+                var safeMaxRecords = Math.Max(0, maxRecords);
+                if (safeMaxRecords == 0)
+                {
+                    return Array.Empty<TopProductSummary>();
+                }
+
+                // The default widget is configured for Last30Days; use a rolling UTC window and net completed returns.
+                var toDateExclusiveUtc = DateTime.UtcNow;
+                var fromDateInclusiveUtc = toDateExclusiveUtc.AddDays(-30);
+                var products = await _saleRepository.GetTopSellingProductsAsync(
+                    fromDateInclusiveUtc,
+                    toDateExclusiveUtc,
+                    locationId,
+                    safeMaxRecords,
+                    cancellationToken);
+                return products.Take(safeMaxRecords).ToList();
+            }
+
+            if (dataSource == "Sales" && dataSourceMethod == "GetRecentSales")
+            {
+                return await GetRecentSalesAsync(maxRecords, locationId, cancellationToken);
+            }
+
+            if (dataSource == "Inventory" && dataSourceMethod == "GetLowStockItems")
+            {
+                var safeMaxRecords = Math.Max(0, maxRecords);
+                if (safeMaxRecords == 0)
+                {
+                    return Array.Empty<Product>();
+                }
+
+                var products = await _productRepository.GetLowStockProductsAsync(
+                    cancellationToken,
+                    maxRecords: safeMaxRecords);
+                return products.Take(safeMaxRecords).ToList();
+            }
+
+            if (dataSource == "Outstanding" && dataSourceMethod == "GetTotalOutstanding")
+            {
+                // Customer outstanding records have no location attribution; this is the current company-wide signed ledger balance.
+                var outstanding = await _outstandingService.GetAllCustomerOutstandingAsync(cancellationToken);
+                return outstanding.Where(entry => !entry.IsDeleted).Sum(entry => entry.Balance);
+            }
+
+            return null;
         }
 
         public async Task<IReadOnlyList<DashboardWidget>> GetActiveWidgetsAsync(int? userId = null, int? locationId = null, CancellationToken cancellationToken = default)
@@ -63,15 +178,32 @@ namespace MMNextPOS.Application.Services
             var widgetsWithData = new List<DashboardWidget>();
             foreach (var widget in filtered.OrderBy(w => w.DisplayOrder))
             {
-                if (widget.DataSourceMethod == "GetTodayTotal")
+                if ((widget.DataSource == "Sales" && widget.DataSourceMethod == "GetTodayTotal") ||
+                    (widget.DataSource == "Sales" && widget.DataSourceMethod == "GetTopSellingProducts") ||
+                    (widget.DataSource == "Sales" && widget.DataSourceMethod == "GetRecentSales") ||
+                    (widget.DataSource == "Inventory" && widget.DataSourceMethod == "GetLowStockItems") ||
+                    (widget.DataSource == "Outstanding" && widget.DataSourceMethod == "GetTotalOutstanding"))
                 {
-                    widget.Value = await GetDataSourceValue(widget.DataSource, widget.DataSourceMethod, cancellationToken);
+                    var effectiveLocationId = locationId ?? widget.LocationId;
+                    widget.Value = await GetDataSourceValue(widget.DataSource, widget.DataSourceMethod, widget.MaxRecords, effectiveLocationId, cancellationToken);
                 }
 
                 widgetsWithData.Add(widget);
             }
 
             return widgetsWithData;
+        }
+
+        private async Task RollbackPreservingOriginalFailureAsync(Exception failure)
+        {
+            try
+            {
+                await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception rollbackFailure)
+            {
+                failure.Data["RollbackFailure"] = rollbackFailure;
+            }
         }
 
         public async Task<DashboardWidget> CreateWidgetAsync(DashboardWidget widget, int userId, CancellationToken cancellationToken = default)
@@ -98,9 +230,9 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return created;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                await RollbackPreservingOriginalFailureAsync(failure).ConfigureAwait(false);
                 throw;
             }
         }
@@ -142,9 +274,9 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return widget;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                await RollbackPreservingOriginalFailureAsync(failure).ConfigureAwait(false);
                 throw;
             }
         }
@@ -173,9 +305,9 @@ namespace MMNextPOS.Application.Services
 
                 await _unitOfWork.CommitAsync(cancellationToken);
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                await RollbackPreservingOriginalFailureAsync(failure).ConfigureAwait(false);
                 throw;
             }
         }
@@ -199,9 +331,9 @@ namespace MMNextPOS.Application.Services
 
                 await _unitOfWork.CommitAsync(cancellationToken);
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                await RollbackPreservingOriginalFailureAsync(failure).ConfigureAwait(false);
                 throw;
             }
         }
@@ -230,9 +362,9 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return updatedWidgets;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                await RollbackPreservingOriginalFailureAsync(failure).ConfigureAwait(false);
                 throw;
             }
         }

@@ -24,6 +24,15 @@ namespace MMNextPOS.WinForms
         {
         }
 
+        public void AddSummaryButton()
+        {
+            AppendToolbarButton("Expense Summary", (_, _) =>
+            {
+                using var dialog = _serviceProvider.GetRequiredService<ExpenseSummaryForm>();
+                dialog.ShowDialog(this);
+            }, xPosition: 910, width: 150);
+        }
+
         protected override string GetPageTitle() => "Expenses";
 
         protected override void ConfigureColumns(GridView view)

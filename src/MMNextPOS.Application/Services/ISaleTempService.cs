@@ -11,7 +11,14 @@ namespace MMNextPOS.Application.Services
         Task<IReadOnlyList<SaleTemp>> GetAllAsync(CancellationToken cancellationToken = default);
         Task<SaleTemp> AddAsync(SaleTemp saleTemp, CancellationToken cancellationToken = default);
         Task UpdateAsync(SaleTemp saleTemp, CancellationToken cancellationToken = default);
+        Task<SaleTemp> SaveDraftWithDetailsAsync(
+            SaleTemp saleTemp,
+            IReadOnlyCollection<SaleTempDetail> details,
+            CancellationToken cancellationToken = default);
         Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+
+        /// <summary>Deletes a held draft using the caller's already-open Unit-of-Work transaction.</summary>
+        Task DeleteWithinTransactionAsync(int id, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Gets drafts filtered by status (e.g., "Draft", "Finalized", "Voided").

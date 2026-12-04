@@ -140,7 +140,7 @@ namespace MMNextPOS.WinForms
                     return;
                 }
 
-                var expenses = await _expenseService.GetByDateRangeAsync(fromDate, toDate, CancellationToken.None);
+                var expenses = await _expenseService.GetByCalendarDateRangeAsync(fromDate, toDate, CancellationToken.None);
 
                 // Group by month and payment type
                 var grouped = expenses

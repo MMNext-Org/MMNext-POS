@@ -62,6 +62,8 @@ namespace MMNextPOS.Application.Tests
                 .ReturnsAsync((StockTransfer t, CancellationToken _) => { t.Id = 1; return t; });
             _transferRepoMock.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(transfer);
+            _transferRepoMock.Setup(r => r.GetByIdForUpdateAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(transfer);
             _transferRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<StockTransfer> { transfer });
             _detailRepoMock.Setup(r => r.AddAsync(It.IsAny<StockTransferDetail>(), It.IsAny<CancellationToken>()))
@@ -156,6 +158,27 @@ namespace MMNextPOS.Application.Tests
             await Assert.ThrowsAsync<ValidationException>(() => service.CreateTransferAsync(transfer, details, 1));
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public async Task CreateTransferAsync_NonpositiveLineQuantity_ThrowsValidationException(int quantity)
+        {
+            SetupHappyPath();
+            var service = CreateService();
+            var transfer = new StockTransfer { FromLocationId = 1, ToLocationId = 2 };
+            var details = new List<StockTransferDetail>
+            {
+                new() { ProductId = 1, Quantity = quantity, UnitPrice = 10m }
+            };
+
+            await Assert.ThrowsAsync<ValidationException>(() => service.CreateTransferAsync(transfer, details, 1));
+
+            _productRepoMock.Verify(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+            _transferRepoMock.Verify(r => r.AddAsync(It.IsAny<StockTransfer>(), It.IsAny<CancellationToken>()), Times.Never);
+            _detailRepoMock.Verify(r => r.AddAsync(It.IsAny<StockTransferDetail>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
         [Fact]
         public async Task ReleaseTransferAsync_HappyPath_ReleasesTransfer()
         {
@@ -172,6 +195,47 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal("InTransit", result.Status);
             _unitOfWorkMock.Verify(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Once);
             _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+            _stockMovementMock.Verify(s => s.AddTransferOutMovementAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public async Task ReleaseTransferAsync_NonpositiveLineQuantity_ThrowsValidationExceptionBeforeStockOrMovementWrites(int quantity)
+        {
+            SetupHappyPath();
+            _detailRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<StockTransferDetail>
+                {
+                    new() { Id = 1, StockTransferId = 1, ProductId = 1, Quantity = quantity, UnitPrice = 10m, ReceivedQuantity = 0 }
+                });
+            var service = AsDraftStatus(CreateService());
+
+            await Assert.ThrowsAsync<ValidationException>(() => service.ReleaseTransferAsync(1, 1));
+
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _stockMovementMock.Verify(s => s.AddTransferOutMovementAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ReleaseTransferAsync_InvalidQuantityAfterValidLine_ThrowsBeforeAnyStockOrMovementWrites()
+        {
+            SetupHappyPath();
+            _detailRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<StockTransferDetail>
+                {
+                    new() { Id = 1, StockTransferId = 1, ProductId = 1, Quantity = 10, UnitPrice = 10m, ReceivedQuantity = 0 },
+                    new() { Id = 2, StockTransferId = 1, ProductId = 2, Quantity = -1, UnitPrice = 20m, ReceivedQuantity = 0 }
+                });
+            var service = AsDraftStatus(CreateService());
+
+            await Assert.ThrowsAsync<ValidationException>(() => service.ReleaseTransferAsync(1, 1));
+
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _stockMovementMock.Verify(s => s.AddTransferOutMovementAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<decimal>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -265,6 +329,179 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal("Cancelled", result.Status);
             _unitOfWorkMock.Verify(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Once);
             _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Theory]
+        [InlineData("Release", "Draft")]
+        [InlineData("Receive", "InTransit")]
+        [InlineData("Cancel", "InTransit")]
+        public async Task TransferStateTransitions_LockHeaderAfterBeginningTransaction(string operation, string currentStatus)
+        {
+            SetupHappyPath();
+            var callOrder = new List<string>();
+            _unitOfWorkMock.Setup(unit => unit.BeginTransactionAsync(It.IsAny<CancellationToken>()))
+                .Callback<CancellationToken>(_ => callOrder.Add("begin"))
+                .Returns(Task.CompletedTask);
+            _transferRepoMock.Setup(repository => repository.GetByIdForUpdateAsync(1, It.IsAny<CancellationToken>()))
+                .Callback<int, CancellationToken>((_, _) => callOrder.Add("locked-header"))
+                .ReturnsAsync(new StockTransfer
+                {
+                    Id = 1,
+                    TransferNo = "ST-2026-000001",
+                    FromLocationId = 1,
+                    ToLocationId = 2,
+                    TransferDate = DateTime.UtcNow,
+                    Status = currentStatus
+                });
+            _detailRepoMock.Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()))
+                .Callback<CancellationToken>(_ => callOrder.Add("details"))
+                .ReturnsAsync(new List<StockTransferDetail>
+                {
+                    new() { Id = 1, StockTransferId = 1, ProductId = 1, Quantity = 10, UnitPrice = 10m, ReceivedQuantity = 0 },
+                    new() { Id = 2, StockTransferId = 1, ProductId = 2, Quantity = 5, UnitPrice = 20m, ReceivedQuantity = 0 }
+                });
+            var service = CreateService();
+
+            Task<StockTransfer> operationTask = operation switch
+            {
+                "Release" => service.ReleaseTransferAsync(1, 1),
+                "Receive" => service.ReceiveTransferAsync(1, new[] { (1, 1, (string?)null) }, 1),
+                "Cancel" => service.CancelTransferAsync(1, 1, "Concurrent state test"),
+                _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "Unknown transfer operation.")
+            };
+            await operationTask;
+
+            Assert.Equal(new[] { "begin", "locked-header", "details" }, callOrder.Take(3));
+            _transferRepoMock.Verify(repository => repository.GetByIdAsync(1, It.IsAny<CancellationToken>()), Times.Never);
+            _transferRepoMock.Verify(repository => repository.GetByIdForUpdateAsync(1, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Theory]
+        [InlineData("InTransit", 0, 10)]
+        [InlineData("PartiallyReceived", 4, 6)]
+        public async Task CancelTransferAsync_RestoresOnlyUnreceivedReleasedQuantity(string status, int receivedQuantity, int expectedRestoreQuantity)
+        {
+            SetupHappyPath();
+            _detailRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<StockTransferDetail>
+                {
+                    new() { Id = 1, StockTransferId = 1, ProductId = 1, Quantity = 10, UnitPrice = 10m, ReceivedQuantity = receivedQuantity }
+                });
+            var service = AsStatus(CreateService(), status);
+
+            var result = await service.CancelTransferAsync(1, 1, "Cancel transfer");
+
+            Assert.Equal("Cancelled", result.Status);
+            _productRepoMock.Verify(r => r.TryIncrementStockAsync(
+                1, expectedRestoreQuantity, 1, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task CancelTransferAsync_MissingProductForOutstandingQuantity_RollsBackInsteadOfCancelling()
+        {
+            SetupHappyPath();
+            _detailRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<StockTransferDetail>
+                {
+                    new() { Id = 1, StockTransferId = 1, ProductId = 1, Quantity = 10, UnitPrice = 10m, ReceivedQuantity = 0 }
+                });
+            _productRepoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Product?)null);
+            var service = AsStatus(CreateService(), "InTransit");
+
+            await Assert.ThrowsAsync<ValidationException>(() => service.CancelTransferAsync(1, 1, "Cancel transfer"));
+
+            _productRepoMock.Verify(r => r.TryIncrementStockAsync(
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _transferRepoMock.Verify(r => r.UpdateAsync(It.IsAny<StockTransfer>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CancelTransferAsync_FailedStockRestore_RollsBackInsteadOfCancelling()
+        {
+            SetupHappyPath();
+            _detailRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<StockTransferDetail>
+                {
+                    new() { Id = 1, StockTransferId = 1, ProductId = 1, Quantity = 10, UnitPrice = 10m, ReceivedQuantity = 0 }
+                });
+            _productRepoMock.Setup(r => r.TryIncrementStockAsync(
+                    1, 10, 1, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            var service = AsStatus(CreateService(), "InTransit");
+
+            await Assert.ThrowsAsync<ValidationException>(() => service.CancelTransferAsync(1, 1, "Cancel transfer"));
+
+            _productRepoMock.Verify(r => r.TryIncrementStockAsync(
+                1, 10, 1, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            _transferRepoMock.Verify(r => r.UpdateAsync(It.IsAny<StockTransfer>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("Create")]
+        [InlineData("Release")]
+        [InlineData("Receive")]
+        [InlineData("Cancel")]
+        public async Task TransactionalOperation_CancelledRequestAndRollbackFailure_PreservesOriginalFailure(string operationName)
+        {
+            SetupHappyPath();
+            using var cancellationSource = new CancellationTokenSource();
+            var originalFailure = new OperationCanceledException("The request was cancelled.", cancellationSource.Token);
+            var rollbackFailure = new InvalidOperationException("Rollback failed.");
+            CancellationToken rollbackToken = default;
+
+            _unitOfWorkMock.Setup(unit => unit.BeginTransactionAsync(It.IsAny<CancellationToken>()))
+                .Callback<CancellationToken>(_ => cancellationSource.Cancel())
+                .Returns(Task.CompletedTask);
+            _unitOfWorkMock.Setup(unit => unit.RollbackAsync(It.IsAny<CancellationToken>()))
+                .Returns((CancellationToken token) =>
+                {
+                    rollbackToken = token;
+                    return Task.FromException(rollbackFailure);
+                });
+
+            if (operationName == "Create")
+            {
+                _productRepoMock.Setup(repository => repository.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(originalFailure);
+            }
+            else
+            {
+                _detailRepoMock.Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(originalFailure);
+            }
+
+            var service = CreateService();
+            Func<Task> operation = operationName switch
+            {
+                "Create" => () => service.CreateTransferAsync(
+                    new StockTransfer { FromLocationId = 1, ToLocationId = 2 },
+                    new[] { new StockTransferDetail { ProductId = 1, Quantity = 1, UnitPrice = 10m } },
+                    1, cancellationSource.Token),
+                "Release" => () => AsDraftStatus(service).ReleaseTransferAsync(1, 1, cancellationSource.Token),
+                "Receive" => () => AsStatus(service, "InTransit").ReceiveTransferAsync(
+                    1, new[] { (1, 1, (string?)null) }, 1, cancellationSource.Token),
+                "Cancel" => () => AsDraftStatus(service).CancelTransferAsync(
+                    1, 1, "Cancel transfer", cancellationSource.Token),
+                _ => throw new ArgumentOutOfRangeException(nameof(operationName), operationName, "Unknown operation.")
+            };
+
+            var failure = await Assert.ThrowsAsync<OperationCanceledException>(operation);
+
+            Assert.True(cancellationSource.IsCancellationRequested);
+            Assert.Same(originalFailure, failure);
+            Assert.Equal(CancellationToken.None, rollbackToken);
+            Assert.Same(rollbackFailure, failure.Data["RollbackFailure"]);
+            _unitOfWorkMock.Verify(unit => unit.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _unitOfWorkMock.Verify(unit => unit.RollbackAsync(CancellationToken.None), Times.Once);
+            _unitOfWorkMock.Verify(unit => unit.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -380,7 +617,9 @@ namespace MMNextPOS.Application.Tests
         // Helper methods
         private IStockTransferService AsDraftStatus(IStockTransferService service)
         {
-            var transfer = _transferRepoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            _transferRepoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new StockTransfer { Id = 1, Status = "Draft" });
+            _transferRepoMock.Setup(r => r.GetByIdForUpdateAsync(1, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new StockTransfer { Id = 1, Status = "Draft" });
             return service;
         }
@@ -388,6 +627,8 @@ namespace MMNextPOS.Application.Tests
         private IStockTransferService AsStatus(IStockTransferService service, string status)
         {
             _transferRepoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new StockTransfer { Id = 1, Status = status });
+            _transferRepoMock.Setup(r => r.GetByIdForUpdateAsync(1, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new StockTransfer { Id = 1, Status = status });
             return service;
         }

@@ -9,7 +9,7 @@ namespace MMNextPOS.Domain.Models
     {
         public string InvoiceNo { get; set; } = string.Empty;
         public int SaleId { get; set; }
-        public int CustomerId { get; set; }
+        public int? CustomerId { get; set; }
         public DateTime InvoiceDate { get; set; } = DateTime.UtcNow;
         public decimal AmountDue { get; set; }
         public string Status { get; set; } = "Active"; // Active, Paid, Voided

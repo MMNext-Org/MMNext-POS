@@ -17,6 +17,12 @@ namespace MMNextPOS.Infrastructure.Repositories
         Task<bool> ValidateCodeAsync(int userId, string code, CancellationToken ct);
 
         /// <summary>
+        /// Atomically consumes an unexpired code so it cannot be used for another reset.
+        /// Call within the password-update transaction so a failed update restores the code.
+        /// </summary>
+        Task<bool> ConsumeCodeAsync(int userId, string code, CancellationToken ct);
+
+        /// <summary>
         /// Deletes all expired verification codes.
         /// </summary>
         Task DeleteExpiredAsync(CancellationToken ct);

@@ -3,17 +3,16 @@ using System.Threading.Tasks;
 namespace MMNextPOS.Application.Services
 {
     /// <summary>
-    /// Interface for Cloudflare Turnstile verification service.
-    /// Provides server-side verification of Turnstile tokens to protect
-    /// admin forms and API endpoints from bot submissions.
+    /// Client-side abstraction for asking a separately hosted backend to validate a Turnstile token.
+    /// The desktop application must never receive or use the Turnstile secret key.
     /// </summary>
     public interface ITurnstileVerificationService
     {
         /// <summary>
-        /// Verifies a Cloudflare Turnstile token.
+        /// Requests validation of a Cloudflare Turnstile token from the configured HTTPS backend.
         /// </summary>
         /// <param name="token">The Turnstile response token from the client.</param>
-        /// <returns>True if the token is valid, false otherwise.</returns>
+        /// <returns>True only if the backend reports a successful verification.</returns>
         Task<bool> VerifyAsync(string token);
     }
 }

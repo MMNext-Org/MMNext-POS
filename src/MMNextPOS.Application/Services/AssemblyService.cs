@@ -77,9 +77,17 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return created;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
@@ -124,9 +132,17 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return assembly;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
@@ -196,9 +212,17 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return assembly;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }
@@ -253,9 +277,17 @@ namespace MMNextPOS.Application.Services
                 await _unitOfWork.CommitAsync(cancellationToken);
                 return assembly;
             }
-            catch
+            catch (Exception failure)
             {
-                await _unitOfWork.RollbackAsync(cancellationToken);
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
                 throw;
             }
         }

@@ -57,7 +57,7 @@ namespace MMNextPOS.WinForms
             {
                 var entity = new Payment();
                 dialog.SaveEntityData(entity);
-                await _service.AddAsync(entity, CancellationToken);
+                await _service.ProcessPaymentAsync(entity, CancellationToken);
                 await LoadAsync();
             }
         }
@@ -69,7 +69,7 @@ namespace MMNextPOS.WinForms
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 dialog.SaveEntityData(entity);
-                await _service.UpdateAsync(entity, CancellationToken);
+                await _service.ProcessPaymentAsync(entity, CancellationToken);
                 await LoadAsync();
             }
         }

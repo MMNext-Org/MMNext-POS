@@ -65,7 +65,11 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(CreateLabel(_isNew ? "Password *:" : "Password:"), 0, 1);
             _passwordEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100, PasswordChar = '*' } };
             if (!_isNew)
+            {
                 _passwordEdit.Properties.PasswordChar = '\0';
+                _passwordEdit.Properties.NullValuePrompt = "Use Change Password form";
+                _passwordEdit.ReadOnly = true;
+            }
             _passwordEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_passwordEdit, 1, 1);
 
@@ -73,7 +77,11 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(CreateLabel(_isNew ? "Confirm Password *:" : "Confirm Password:"), 0, 2);
             _confirmPasswordEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100, PasswordChar = '*' } };
             if (!_isNew)
+            {
                 _confirmPasswordEdit.Properties.PasswordChar = '\0';
+                _confirmPasswordEdit.Properties.NullValuePrompt = "Use Change Password form";
+                _confirmPasswordEdit.ReadOnly = true;
+            }
             _confirmPasswordEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_confirmPasswordEdit, 1, 2);
 
@@ -151,10 +159,13 @@ namespace MMNextPOS.WinForms
             if (string.IsNullOrWhiteSpace(_fullNameEdit.Text))
                 isValid = false;
 
-            if (_isNew && string.IsNullOrWhiteSpace(_passwordEdit.Text))
+            if (!_isNew && (!string.IsNullOrWhiteSpace(_passwordEdit.Text) ||
+                !string.IsNullOrWhiteSpace(_confirmPasswordEdit.Text)))
                 isValid = false;
-
-            if (_isNew && _passwordEdit.Text != _confirmPasswordEdit.Text)
+            else if (!MMNextPOS.Application.Services.UserPasswordPolicy.IsValidPasswordChange(
+                    _passwordEdit.Text,
+                    _confirmPasswordEdit.Text,
+                    _isNew))
                 isValid = false;
 
             _okButton.Enabled = isValid;
@@ -188,6 +199,24 @@ namespace MMNextPOS.WinForms
         public override void SaveEntityData(object entity)
         {
             var user = (User)entity;
+            if (!_isNew && (!string.IsNullOrWhiteSpace(_passwordEdit.Text) ||
+                !string.IsNullOrWhiteSpace(_confirmPasswordEdit.Text)))
+            {
+                throw new ArgumentException(
+                    "Use a dedicated password-change or reset flow for existing users.",
+                    nameof(entity));
+            }
+
+            if (!MMNextPOS.Application.Services.UserPasswordPolicy.IsValidPasswordChange(
+                    _passwordEdit.Text,
+                    _confirmPasswordEdit.Text,
+                    _isNew))
+            {
+                throw new ArgumentException(
+                    MMNextPOS.Application.Services.UserPasswordPolicy.ChangeValidationMessage,
+                    nameof(entity));
+            }
+
             user.Username = _usernameEdit.Text.Trim();
             user.Email = _emailEdit.Text.Trim();
             user.FullName = _fullNameEdit.Text.Trim();
@@ -196,7 +225,7 @@ namespace MMNextPOS.WinForms
             user.LocationId = _locationLookup.EditValue == null ? null : (int?)_locationLookup.EditValue;
             user.CompanyId = _companyLookup.EditValue == null ? null : (int?)_companyLookup.EditValue;
 
-            if (!string.IsNullOrWhiteSpace(_passwordEdit.Text))
+            if (_isNew && !string.IsNullOrWhiteSpace(_passwordEdit.Text))
             {
                 // Hash the plain-text password before persisting (BCrypt, work factor 12).
                 user.PasswordHash = MMNextPOS.Application.Services.UserService.HashPassword(_passwordEdit.Text);

@@ -21,6 +21,9 @@ namespace MMNextPOS.Infrastructure.Tests
     /// </summary>
     public sealed class MySqlContainerFixture : IAsyncLifetime
     {
+        private const string TestDatabaseUsername = "test";
+        private const string TestRootPassword = "mmnextpos-test-root-only";
+
         public MySqlContainer? Container { get; private set; }
         public IConfiguration Configuration { get; private set; } = null!;
         public IServiceProvider ServiceProvider { get; private set; } = null!;
@@ -42,12 +45,16 @@ namespace MMNextPOS.Infrastructure.Tests
             }
             else
             {
-                // Fallback: spin up local Testcontainers MySQL
+                // Failure-injection tests create triggers as the database-scoped test user.
+                // Keep that user unprivileged; this trust setting applies only to this disposable container.
                 Container = new MySqlBuilder()
                     .WithDatabase("mmnextpos_migration_test")
-                    .WithUsername("test")
+                    .WithUsername(TestDatabaseUsername)
                     .WithPassword("test")
                     .WithImage("mysql:8.0")
+                    .WithCommand("--log-bin-trust-function-creators=1")
+                    .WithEnvironment("MYSQL_ROOT_PASSWORD", TestRootPassword)
+                    .WithEnvironment("MYSQL_ROOT_HOST", "%")
                     .WithCleanUp(true)
                     .Build();
                 await Container.StartAsync();
@@ -58,6 +65,8 @@ namespace MMNextPOS.Infrastructure.Tests
                 {
                     ConnectionString += ";Allow User Variables=true";
                 }
+
+                await GrantDataLocksReadToTestUserAsync(ConnectionString);
             }
 
             Configuration = new ConfigurationBuilder()
@@ -73,6 +82,26 @@ namespace MMNextPOS.Infrastructure.Tests
             services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information));
             services.AddApplication(Configuration);
             ServiceProvider = services.BuildServiceProvider();
+        }
+
+        private static async Task GrantDataLocksReadToTestUserAsync(string connectionString)
+        {
+            // The test user's normal grants are limited to the disposable test database.
+            // Grant only the table needed by the deterministic lock-wait race assertion.
+            var rootConnectionString = new MySqlConnector.MySqlConnectionStringBuilder(connectionString)
+            {
+                UserID = "root",
+                Password = TestRootPassword
+            }.ConnectionString;
+
+            await using var conn = new MySqlConnector.MySqlConnection(rootConnectionString);
+            await conn.OpenAsync();
+            await conn.ExecuteAsync(
+                $"GRANT SELECT ON performance_schema.data_locks TO '{TestDatabaseUsername}'@'%'");
+
+            await using var testUserConnection = new MySqlConnector.MySqlConnection(connectionString);
+            await testUserConnection.OpenAsync();
+            await testUserConnection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM performance_schema.data_locks");
         }
 
         public async Task DisposeAsync()

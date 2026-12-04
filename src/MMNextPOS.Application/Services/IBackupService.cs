@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,6 +21,15 @@ namespace MMNextPOS.Application.Services
         Task<IReadOnlyList<BackupResult>> GetBackupHistoryAsync(int backupSettingId, int limit = 50, CancellationToken cancellationToken = default);
 
         // Restore
-        Task<bool> RestoreAsync(int backupSettingId, DateTime? restorePoint = null, CancellationToken cancellationToken = default);
+        Task<BackupRestoreResult> RestoreAsync(int backupSettingId, DateTime? restorePoint = null, CancellationToken cancellationToken = default);
+    }
+
+    public sealed class BackupRestoreResult
+    {
+        public bool DataCommitted { get; init; }
+        public int TableCount { get; init; }
+        public long RowCount { get; init; }
+        public string? ErrorMessage { get; init; }
+        public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
     }
 }

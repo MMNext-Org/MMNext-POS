@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,9 +18,13 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public partial class SaleTempsListPage : ListPage<SaleTemp, ISaleTempService>
     {
+        private readonly SimpleButton _viewDraftButton;
+
         public SaleTempsListPage(ISaleTempService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
         {
+            _viewDraftButton = AppendToolbarButton("View Draft", (s, e) => ViewSelectedDraft(), xPosition: 910, width: 100);
+            _viewDraftButton.Enabled = false;
         }
 
         protected override string GetPageTitle() => "Sale Temporaries (Drafts)";
@@ -71,6 +74,27 @@ namespace MMNextPOS.WinForms
                 await _service.UpdateAsync(entity, CancellationToken);
                 await LoadAsync();
             }
+        }
+
+        protected override void OnFocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
+        {
+            base.OnFocusedRowChanged(sender, e);
+            _viewDraftButton.Enabled = _gridView.GetFocusedRow() is SaleTemp;
+        }
+
+        private void ViewSelectedDraft()
+        {
+            if (_gridView.GetFocusedRow() is not SaleTemp draft)
+            {
+                ShowInfo("Select a sale draft to view.");
+                return;
+            }
+
+            using var dialog = new LiveSaleForm(
+                draft,
+                _serviceProvider.GetRequiredService<ISaleTempDetailService>(),
+                _serviceProvider.GetRequiredService<IProductService>());
+            dialog.ShowDialog(this);
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)

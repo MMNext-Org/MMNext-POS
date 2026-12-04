@@ -7,6 +7,7 @@ using DevExpress.Drawing.Printing;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.Json;
 using DevExpress.XtraReports.UI;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -27,14 +28,15 @@ namespace MMNextPOS.WinForms.Reports
         private XRLabel _totalAmountLabel = null!;
         private XRLabel _avgSaleLabel = null!;
 
+        private readonly ISalesReportService _salesReportService;
         private List<Sale> _sales = new();
 
         public SaleHistoryReport(
-            ISalesService salesService,
+            ISalesReportService salesReportService,
             IProductService productService,
             ICustomerService customerService)
         {
-            _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
+            _salesReportService = salesReportService ?? throw new ArgumentNullException(nameof(salesReportService));
             _productService = productService ?? throw new ArgumentNullException(nameof(productService));
             _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
 
@@ -91,8 +93,8 @@ namespace MMNextPOS.WinForms.Reports
                 Font = new Font("Segoe UI", 9)
             };
 
-            _periodLabel = new XRLabel { Text = "Period: ", Font = new Font("Segoe UI", 9) };
-            _filterLabel = new XRLabel { Text = "Filter: All Sales", Font = new Font("Segoe UI", 9) };
+            _periodLabel = new XRLabel { Name = "SalesHistoryPeriodLabel", Text = "Period: ", Font = new Font("Segoe UI", 9) };
+            _filterLabel = new XRLabel { Name = "SalesHistoryFilterLabel", Text = "Filter: All Sales", Font = new Font("Segoe UI", 9) };
 
             paramTable.Rows.Add(CreateInfoRow("Period:", _periodLabel));
             paramTable.Rows.Add(CreateInfoRow("Filter:", _filterLabel));
@@ -105,6 +107,7 @@ namespace MMNextPOS.WinForms.Reports
         {
             _detailTable = new XRTable
             {
+                Name = "SalesHistoryDetailTable",
                 LocationF = new PointF(0, 0),
                 SizeF = new SizeF(727, 25),
                 Font = new Font("Segoe UI", 9)
@@ -137,13 +140,13 @@ namespace MMNextPOS.WinForms.Reports
                 Font = new Font("Segoe UI", 9)
             };
 
-            _totalSalesLabel = new XRLabel { Text = "Total Transactions: ", Font = new Font("Segoe UI", 9) };
-            _totalAmountLabel = new XRLabel { Text = "Total Amount: ", Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            _avgSaleLabel = new XRLabel { Text = "Average Sale: ", Font = new Font("Segoe UI", 9) };
+            _totalSalesLabel = new XRLabel { Name = "SalesHistoryTotalTransactionsLabel", Text = "Total Transactions: ", Font = new Font("Segoe UI", 9) };
+            _totalAmountLabel = new XRLabel { Name = "SalesHistoryPostedRevenueLabel", Text = "Posted Sales Revenue: ", Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            _avgSaleLabel = new XRLabel { Name = "SalesHistoryAveragePostedSaleLabel", Text = "Average Posted Sale: ", Font = new Font("Segoe UI", 9) };
 
             summaryTable.Rows.Add(CreateInfoRow("Total Transactions:", _totalSalesLabel));
-            summaryTable.Rows.Add(CreateInfoRow("Total Amount:", _totalAmountLabel));
-            summaryTable.Rows.Add(CreateTotalRow("Average Sale:", _avgSaleLabel));
+            summaryTable.Rows.Add(CreateInfoRow("Posted Sales Revenue:", _totalAmountLabel));
+            summaryTable.Rows.Add(CreateTotalRow("Average Posted Sale:", _avgSaleLabel));
 
             band.Controls.Add(summaryTable);
         }
@@ -184,28 +187,43 @@ namespace MMNextPOS.WinForms.Reports
             int? locationId = null,
             CancellationToken cancellationToken = default)
         {
-            _sales = (await _salesService!.GetAllAsync(fromDate, toDate, customerId, status, locationId, cancellationToken) ?? new List<Sale>()).ToList()!;
-
-            // Re-apply the inclusive date range and customer filters defensively.
-            _sales = _sales.Where(s => s.SaleDate >= fromDate && s.SaleDate < toDate.Date.AddDays(1)).ToList();
-
-            if (customerId.HasValue)
-                _sales = _sales.Where(s => s.CustomerId == customerId.Value).ToList();
+            var reportBytes = await _salesReportService
+                .GenerateSalesHistoryReportAsync(customerId, fromDate, toDate, status, locationId, cancellationToken);
+            using var report = JsonDocument.Parse(reportBytes);
+            var reportData = report.RootElement;
+            _sales = reportData.GetProperty("Sales")
+                .EnumerateArray()
+                .Select(row => new Sale
+                {
+                    Id = row.GetProperty("SaleId").GetInt32(),
+                    InvoiceNo = row.GetProperty("InvoiceNo").GetString(),
+                    SaleDate = row.GetProperty("SaleDate").GetDateTime(),
+                    CustomerId = row.GetProperty("CustomerId").ValueKind == JsonValueKind.Null
+                        ? null
+                        : row.GetProperty("CustomerId").GetInt32(),
+                    TotalAmount = row.GetProperty("TotalAmount").GetDecimal(),
+                    Status = row.GetProperty("Status").GetString()
+                })
+                .ToList();
 
             // Update header
-            _periodLabel.Text = $"Period: {FormatDate(fromDate)} to {FormatDate(toDate)}";
+            var reportFromDate = reportData.GetProperty("FromDate").GetDateTime();
+            var reportToDate = reportData.GetProperty("ToDate").GetDateTime();
+            _periodLabel.Text = $"Period: {FormatDate(reportFromDate)} to {FormatDate(reportToDate)} UTC";
             var filters = new List<string>();
             if (customerId.HasValue) filters.Add($"Customer ID: {customerId.Value}");
-            _filterLabel.Text = $"Filter: {(filters.Any() ? string.Join(", ", filters) : "All Sales")}";
+            if (!string.IsNullOrWhiteSpace(status)) filters.Add($"Status: {status}");
+            if (locationId.HasValue) filters.Add($"Location ID: {locationId.Value}");
+            _filterLabel.Text = $"Filter: {(filters.Any() ? string.Join(", ", filters) : "All Sales")}; maximum 50 listed rows";
 
             // Populate detail rows
             foreach (var sale in _sales.OrderBy(s => s.SaleDate))
             {
-                var customer = sale.CustomerId > 0 ? await _customerService!.GetByIdAsync(sale.CustomerId, cancellationToken) : null;
+                var customer = sale.CustomerId is > 0 ? await _customerService!.GetByIdAsync(sale.CustomerId.Value, cancellationToken) : null;
                 var row = CreateDetailRow(new[]
                 {
                     FormatDateTime(sale.SaleDate),
-                    $"INV-{sale.Id:D6}",
+                    string.IsNullOrWhiteSpace(sale.InvoiceNo) ? $"Sale #{sale.Id}" : sale.InvoiceNo,
                     customer?.Name ?? "Walk-in",
                     "N/A", // Would need item count
                     "N/A", // Payment method not yet tracked on Sale model
@@ -216,10 +234,12 @@ namespace MMNextPOS.WinForms.Reports
             }
 
             // Update footer
-            _totalSalesLabel.Text = $"Total Transactions: {_sales.Count}";
-            var totalAmount = _sales.Sum(s => s.TotalAmount);
-            _totalAmountLabel.Text = $"Total Amount: {FormatCurrency(totalAmount)}";
-            _avgSaleLabel.Text = $"Average Sale: {FormatCurrency(_sales.Any() ? totalAmount / _sales.Count : 0)}";
+            var totalSales = reportData.GetProperty("TotalSales").GetInt32();
+            var postedSalesCount = reportData.GetProperty("PostedSalesCount").GetInt32();
+            var totalRevenue = reportData.GetProperty("TotalRevenue").GetDecimal();
+            _totalSalesLabel.Text = $"Total Transactions: {totalSales}";
+            _totalAmountLabel.Text = FormatCurrency(totalRevenue);
+            _avgSaleLabel.Text = FormatCurrency(postedSalesCount == 0 ? 0m : totalRevenue / postedSalesCount);
         }
 
         public async Task<byte[]> GenerateSaleHistoryAsync(

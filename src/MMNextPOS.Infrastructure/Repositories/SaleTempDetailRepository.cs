@@ -21,7 +21,8 @@ namespace MMNextPOS.Infrastructure.Repositories
         public async Task<IReadOnlyList<SaleTempDetail>> GetBySaleTempIdAsync(int saleTempId, CancellationToken cancellationToken = default)
         {
             const string sql = @"SELECT * FROM SaleTempDetails WHERE SaleTempId = @SaleTempId AND IsDeleted = 0";
-            var result = await Connection.QueryAsync<SaleTempDetail>(sql, new { SaleTempId = saleTempId }, Transaction).ConfigureAwait(false);
+            var result = await Connection.QueryAsync<SaleTempDetail>(new CommandDefinition(
+                sql, new { SaleTempId = saleTempId }, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
             return result.AsList();
         }
 
@@ -29,8 +30,9 @@ namespace MMNextPOS.Infrastructure.Repositories
         public async Task DeleteBySaleTempIdAsync(int saleTempId, CancellationToken cancellationToken = default)
         {
             // Soft delete all details for a SaleTemp
-            var sql = @"UPDATE SaleTempDetails SET IsDeleted = 1 WHERE SaleTempId = @SaleTempId";
-            await Connection.ExecuteAsync(sql, new { SaleTempId = saleTempId }, Transaction).ConfigureAwait(false);
+            const string sql = @"UPDATE SaleTempDetails SET IsDeleted = 1 WHERE SaleTempId = @SaleTempId AND IsDeleted = 0";
+            await Connection.ExecuteAsync(new CommandDefinition(
+                sql, new { SaleTempId = saleTempId }, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
     }
 }

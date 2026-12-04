@@ -1,15 +1,27 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
+using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
 {
     public partial class PaymentEditForm : EditFormBase
     {
+        private readonly ISalesService _salesService;
+        private readonly IPurchaseService _purchaseService;
+        private readonly ICustomerService _customerService;
+        private readonly ISupplierService _supplierService;
+        private IReadOnlyList<Sale> _sales = Array.Empty<Sale>();
+        private IReadOnlyList<Purchase> _purchases = Array.Empty<Purchase>();
         private Payment _payment = null!;
         private bool _isNew = true;
+        private bool _referenceDataLoaded;
 
         private TextEdit _paymentNoEdit = null!;
         private LookUpEdit _paymentTypeLookup = null!;
@@ -27,15 +39,22 @@ namespace MMNextPOS.WinForms
         private MemoEdit _notesEdit = null!;
         private ComboBoxEdit _statusCombo = null!;
 
-        public PaymentEditForm() : this(new Payment()) { }
-
-        public PaymentEditForm(Payment payment)
+        public PaymentEditForm(
+            ISalesService salesService,
+            IPurchaseService purchaseService,
+            ICustomerService customerService,
+            ISupplierService supplierService)
         {
-            _payment = payment ?? new Payment();
+            _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
+            _purchaseService = purchaseService ?? throw new ArgumentNullException(nameof(purchaseService));
+            _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
+            _supplierService = supplierService ?? throw new ArgumentNullException(nameof(supplierService));
+            _payment = new Payment { PaymentDate = DateTime.Today, PaymentType = "Customer" };
             _isNew = _payment.Id == 0;
 
             InitializeComponent();
             LoadEntityData(_payment);
+            Shown += async (_, _) => await RunAsync(LoadReferenceDataAsync);
         }
 
         private void InitializeComponent()
@@ -175,6 +194,7 @@ namespace MMNextPOS.WinForms
                     SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
                 }
             };
+            _saleLookup.EditValueChanged += (_, _) => ApplySelectedSaleCustomer();
             mainLayout.Controls.Add(_saleLookup, 1, 9);
 
             // Linked Purchase
@@ -193,6 +213,7 @@ namespace MMNextPOS.WinForms
                     SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
                 }
             };
+            _purchaseLookup.EditValueChanged += (_, _) => ApplySelectedPurchaseSupplier();
             mainLayout.Controls.Add(_purchaseLookup, 1, 10);
 
             // Customer
@@ -262,7 +283,7 @@ namespace MMNextPOS.WinForms
 
         protected override bool ValidateForm()
         {
-            bool isValid = true;
+            bool isValid = _referenceDataLoaded;
 
             if (string.IsNullOrWhiteSpace(_paymentNoEdit.Text))
                 isValid = false;
@@ -286,13 +307,18 @@ namespace MMNextPOS.WinForms
         public override void LoadEntityData(object entity)
         {
             var payment = (Payment)entity;
+            _payment = payment;
+            _isNew = payment.Id == 0;
+            Text = _isNew ? "New Payment" : $"Edit Payment - {payment.PaymentNo}";
             _paymentNoEdit.Text = payment.PaymentNo;
 
-            // Set payment type based on whether customer or supplier is selected
-            if (payment.SupplierId > 0)
+            // A linked purchase is a supplier payment; a linked sale is a customer payment.
+            if (payment.SupplierId.GetValueOrDefault() > 0 || payment.PurchaseId.GetValueOrDefault() > 0)
                 _paymentTypeLookup.EditValue = "Supplier";
-            else if (payment.CustomerId > 0)
+            else if (payment.CustomerId.GetValueOrDefault() > 0 || payment.SaleId.GetValueOrDefault() > 0)
                 _paymentTypeLookup.EditValue = "Customer";
+            else
+                _paymentTypeLookup.EditValue = payment.PaymentType == "Supplier" ? "Supplier" : "Customer";
 
             _paymentDateEdit.EditValue = payment.PaymentDate;
             _methodLookup.EditValue = payment.Method;
@@ -306,11 +332,11 @@ namespace MMNextPOS.WinForms
 
             if (payment.SaleId.HasValue)
                 _saleLookup.EditValue = payment.SaleId.Value;
-            else if (payment.PurchaseId.HasValue)
+            if (payment.PurchaseId.HasValue)
                 _purchaseLookup.EditValue = payment.PurchaseId.Value;
-            else if (payment.CustomerId > 0)
+            if (payment.CustomerId > 0)
                 _customerLookup.EditValue = payment.CustomerId.Value;
-            else if (payment.SupplierId > 0)
+            if (payment.SupplierId > 0)
                 _supplierLookup.EditValue = payment.SupplierId.Value;
 
             _notesEdit.Text = string.IsNullOrWhiteSpace(payment.Notes) ? null : payment.Notes.Trim();
@@ -324,16 +350,31 @@ namespace MMNextPOS.WinForms
             var payment = (Payment)entity;
             payment.PaymentNo = _paymentNoEdit.Text.Trim();
             var paymentType = _paymentTypeLookup.EditValue?.ToString();
-            // Determine supplier/customer based on payment type
+            payment.PaymentType = paymentType == "Supplier" ? "Supplier" : "Customer";
+            var selectedSaleId = GetSelectedId(_saleLookup);
+            var selectedPurchaseId = GetSelectedId(_purchaseLookup);
+
+            // Empty selectors map to null, not ID 0. A sale/purchase link supplies its
+            // owning account when the user has not separately selected one.
             if (paymentType == "Supplier")
             {
-                payment.SupplierId = _supplierLookup.EditValue == null ? 0 : Convert.ToInt32(_supplierLookup.EditValue);
+                var selectedPurchase = selectedPurchaseId.HasValue
+                    ? _purchases.FirstOrDefault(purchase => purchase.Id == selectedPurchaseId.Value)
+                    : null;
+                payment.SupplierId = selectedPurchase?.SupplierId ?? GetSelectedId(_supplierLookup);
                 payment.CustomerId = null;
+                payment.PurchaseId = selectedPurchaseId;
+                payment.SaleId = null;
             }
             else
             {
-                payment.CustomerId = _customerLookup.EditValue == null ? 0 : Convert.ToInt32(_customerLookup.EditValue);
+                var selectedSale = selectedSaleId.HasValue
+                    ? _sales.FirstOrDefault(sale => sale.Id == selectedSaleId.Value)
+                    : null;
+                payment.CustomerId = selectedSale?.CustomerId ?? GetSelectedId(_customerLookup);
                 payment.SupplierId = null;
+                payment.SaleId = selectedSaleId;
+                payment.PurchaseId = null;
             }
             payment.PaymentDate = _paymentDateEdit.DateTime;
             payment.Method = _methodLookup.EditValue?.ToString() ?? "Cash";
@@ -344,20 +385,75 @@ namespace MMNextPOS.WinForms
             payment.ChequeDate = _chequeDateEdit.DateTime;
             payment.Notes = string.IsNullOrWhiteSpace(_notesEdit.Text) ? null : _notesEdit.Text.Trim();
             payment.Status = _statusCombo.EditValue?.ToString() ?? "Cleared";
+        }
 
-            // Clear linked entities not selected
-            if (paymentType == "Supplier")
+        private async Task LoadReferenceDataAsync(CancellationToken cancellationToken)
+        {
+            var salesTask = _salesService.GetAllAsync(cancellationToken: cancellationToken);
+            var purchasesTask = _purchaseService.GetAllAsync(cancellationToken);
+            var customersTask = _customerService.GetAllAsync(cancellationToken);
+            var suppliersTask = _supplierService.GetAllAsync(cancellationToken);
+            await Task.WhenAll(salesTask, purchasesTask, customersTask, suppliersTask);
+
+            _sales = (await salesTask)
+                .Where(sale => IsPaymentEligibleSale(sale) || sale.Id == _payment.SaleId)
+                .OrderByDescending(sale => sale.SaleDate)
+                .ThenByDescending(sale => sale.Id)
+                .ToList();
+            _purchases = (await purchasesTask).ToList();
+            _saleLookup.Properties.DataSource = _sales;
+            _purchaseLookup.Properties.DataSource = _purchases;
+            _customerLookup.Properties.DataSource = await customersTask;
+            _supplierLookup.Properties.DataSource = await suppliersTask;
+
+            // Reapply selected values after binding so edits retain their current links.
+            _saleLookup.EditValue = _payment.SaleId;
+            _purchaseLookup.EditValue = _payment.PurchaseId;
+            _customerLookup.EditValue = _payment.CustomerId;
+            _supplierLookup.EditValue = _payment.SupplierId;
+            ApplySelectedSaleCustomer();
+            ApplySelectedPurchaseSupplier();
+
+            _referenceDataLoaded = true;
+            ValidateForm();
+        }
+
+        private void ApplySelectedSaleCustomer()
+        {
+            var saleId = GetSelectedId(_saleLookup);
+            var sale = saleId.HasValue ? _sales.FirstOrDefault(item => item.Id == saleId.Value) : null;
+            if (sale?.CustomerId is > 0)
             {
-                payment.PurchaseId = _purchaseLookup.EditValue == null ? (int?)null : Convert.ToInt32(_purchaseLookup.EditValue);
-                payment.SaleId = null;
-                payment.CustomerId = null;
+                _paymentTypeLookup.EditValue = "Customer";
+                _customerLookup.EditValue = sale.CustomerId.Value;
             }
-            else
+        }
+
+        private void ApplySelectedPurchaseSupplier()
+        {
+            var purchaseId = GetSelectedId(_purchaseLookup);
+            var purchase = purchaseId.HasValue ? _purchases.FirstOrDefault(item => item.Id == purchaseId.Value) : null;
+            if (purchase?.SupplierId is > 0)
             {
-                payment.SaleId = _saleLookup.EditValue == null ? (int?)null : Convert.ToInt32(_saleLookup.EditValue);
-                payment.PurchaseId = null;
-                payment.SupplierId = null;
+                _paymentTypeLookup.EditValue = "Supplier";
+                _supplierLookup.EditValue = purchase.SupplierId.Value;
             }
+        }
+
+        private static int? GetSelectedId(LookUpEdit lookup)
+        {
+            if (lookup.EditValue == null || lookup.EditValue == DBNull.Value)
+                return null;
+
+            var id = Convert.ToInt32(lookup.EditValue);
+            return id > 0 ? id : null;
+        }
+
+        private static bool IsPaymentEligibleSale(Sale sale)
+        {
+            return sale.CustomerId.GetValueOrDefault() > 0
+                && (string.Equals(sale.Status, "Completed", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(sale.Status, "PartiallyReturned", StringComparison.OrdinalIgnoreCase));
         }
 
         private LabelControl CreateLabel(string text)

@@ -41,6 +41,10 @@ namespace MMNextPOS.WinForms.Reports
         private XRLabel _discountLabel = null!;
         private XRLabel _taxLabel = null!;
         private XRLabel _totalLabel = null!;
+        private XRLabel _returnAmountLabel = null!;
+        private XRLabel _netSaleLabel = null!;
+        private XRLabel _amountReceivedLabel = null!;
+        private XRLabel _amountReversedLabel = null!;
         private XRLabel _amountPaidLabel = null!;
         private XRLabel _balanceDueLabel = null!;
         private XRLabel _notesLabel = null!;
@@ -75,7 +79,7 @@ namespace MMNextPOS.WinForms.Reports
 
             var headerBand = new ReportHeaderBand { HeightF = 280 };
             var detailBand = new DetailBand { HeightF = 25 };
-            var footerBand = new ReportFooterBand { HeightF = 200 };
+            var footerBand = new ReportFooterBand { HeightF = 430 };
             var pageFooterBand = new PageFooterBand { HeightF = 50 };
 
             Bands.Add(headerBand);
@@ -122,7 +126,7 @@ namespace MMNextPOS.WinForms.Reports
                 Font = new Font("Segoe UI", 9)
             };
 
-            _invoiceNumberLabel = new XRLabel { Text = "Invoice #: ", Font = new Font("Segoe UI", 9) };
+            _invoiceNumberLabel = new XRLabel { Name = "InvoiceNumberLabel", Text = "Invoice #: ", Font = new Font("Segoe UI", 9) };
             _invoiceDateLabel = new XRLabel { Text = "Date: ", Font = new Font("Segoe UI", 9) };
             _dueDateLabel = new XRLabel { Text = "Due Date: ", Font = new Font("Segoe UI", 9) };
 
@@ -321,7 +325,7 @@ namespace MMNextPOS.WinForms.Reports
                 SizeF = new SizeF(727, 25),
                 Font = new Font("Segoe UI", 9)
             };
-            detailTable.Rows.Add(CreateHeaderRow(new[] { "#", "Description", "Qty", "Unit Price", "Disc.", "Tax", "Total" }));
+            detailTable.Rows.Add(CreateDetailRow(new[] { "", "", "", "", "", "", "" }));
             band.Controls.Add(detailTable);
             _detailTable = detailTable;
         }
@@ -346,39 +350,47 @@ namespace MMNextPOS.WinForms.Reports
             var totalsTable = new XRTable
             {
                 LocationF = new PointF(rightAlign, yPos),
-                SizeF = new SizeF(300, 100),
+                SizeF = new SizeF(300, 150),
                 Font = new Font("Segoe UI", 9)
             };
 
-            _subtotalLabel = new XRLabel { Text = "Subtotal: ", Font = new Font("Segoe UI", 9) };
-            _discountLabel = new XRLabel { Text = "Discount: ", Font = new Font("Segoe UI", 9) };
-            _taxLabel = new XRLabel { Text = "Tax: ", Font = new Font("Segoe UI", 9) };
-            _totalLabel = new XRLabel { Text = "Total: ", Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+            _subtotalLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 9) };
+            _discountLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 9) };
+            _taxLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 9) };
+            _totalLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+            _returnAmountLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 9) };
+            _netSaleLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 10, FontStyle.Bold) };
 
             totalsTable.Rows.Add(CreateInfoRow("Subtotal:", _subtotalLabel));
             totalsTable.Rows.Add(CreateInfoRow("Discount:", _discountLabel));
             totalsTable.Rows.Add(CreateInfoRow("Tax:", _taxLabel));
-            totalsTable.Rows.Add(CreateTotalRow("Total:", _totalLabel));
+            totalsTable.Rows.Add(CreateTotalRow("Gross Sale:", _totalLabel));
+            totalsTable.Rows.Add(CreateInfoRow("Returns:", _returnAmountLabel));
+            totalsTable.Rows.Add(CreateTotalRow("Net Sale:", _netSaleLabel));
 
             band.Controls.Add(totalsTable);
-            yPos += 110;
+            yPos += 160;
 
             // Amount Paid / Balance Due
             var paymentTable = new XRTable
             {
                 LocationF = new PointF(rightAlign, yPos),
-                SizeF = new SizeF(300, 60),
+                SizeF = new SizeF(300, 100),
                 Font = new Font("Segoe UI", 9)
             };
 
-            _amountPaidLabel = new XRLabel { Text = "Amount Paid: ", Font = new Font("Segoe UI", 9) };
-            _balanceDueLabel = new XRLabel { Text = "Balance Due: ", Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.FromArgb(200, 80, 80) };
+            _amountReceivedLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 9) };
+            _amountReversedLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 9) };
+            _amountPaidLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 9) };
+            _balanceDueLabel = new XRLabel { Text = FormatCurrency(0m), Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.FromArgb(200, 80, 80) };
 
-            totalsTable.Rows.Add(CreateInfoRow("Amount Paid:", _amountPaidLabel));
-            totalsTable.Rows.Add(CreateTotalRow("Balance Due:", _balanceDueLabel));
+            paymentTable.Rows.Add(CreateInfoRow("Amount Received:", _amountReceivedLabel));
+            paymentTable.Rows.Add(CreateInfoRow("Reversals (ledger):", _amountReversedLabel));
+            paymentTable.Rows.Add(CreateInfoRow("Net Paid:", _amountPaidLabel));
+            paymentTable.Rows.Add(CreateTotalRow("Balance Due:", _balanceDueLabel));
 
             band.Controls.Add(paymentTable);
-            yPos += 70;
+            yPos += 110;
 
             // Notes
             var notesLabel = new XRLabel
@@ -405,7 +417,7 @@ namespace MMNextPOS.WinForms.Reports
             yPos += 45;
 
             // Terms
-            var termsLabel = new XRLabel
+            _termsLabel = new XRLabel
             {
                 Text = "Terms: Payment due within 30 days. Late payments may incur interest charges.",
                 Font = new Font("Segoe UI", 7),
@@ -415,7 +427,7 @@ namespace MMNextPOS.WinForms.Reports
                 TextAlignment = TextAlignment.MiddleLeft,
                 Multiline = true
             };
-            band.Controls.Add(termsLabel);
+            band.Controls.Add(_termsLabel);
         }
 
         private void BuildPageFooter(PageFooterBand band)
@@ -453,12 +465,15 @@ namespace MMNextPOS.WinForms.Reports
                 throw new InvalidOperationException($"Sale #{saleId} not found");
 
             // Populate header
-            _invoiceNumberLabel.Text = $"Invoice #: INV-{_currentSale.Id:D6}";
+            var invoiceNumber = string.IsNullOrWhiteSpace(_currentSale.InvoiceNo)
+                ? $"Sale #{_currentSale.Id}"
+                : _currentSale.InvoiceNo;
+            _invoiceNumberLabel.Text = $"Invoice #: {invoiceNumber}";
             _invoiceDateLabel.Text = $"Date: {FormatDate(_currentSale.SaleDate)}";
             _dueDateLabel.Text = $"Due Date: {FormatDate(_currentSale.SaleDate.AddDays(30))}";
 
             // Customer info
-            var customer = _currentSale.CustomerId > 0 ? await _customerService.GetByIdAsync(_currentSale.CustomerId, cancellationToken) : null;
+            var customer = _currentSale.CustomerId is > 0 ? await _customerService.GetByIdAsync(_currentSale.CustomerId.Value, cancellationToken) : null;
             if (customer != null)
             {
                 _customerNameLabel.Text = customer.Name;
@@ -476,11 +491,15 @@ namespace MMNextPOS.WinForms.Reports
 
             // Populate detail rows from sale details
             var saleDetails = await _salesService.GetSaleDetailsAsync(_currentSale.Id, cancellationToken);
-            foreach (var detail in saleDetails)
+            while (_detailTable.Rows.Count > 0)
+                _detailTable.Rows.RemoveAt(0);
+
+            for (var index = 0; index < saleDetails.Count; index++)
             {
+                var detail = saleDetails[index];
                 var product = await _productService.GetByIdAsync(detail.ProductId, cancellationToken);
                 var row = new XRTableRow { HeightF = 25 };
-                var cell0 = new XRTableCell { Text = detail.Quantity.ToString(), Font = new Font("Segoe UI", 9), TextAlignment = TextAlignment.MiddleCenter };
+                var cell0 = new XRTableCell { Text = (index + 1).ToString(), Font = new Font("Segoe UI", 9), TextAlignment = TextAlignment.MiddleCenter };
                 var cell1 = new XRTableCell { Text = product?.Name ?? $"Product {detail.ProductId}", Font = new Font("Segoe UI", 9), TextAlignment = TextAlignment.MiddleLeft };
                 var cell2 = new XRTableCell { Text = detail.Quantity.ToString(), Font = new Font("Segoe UI", 9), TextAlignment = TextAlignment.MiddleCenter };
                 var cell3 = new XRTableCell { Text = FormatCurrency(detail.UnitPrice), Font = new Font("Segoe UI", 9), TextAlignment = TextAlignment.MiddleRight };
@@ -497,14 +516,28 @@ namespace MMNextPOS.WinForms.Reports
                 _detailTable.Rows.Add(row);
             }
 
+            // Reconcile original sale value against posted returns and the payment/reversal ledger.
+            // Invoice.AmountDue is retained by the shared calculation as a consistency check; it
+            // can lag later installment payments, so current due is derived from the live ledger.
+            var paymentHistory = await _salesService.GetPaymentHistoryBySaleAsync(_currentSale.Id, cancellationToken);
+            var invoices = await _salesService.GetInvoicesBySaleAsync(_currentSale.Id, cancellationToken);
+            var returns = await _salesService.GetSalesReturnsBySaleAsync(_currentSale.Id, cancellationToken);
+            var financialSummary = SaleFinancialSummaryCalculator.Calculate(_currentSale, invoices, returns, paymentHistory);
+
             // Update footer
-            var netAmount = _currentSale.TotalAmount;
-            _subtotalLabel.Text = $"Subtotal: {FormatCurrency(_currentSale.TotalAmount)}";
-            _discountLabel.Text = $"Discount: 0";
-            _taxLabel.Text = $"Tax: 0";
-            _totalLabel.Text = $"Total: {FormatCurrency(_currentSale.TotalAmount)}";
-            _amountPaidLabel.Text = $"Amount Paid: 0";
-            _balanceDueLabel.Text = $"Balance Due: {FormatCurrency(_currentSale.TotalAmount)}";
+            var subtotal = saleDetails.Sum(detail => detail.Quantity * detail.UnitPrice);
+            var discount = saleDetails.Sum(detail => detail.DiscountAmount);
+            var tax = saleDetails.Sum(detail => detail.TaxAmount);
+            _subtotalLabel.Text = FormatCurrency(subtotal);
+            _discountLabel.Text = FormatCurrency(discount);
+            _taxLabel.Text = FormatCurrency(tax);
+            _totalLabel.Text = FormatCurrency(financialSummary.GrossSale);
+            _returnAmountLabel.Text = FormatCurrency(financialSummary.ReturnedAmount);
+            _netSaleLabel.Text = FormatCurrency(financialSummary.NetSale);
+            _amountReceivedLabel.Text = FormatCurrency(financialSummary.AmountReceived);
+            _amountReversedLabel.Text = FormatCurrency(financialSummary.AmountReversed);
+            _amountPaidLabel.Text = FormatCurrency(financialSummary.NetPaid);
+            _balanceDueLabel.Text = FormatCurrency(financialSummary.BalanceDue);
             _notesLabel.Text = "Thank you for your business!";
             _termsLabel.Text = "Terms: Payment due within 30 days. Late payments may incur interest charges.";
         }
@@ -520,5 +553,6 @@ namespace MMNextPOS.WinForms.Reports
             this.ExportToPdf(stream);
             return stream.ToArray();
         }
+
     }
 }

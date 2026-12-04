@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure;
 using MMNextPOS.Infrastructure.Repositories;
 using Moq;
 using Xunit;
@@ -18,7 +19,13 @@ namespace MMNextPOS.Application.Tests
 
         private UserService CreateService()
         {
-            return new UserService(_userRepoMock.Object, _userRoleRepoMock.Object, _roleRepoMock.Object, _verificationCodeRepoMock.Object);
+            return new UserService(
+                _userRepoMock.Object,
+                _userRoleRepoMock.Object,
+                _roleRepoMock.Object,
+                _verificationCodeRepoMock.Object,
+                new BCryptPasswordHashingService(),
+                Mock.Of<IUnitOfWork>());
         }
 
         private static User CreateUser(string username, string password, bool isActive = true)
@@ -131,19 +138,21 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
-        public async Task GetUserRolesAsync_ReturnsOnlyActiveRolesForUser()
+        public async Task GetUserRolesAsync_ReturnsOnlyActiveNonDeletedRolesForUser()
         {
             var userRoles = new List<UserRole>
             {
                 new() { Id = 1, UserId = 1, RoleId = 10 },
                 new() { Id = 2, UserId = 1, RoleId = 20 },
+                new() { Id = 4, UserId = 1, RoleId = 40 },
                 new() { Id = 3, UserId = 2, RoleId = 30 }
             };
             var roles = new List<Role>
             {
                 new() { Id = 10, Code = "Admin", Name = "Administrator", IsActive = true },
                 new() { Id = 20, Code = "Cashier", Name = "Cashier", IsActive = false },
-                new() { Id = 30, Code = "Manager", Name = "Manager", IsActive = true }
+                new() { Id = 30, Code = "Manager", Name = "Manager", IsActive = true },
+                new() { Id = 40, Code = "Deleted", Name = "Deleted role", IsActive = true, IsDeleted = true }
             };
 
             _userRoleRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
@@ -156,6 +165,8 @@ namespace MMNextPOS.Application.Tests
 
             var role = Assert.Single(result);
             Assert.Equal("Admin", role.Code);
+            Assert.True(role.IsActive);
+            Assert.False(role.IsDeleted);
         }
 
         [Fact]

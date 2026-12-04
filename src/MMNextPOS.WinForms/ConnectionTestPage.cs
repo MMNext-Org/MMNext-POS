@@ -126,17 +126,19 @@ namespace MMNextPOS.WinForms
                 }
                 else
                 {
-                    _resultLabel.Text = $"FAILED - {result.ErrorMessage}";
+                    var safeErrorMessage = CredentialTextSanitizer.Sanitize(result.ErrorMessage) ?? "Unknown error";
+                    _resultLabel.Text = $"FAILED - {safeErrorMessage}";
                     _resultLabel.Appearance.ForeColor = Color.DarkRed;
                     _serverInfoButton.Enabled = false;
-                    _detailsMemo.Text = $"Error: {result.ErrorMessage}\r\nLatency: {result.LatencyMs} ms";
+                    _detailsMemo.Text = $"Error: {safeErrorMessage}\r\nLatency: {result.LatencyMs} ms";
                 }
             }
             catch (Exception ex)
             {
-                _resultLabel.Text = $"FAILED - {ex.Message}";
+                var safeErrorMessage = CredentialTextSanitizer.Sanitize(ex.Message) ?? "Unknown error";
+                _resultLabel.Text = $"FAILED - {safeErrorMessage}";
                 _resultLabel.Appearance.ForeColor = Color.DarkRed;
-                _detailsMemo.Text = ex.ToString();
+                _detailsMemo.Text = safeErrorMessage;
             }
             finally
             {
@@ -163,7 +165,8 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                _resultLabel.Text = $"Failed to read server info: {ex.Message}";
+                var safeErrorMessage = CredentialTextSanitizer.Sanitize(ex.Message) ?? "Unknown error";
+                _resultLabel.Text = $"Failed to read server info: {safeErrorMessage}";
                 _resultLabel.Appearance.ForeColor = Color.DarkRed;
             }
             finally

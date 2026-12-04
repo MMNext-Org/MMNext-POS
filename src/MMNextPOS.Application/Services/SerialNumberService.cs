@@ -98,54 +98,109 @@ namespace MMNextPOS.Application.Services
 
         public async Task<SerialNumber> AssignToSaleAsync(string serialNumber, int saleId, int saleDetailId, int userId, CancellationToken cancellationToken = default)
         {
-            var serial = await _serialNumberRepo.GetBySerialNumberAsync(serialNumber, cancellationToken);
-            if (serial == null)
-                throw new InvalidOperationException($"Serial number {serialNumber} not found.");
-
-            if (serial.Status != SerialStatus.Available)
-                throw new InvalidOperationException($"Serial number {serialNumber} is not available for sale (current status: {serial.Status}).");
-
-            serial.Status = SerialStatus.Sold;
-            await _serialNumberRepo.UpdateAsync(serial, cancellationToken);
-
-            await _trackingRepo.AddAsync(new SerialTracking
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                SerialNumberId = serial.Id,
-                MovementType = SerialMovementType.Sold,
-                FromLocationId = serial.LocationId,
-                ReferenceId = saleId,
-                ReferenceType = "Sale",
-                UserId = userId,
-                Notes = $"Serial {serialNumber} sold on sale {saleId}"
-            }, cancellationToken);
-            await _auditService.LogAsync(nameof(SerialNumber), serial.Id, "AssignToSale", null, serial, userId, "System", $"Assigned serial {serialNumber} to sale {saleId}", cancellationToken);
-            return serial;
+                var serial = await _serialNumberRepo.GetBySerialNumberForUpdateAsync(serialNumber, cancellationToken).ConfigureAwait(false);
+                if (serial == null)
+                    throw new InvalidOperationException($"Serial number {serialNumber} not found.");
+
+                if (!serial.Status.IsAvailableForSale())
+                    throw new InvalidOperationException($"Serial number {serialNumber} is not available for sale (current status: {serial.Status}).");
+
+                var saleDetail = await _unitOfWork.SaleDetails
+                    .GetByIdForSaleForUpdateAsync(saleId, saleDetailId, cancellationToken)
+                    .ConfigureAwait(false);
+                if (saleDetail == null)
+                    throw new InvalidOperationException($"Sale detail {saleDetailId} was not found for sale {saleId}.");
+
+                if (saleDetail.ProductId != serial.ProductId)
+                    throw new InvalidOperationException($"Sale detail {saleDetailId} on sale {saleId} does not match serial product {serial.ProductId}.");
+
+                // The locked sale-detail row serializes capacity checks for different serials on this line.
+                var assignedSerialCount = await _trackingRepo
+                    .CountCurrentSaleAssignmentsAsync(saleId, saleDetailId, cancellationToken)
+                    .ConfigureAwait(false);
+                if (assignedSerialCount >= saleDetail.Quantity)
+                    throw new InvalidOperationException($"Sale detail {saleDetailId} on sale {saleId} has reached its serial assignment limit of {saleDetail.Quantity}.");
+
+                serial.Status = SerialStatus.Sold;
+                await _serialNumberRepo.UpdateAsync(serial, cancellationToken).ConfigureAwait(false);
+
+                await _trackingRepo.AddAsync(new SerialTracking
+                {
+                    SerialNumberId = serial.Id,
+                    SaleDetailId = saleDetailId,
+                    MovementType = SerialMovementType.Sold,
+                    FromLocationId = serial.LocationId,
+                    ReferenceId = saleId,
+                    ReferenceType = "Sale",
+                    UserId = userId,
+                    Notes = $"Serial {serialNumber} sold on sale {saleId}"
+                }, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogAsync(nameof(SerialNumber), serial.Id, "AssignToSale", null, serial, userId, "System", $"Assigned serial {serialNumber} to sale {saleId}", cancellationToken).ConfigureAwait(false);
+
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return serial;
+            }
+            catch (Exception originalFailure)
+            {
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    originalFailure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
+                throw;
+            }
         }
 
         public async Task<SerialNumber> ReturnAsync(string serialNumber, int returnId, int userId, string? reason, CancellationToken cancellationToken = default)
         {
-            var serial = await _serialNumberRepo.GetBySerialNumberAsync(serialNumber, cancellationToken);
-            if (serial == null)
-                throw new InvalidOperationException($"Serial number {serialNumber} not found.");
-
-            if (serial.Status != SerialStatus.Sold && serial.Status != SerialStatus.Returned)
-                throw new InvalidOperationException($"Serial number {serialNumber} is not sold (current status: {serial.Status}).");
-
-            serial.Status = SerialStatus.Returned;
-            await _serialNumberRepo.UpdateAsync(serial, cancellationToken);
-
-            await _trackingRepo.AddAsync(new SerialTracking
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                SerialNumberId = serial.Id,
-                MovementType = SerialMovementType.Returned,
-                ToLocationId = serial.LocationId, // Returned to same location
-                ReferenceId = returnId,
-                ReferenceType = "SaleReturn",
-                UserId = userId,
-                Notes = $"Serial {serialNumber} returned for {returnId}: {reason ?? "No reason"}"
-            }, cancellationToken);
-            await _auditService.LogAsync(nameof(SerialNumber), serial.Id, "Return", null, serial, userId, "System", $"Returned serial {serialNumber} for return {returnId}", cancellationToken);
-            return serial;
+                var serial = await _serialNumberRepo.GetBySerialNumberForUpdateAsync(serialNumber, cancellationToken).ConfigureAwait(false);
+                if (serial == null)
+                    throw new InvalidOperationException($"Serial number {serialNumber} not found.");
+
+                if (serial.Status != SerialStatus.Sold && serial.Status != SerialStatus.Returned)
+                    throw new InvalidOperationException($"Serial number {serialNumber} is not sold (current status: {serial.Status}).");
+
+                serial.Status = SerialStatus.Returned;
+                await _serialNumberRepo.UpdateAsync(serial, cancellationToken).ConfigureAwait(false);
+
+                await _trackingRepo.AddAsync(new SerialTracking
+                {
+                    SerialNumberId = serial.Id,
+                    MovementType = SerialMovementType.Returned,
+                    ToLocationId = serial.LocationId, // Returned to same location
+                    ReferenceId = returnId,
+                    ReferenceType = "SaleReturn",
+                    UserId = userId,
+                    Notes = $"Serial {serialNumber} returned for {returnId}: {reason ?? "No reason"}"
+                }, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogRequiredAsync(nameof(SerialNumber), serial.Id, "Return", null, serial, userId, "System", $"Returned serial {serialNumber} for return {returnId}", cancellationToken).ConfigureAwait(false);
+
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return serial;
+            }
+            catch (Exception originalFailure)
+            {
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    originalFailure.Data["RollbackFailure"] = rollbackFailure;
+                }
+
+                throw;
+            }
         }
 
         public async Task<SerialNumber> TransferAsync(string serialNumber, int fromLocationId, int toLocationId, int transferId, int userId, CancellationToken cancellationToken = default)

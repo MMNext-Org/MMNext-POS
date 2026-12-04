@@ -89,96 +89,27 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
-        public async Task AddAsync_ValidSalesReturn_ReturnsAddedSalesReturn()
+        public async Task AddAsync_DirectCreateIsRejected()
         {
-            // Arrange
-            var salesReturn = new SalesReturn
-            {
-                ReturnNo = "RET-004",
-                SaleId = 10,
-                CustomerId = 5,
-                ReturnDate = DateTime.Today,
-                TotalAmount = 200m,
-                Reason = "Defective item",
-                Status = "Active"
-            };
-            var addedSalesReturn = new SalesReturn
-            {
-                Id = 4,
-                ReturnNo = "RET-004",
-                SaleId = 10,
-                CustomerId = 5,
-                ReturnDate = DateTime.Today,
-                TotalAmount = 200m,
-                Reason = "Defective item",
-                Status = "Active"
-            };
-            _salesReturnRepoMock.Setup(r => r.AddAsync(salesReturn, It.IsAny<CancellationToken>()))
-                                .ReturnsAsync(addedSalesReturn);
-            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
-
             var service = CreateService();
-
-            // Act
-            var result = await service.AddAsync(salesReturn);
-
-            // Assert
-            Assert.NotNull(result);
-            Assert.Equal(addedSalesReturn.Id, result.Id);
-            Assert.Equal(salesReturn.ReturnNo, result.ReturnNo);
-            Assert.Equal(salesReturn.CustomerId, result.CustomerId);
-            Assert.Equal(salesReturn.TotalAmount, result.TotalAmount);
-            _salesReturnRepoMock.Verify(r => r.AddAsync(salesReturn, It.IsAny<CancellationToken>()), Times.Once);
-            _auditServiceMock.Verify(a => a.LogAsync(nameof(SalesReturn), addedSalesReturn.Id, "Create", null, addedSalesReturn, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.AddAsync(new SalesReturn()));
+            _salesReturnRepoMock.VerifyNoOtherCalls();
         }
 
         [Fact]
-        public async Task UpdateAsync_ExistingSalesReturn_UpdatesSalesReturn()
+        public async Task UpdateAsync_DirectMutationIsRejected()
         {
-            // Arrange
-            var existingSalesReturn = new SalesReturn { Id = 1, ReturnNo = "RET-001", TotalAmount = 100m, Status = "Active" };
-            var updatedSalesReturn = new SalesReturn { Id = 1, ReturnNo = "RET-001", TotalAmount = 150m, Status = "Completed" };
-            _salesReturnRepoMock.Setup(r => r.GetByIdAsync(existingSalesReturn.Id, It.IsAny<CancellationToken>()))
-                                .ReturnsAsync(existingSalesReturn);
-            _salesReturnRepoMock.Setup(r => r.UpdateAsync(existingSalesReturn, It.IsAny<CancellationToken>()))
-                                .Returns(Task.CompletedTask);
-            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
-
             var service = CreateService();
-
-            // Act
-            await service.UpdateAsync(updatedSalesReturn);
-
-            // Assert
-            _salesReturnRepoMock.Verify(r => r.UpdateAsync(It.Is<SalesReturn>(s => s.TotalAmount == 150m && s.Status == "Completed"), It.IsAny<CancellationToken>()), Times.Once);
-            _auditServiceMock.Verify(a => a.LogAsync(nameof(SalesReturn), updatedSalesReturn.Id, "Update", existingSalesReturn, updatedSalesReturn, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(new SalesReturn { Id = 1 }));
+            _salesReturnRepoMock.VerifyNoOtherCalls();
         }
 
         [Fact]
-        public async Task DeleteAsync_ExistingSalesReturn_DeletesSalesReturn()
+        public async Task DeleteAsync_DirectMutationIsRejected()
         {
-            // Arrange
-            var salesReturn = new SalesReturn { Id = 1, ReturnNo = "RET-001", TotalAmount = 100m };
-            _salesReturnRepoMock.Setup(r => r.GetByIdAsync(salesReturn.Id, It.IsAny<CancellationToken>()))
-                                .ReturnsAsync(salesReturn);
-            _salesReturnRepoMock.Setup(r => r.DeleteAsync(salesReturn.Id, It.IsAny<CancellationToken>()))
-                                .Returns(Task.CompletedTask);
-            _auditServiceMock.Setup(a => a.LogAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<object>(), It.IsAny<object>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
-
             var service = CreateService();
-
-            // Act
-            await service.DeleteAsync(salesReturn.Id);
-
-            // Assert
-            _salesReturnRepoMock.Verify(r => r.DeleteAsync(salesReturn.Id, It.IsAny<CancellationToken>()), Times.Once);
-            _auditServiceMock.Verify(a => a.LogAsync(nameof(SalesReturn), salesReturn.Id, "Delete", salesReturn, null, It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(1));
+            _salesReturnRepoMock.VerifyNoOtherCalls();
         }
 
         [Fact]

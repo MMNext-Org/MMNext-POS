@@ -50,6 +50,11 @@ namespace MMNextPOS.Domain.Models
         public string? ReferenceType { get; set; }
 
         /// <summary>
+        /// Exact sale line associated with this movement, when the movement is a sale.
+        /// </summary>
+        public int? SaleDetailId { get; set; }
+
+        /// <summary>
         /// Additional notes about this movement.
         /// </summary>
         [MaxLength(500)]

@@ -22,9 +22,12 @@ namespace MMNextPOS.WinForms.Reports
         private XRLabel? _reportDateLabel;
         private XRLabel? _totalSalesLabel;
         private XRLabel? _totalAmountLabel;
-        private XRLabel? _totalTransactionsLabel;
+        private XRLabel? _totalItemsLabel;
         private XRLabel? _cashAmountLabel;
+        private XRLabel? _otherPaidAmountLabel;
         private XRLabel? _creditAmountLabel;
+        private XRLabel? _returnsAmountLabel;
+        private XRLabel? _reversalsAmountLabel;
 
         public DailySaleSummaryReport(ISalesService salesService, IProductService productService, ICustomerService customerService)
         {
@@ -47,7 +50,7 @@ namespace MMNextPOS.WinForms.Reports
 
             var headerBand = new ReportHeaderBand { HeightF = 120 };
             var detailBand = new DetailBand { HeightF = 25 };
-            var footerBand = new ReportFooterBand { HeightF = 100 };
+            var footerBand = new ReportFooterBand { HeightF = 170 };
 
             Bands.Add(headerBand);
             Bands.Add(detailBand);
@@ -152,7 +155,7 @@ namespace MMNextPOS.WinForms.Reports
             band.Controls.Add(_totalAmountLabel);
             yPos += 25;
 
-            _totalTransactionsLabel = new XRLabel
+            _totalItemsLabel = new XRLabel
             {
                 Text = "Transactions: ",
                 Font = new Font("Segoe UI", 9),
@@ -160,7 +163,7 @@ namespace MMNextPOS.WinForms.Reports
                 SizeF = new SizeF(200, 20),
                 TextAlignment = TextAlignment.MiddleLeft
             };
-            band.Controls.Add(_totalTransactionsLabel);
+            band.Controls.Add(_totalItemsLabel);
 
             _cashAmountLabel = new XRLabel
             {
@@ -173,15 +176,47 @@ namespace MMNextPOS.WinForms.Reports
             band.Controls.Add(_cashAmountLabel);
             yPos += 22;
 
+            _otherPaidAmountLabel = new XRLabel
+            {
+                Text = "Other paid: ",
+                Font = new Font("Segoe UI", 9),
+                LocationF = new PointF(220, yPos),
+                SizeF = new SizeF(200, 20),
+                TextAlignment = TextAlignment.MiddleRight
+            };
+            band.Controls.Add(_otherPaidAmountLabel);
+            yPos += 22;
+
             _creditAmountLabel = new XRLabel
             {
-                Text = "Credit: ",
+                Text = "Balance due: ",
                 Font = new Font("Segoe UI", 9),
-                LocationF = new PointF(440, yPos),
+                LocationF = new PointF(220, yPos),
                 SizeF = new SizeF(200, 20),
                 TextAlignment = TextAlignment.MiddleRight
             };
             band.Controls.Add(_creditAmountLabel);
+            yPos += 22;
+
+            _returnsAmountLabel = new XRLabel
+            {
+                Text = "Returns processed: ",
+                Font = new Font("Segoe UI", 9),
+                LocationF = new PointF(0, yPos),
+                SizeF = new SizeF(200, 20),
+                TextAlignment = TextAlignment.MiddleLeft
+            };
+            band.Controls.Add(_returnsAmountLabel);
+
+            _reversalsAmountLabel = new XRLabel
+            {
+                Text = "Ledger reversals: ",
+                Font = new Font("Segoe UI", 9),
+                LocationF = new PointF(220, yPos),
+                SizeF = new SizeF(200, 20),
+                TextAlignment = TextAlignment.MiddleRight
+            };
+            band.Controls.Add(_reversalsAmountLabel);
         }
 
         /// <summary>
@@ -189,56 +224,66 @@ namespace MMNextPOS.WinForms.Reports
         /// </summary>
         public async Task PopulateAsync(DateTime reportDate, CancellationToken cancellationToken = default)
         {
-            // Get all sales for the date (inclusive range)
             var fromDate = reportDate.Date;
             var toDate = fromDate.AddDays(1);
-
             var allSales = await _salesService!.GetAllAsync(fromDate, toDate, null, null, null, cancellationToken);
-            var sales = allSales.Where(s => s.SaleDate >= fromDate && s.SaleDate < toDate).ToList();
+            var sales = allSales
+                .Where(s => s.SaleDate >= fromDate && s.SaleDate < toDate
+                    && DailySalesSummaryCalculator.IsPostedSaleStatus(s.Status))
+                .ToList();
+            var dayPayments = await _salesService.GetPaymentHistoryByDateRangeAsync(fromDate, toDate, cancellationToken);
+            var dayReturns = await _salesService.GetSalesReturnsByDateRangeAsync(fromDate, toDate, cancellationToken);
+            var summary = DailySalesSummaryCalculator.Calculate(fromDate, sales, dayPayments, dayReturns);
 
             if (_reportDateLabel != null)
                 _reportDateLabel.Text = $"Date: {fromDate:yyyy-MM-dd}";
 
-            // Clear existing detail rows (keep header row)
+            // Clear previous detail rows; column headings live in the report header.
             if (_detailTable != null)
             {
-                while (_detailTable.Rows.Count > 1)
+                while (_detailTable.Rows.Count > 0)
                 {
-                    _detailTable.Rows.RemoveAt(_detailTable.Rows.Count - 1);
+                    _detailTable.Rows.RemoveAt(0);
                 }
             }
 
-            decimal grandTotal = 0m;
             int totalItems = 0;
-            decimal cashTotal = 0m;
-            decimal creditTotal = 0m;
 
             foreach (var sale in sales.OrderBy(s => s.SaleDate))
             {
-                var customer = sale.CustomerId > 0
-                    ? await _customerService!.GetByIdAsync(sale.CustomerId, cancellationToken)
+                var customer = sale.CustomerId is > 0
+                    ? await _customerService!.GetByIdAsync(sale.CustomerId.Value, cancellationToken)
                     : null;
 
                 var saleDetails = await _salesService.GetSaleDetailsAsync(sale.Id, cancellationToken);
                 int itemCount = saleDetails.Sum(d => d.Quantity);
                 totalItems += itemCount;
 
-                // Determine payment type (simplified - use status or payment method)
-                string paymentType = "Cash"; // Default assumption
                 decimal saleAmount = sale.TotalAmount;
+                var receiptsOnSaleDate = DailySalesSummaryCalculator.GetPostedReceiptsForSaleOnDate(sale.Id, fromDate, dayPayments);
+                var netPaidOnSaleDate = receiptsOnSaleDate.Sum(payment => payment.Amount);
+                var returnsOnSaleDate = DailySalesSummaryCalculator.GetPostedReturnAmountForSaleOnDate(sale.Id, fromDate, dayReturns);
+                var amountDue = Math.Max(0m, saleAmount - netPaidOnSaleDate - returnsOnSaleDate);
+                var paymentMethods = receiptsOnSaleDate
+                    .Select(payment => payment.Method?.Trim())
+                    .Where(method => !string.IsNullOrWhiteSpace(method))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                var paymentType = paymentMethods.Count == 0
+                    ? "No receipt on sale date"
+                    : string.Join(", ", paymentMethods);
+                if (returnsOnSaleDate > 0m)
+                    paymentType += $"; returns {FormatCurrency(returnsOnSaleDate)}";
+                if (amountDue > 0m)
+                    paymentType += $" + Credit/on account ({FormatCurrency(amountDue)})";
 
-                if (sale.Status == "Voided" || sale.Status == "Returned")
-                {
-                    paymentType = "Void/Return";
-                }
-
-                // For this spike, assume cash if customerId=0, credit otherwise
-                if (sale.CustomerId == 0)
-                    cashTotal += saleAmount;
-                else
-                    creditTotal += saleAmount;
-
-                grandTotal += saleAmount;
+                var sameDayReversals = dayPayments
+                    .Where(payment => payment.SaleId == sale.Id
+                        && payment.Amount < 0m
+                        && string.Equals(payment.Status, "Reversed", StringComparison.OrdinalIgnoreCase))
+                    .Sum(payment => Math.Abs(payment.Amount));
+                if (sameDayReversals > 0m)
+                    paymentType += $"; ledger reversal {FormatCurrency(sameDayReversals)}";
 
                 var row = new XRTableRow { HeightF = 25 };
                 var cell0 = new XRTableCell { Text = sale.Id.ToString(), TextAlignment = TextAlignment.MiddleCenter, Padding = new PaddingInfo(3) };
@@ -259,15 +304,21 @@ namespace MMNextPOS.WinForms.Reports
             }
 
             if (_totalSalesLabel != null)
-                _totalSalesLabel.Text = $"Total Sales: {sales.Count}";
+                _totalSalesLabel.Text = $"Total Sales: {summary.SalesCount}";
             if (_totalAmountLabel != null)
-                _totalAmountLabel.Text = $"Total Amount: {FormatCurrency(grandTotal)}";
-            if (_totalTransactionsLabel != null)
-                _totalTransactionsLabel.Text = $"Total Items: {totalItems}";
+                _totalAmountLabel.Text = $"Total Amount: {FormatCurrency(summary.GrossSales)}";
+            if (_totalItemsLabel != null)
+                _totalItemsLabel.Text = $"Items sold: {totalItems}";
             if (_cashAmountLabel != null)
-                _cashAmountLabel.Text = $"Cash: {FormatCurrency(cashTotal)}";
+                _cashAmountLabel.Text = $"Cash receipts: {FormatCurrency(summary.CashReceipts)}";
+            if (_otherPaidAmountLabel != null)
+                _otherPaidAmountLabel.Text = $"Other receipts: {FormatCurrency(summary.OtherReceipts)}";
             if (_creditAmountLabel != null)
-                _creditAmountLabel.Text = $"Credit: {FormatCurrency(creditTotal)}";
+                _creditAmountLabel.Text = $"Balance due on sales opened today: {FormatCurrency(summary.BalanceDueForSalesOpenedToday)}";
+            if (_returnsAmountLabel != null)
+                _returnsAmountLabel.Text = $"Returns processed: {FormatCurrency(summary.ReturnsProcessed)}";
+            if (_reversalsAmountLabel != null)
+                _reversalsAmountLabel.Text = $"Ledger reversals: {FormatCurrency(summary.LedgerOnlyPaymentReversals)}";
         }
 
         /// <summary>
@@ -281,5 +332,6 @@ namespace MMNextPOS.WinForms.Reports
             this.ExportToPdf(stream);
             return stream.ToArray();
         }
+
     }
 }

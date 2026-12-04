@@ -250,7 +250,15 @@ LIMIT @Limit";
                 new { Version = "015", FileName = "015_SerialTables.sql", Description = "Add SerialNumber, SerialBatch, and SerialTracking tables for serial/batch tracking" },
                 new { Version = "016", FileName = "016_AddIsDeletedToSerialTables.sql", Description = "Add IsDeleted column to SerialNumbers and SerialTrackings tables" },
                 new { Version = "017", FileName = "017_JournalVouchers.sql", Description = "Add JournalVouchers and JournalVoucherDetails tables for double-entry accounting" },
-                                new { Version = "018", FileName = "018_AddVerificationCodesTable.sql", Description = "Add VerificationCodes table for storing password reset verification codes" },
+                new { Version = "018", FileName = "018_AddVerificationCodesTable.sql", Description = "Add VerificationCodes table for storing password reset verification codes" },
+                new { Version = "019", FileName = "019_AllowWalkInSales.sql", Description = "Allow fully paid walk-in sales and invoices without a customer record" },
+                new { Version = "020", FileName = "020_SalesReturnLedgerAndLineAmounts.sql", Description = "Preserve sale and return line amounts, allow walk-in returns, and make return requests idempotent" },
+                new { Version = "021", FileName = "021_EnsureUniqueSalesInvoiceNo.sql", Description = "Reject existing duplicate Sales.InvoiceNo values and enforce uniqueness" },
+                new { Version = "022", FileName = "022_DailySalesSummaryReportMenu.sql", Description = "Register the data-backed Daily Sales Summary report and its sales-role access" },
+                new { Version = "023", FileName = "023_SaleCreationIdempotency.sql", Description = "Make sale creation safely retryable with a unique request key and original receipt snapshot" },
+                new { Version = "024", FileName = "024_RecurringExpenses.sql", Description = "Add recurring expense templates and unique generated occurrence tracking" },
+                new { Version = "025", FileName = "025_PurchaseReturnSourceDetailId.sql", Description = "Persist exact source purchase lines on purchase returns" },
+                new { Version = "026", FileName = "026_SerialTrackingSaleDetailId.sql", Description = "Link sold serial movements to their exact sale detail" },
             };
 
             foreach (var known in knownMigrations)

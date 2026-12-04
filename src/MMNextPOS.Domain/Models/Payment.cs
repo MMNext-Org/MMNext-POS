@@ -18,7 +18,7 @@ namespace MMNextPOS.Domain.Models
         public string? BankName { get; set; }
         public string? ChequeNo { get; set; }
         public DateTime? ChequeDate { get; set; }
-        public string Status { get; set; } = "Cleared"; // Pending, Cleared, Bounced, Cancelled
+        public string Status { get; set; } = "Cleared"; // Pending, Cleared, Bounced, Cancelled, Reversed (negative ledger entry)
         public int? ReceivedByUserId { get; set; }
         public string? Notes { get; set; }
         public string? Description { get; set; }

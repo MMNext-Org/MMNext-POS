@@ -1,12 +1,9 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using MySqlConnector;
+using MMNextPOS.Infrastructure;
 
 namespace MMNextPOS.Application.Services
 {
@@ -15,152 +12,87 @@ namespace MMNextPOS.Application.Services
     /// </summary>
     public static class RestoreHelperService
     {
-        /// <summary>
-        /// Verifies that a backup file exists and is readable.
-        /// </summary>
-        public static Task<RestoreValidationResult> ValidateBackupFileAsync(string backupPath, CancellationToken cancellationToken = default)
-        {
-            var result = new RestoreValidationResult();
-            try
-            {
-                if (string.IsNullOrWhiteSpace(backupPath))
-                {
-                    result.IsValid = false;
-                    result.ErrorMessage = "Backup path is null or empty.";
-                    return Task.FromResult(result);
-                }
-
-                if (!File.Exists(backupPath))
-                {
-                    result.IsValid = false;
-                    result.ErrorMessage = $"Backup file does not exist: {backupPath}";
-                    return Task.FromResult(result);
-                }
-
-                var fileInfo = new FileInfo(backupPath);
-                result.FileSizeBytes = fileInfo.Length;
-                result.IsValid = true;
-                result.FilePath = Path.GetFullPath(backupPath);
-            }
-            catch (Exception ex)
-            {
-                result.IsValid = false;
-                result.ErrorMessage = $"Error validating backup file: {ex.Message}";
-            }
-
-            return Task.FromResult(result);
-        }
+        private const string RestoreExecutionUnavailableMessage = "Direct SQL restore is disabled; restore only a validated MMNextPOS database backup archive.";
 
         /// <summary>
-        /// Reads the database.sql script content from a backup ZIP file.
+        /// Verifies the complete archive, table schemas, row payloads, and checksums before it is offered for restore.
         /// </summary>
-        public static async Task<string?> ReadBackupSqlFromZipAsync(string zipPath, CancellationToken cancellationToken = default)
-        {
-            using var archive = ZipFile.OpenRead(zipPath);
-            var entry = archive.GetEntry("database.sql");
-            if (entry == null) return null;
-
-            using var stream = entry.Open();
-            using var reader = new StreamReader(stream);
-            return await reader.ReadToEndAsync(cancellationToken);
-        }
-
-        /// <summary>
-        /// Executes a MySQL script against the target database asynchronously.
-        /// This is designed for test/repair scenarios and should cluster transactional batches.
-        /// SAFETY: In production, this should ALWAYS be gated by restore confirmation + backup verification.
-        /// </summary>
-        public static async Task<RestoreResult> ExecuteSqlScriptAsync(
-            string connectionString,
-            string script,
-            int? maxStatementsPerBatch = 10,
+        public static async Task<RestoreValidationResult> ValidateBackupFileAsync(
+            string backupPath,
             CancellationToken cancellationToken = default)
         {
-            var result = new RestoreResult();
-            var statements = SplitSqlStatements(script).Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = new RestoreValidationResult();
+            if (string.IsNullOrWhiteSpace(backupPath))
+            {
+                result.ErrorMessage = "Backup path is null or empty.";
+                return result;
+            }
 
-            result.TotalStatements = statements.Count;
-            var sw = System.Diagnostics.Stopwatch.StartNew();
+            if (!File.Exists(backupPath))
+            {
+                result.ErrorMessage = $"Backup file does not exist: {backupPath}";
+                return result;
+            }
 
             try
             {
-                await using var connection = new MySqlConnection(connectionString);
-                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-
-                var batch = new List<string>();
-
-                foreach (var stmt in statements)
-                {
-                    batch.Add(stmt);
-
-                    if (batch.Count >= maxStatementsPerBatch || stmt == statements.Last())
-                    {
-                        if (batch.Any())
-                        {
-                            var batchSql = string.Join(";", batch);
-                            await ExecuteBatchAsync(connection, batchSql, cancellationToken).ConfigureAwait(false);
-                            result.SuccessCount++;
-                            batch.Clear();
-                        }
-                    }
-                }
-
-                result.IsSuccess = true;
-                result.Message = $"Restored {result.SuccessCount} statements successfully.";
-                sw.Stop();
-                result.DurationMs = sw.ElapsedMilliseconds;
+                var validation = await MySqlDatabaseBackupProvider.ValidateBackupArchiveAsync(
+                    backupPath,
+                    cancellationToken).ConfigureAwait(false);
+                result.IsValid = validation.IsValid;
+                result.ErrorMessage = validation.ErrorMessage;
+                result.FilePath = validation.IsValid ? validation.FilePath : null;
+                result.FileSizeBytes = validation.FileSizeBytes;
             }
-            catch (Exception ex)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                result.IsSuccess = false;
-                result.Message = $"Restore failed: {ex.Message}";
-                sw.Stop();
-                result.DurationMs = sw.ElapsedMilliseconds;
+                throw;
+            }
+            catch (Exception exception)
+            {
+                result.IsValid = false;
+                result.ErrorMessage = $"Error validating backup file: {exception.Message}";
             }
 
             return result;
         }
 
-        private static List<string> SplitSqlStatements(string sql)
+        /// <summary>
+        /// Reads the legacy database.sql entry when present. Current provider archives use a validated typed-data format.
+        /// </summary>
+        public static async Task<string?> ReadBackupSqlFromZipAsync(
+            string zipPath,
+            CancellationToken cancellationToken = default)
         {
-            var statements = new List<string>();
-            var sb = new StringBuilder();
-
-            var lines = sql.Split('\n');
-            foreach (var line in lines)
+            cancellationToken.ThrowIfCancellationRequested();
+            using var archive = ZipFile.OpenRead(zipPath);
+            var entry = archive.GetEntry("database.sql");
+            if (entry == null)
             {
-                var trimmed = line.Trim();
-                if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith("--")) continue;
-
-                sb.AppendLine(line);
-                var upper = trimmed.ToUpperInvariant();
-                if (upper.EndsWith(";") || upper == ";")
-                {
-                    var fullStatement = sb.ToString().Trim();
-                    if (fullStatement.EndsWith(";"))
-                        fullStatement = fullStatement.Substring(0, fullStatement.Length - 1);
-                    if (!string.IsNullOrWhiteSpace(fullStatement))
-                        statements.Add(fullStatement);
-                    sb.Clear();
-                }
+                return null;
             }
 
-            if (sb.Length > 0)
-            {
-                var remaining = sb.ToString().Trim();
-                if (!string.IsNullOrWhiteSpace(remaining))
-                    statements.Add(remaining);
-            }
-
-            return statements;
+            await using var stream = entry.Open();
+            using var reader = new StreamReader(stream);
+            return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        private static async Task ExecuteBatchAsync(MySqlConnection connection, string sql, CancellationToken cancellationToken)
+        /// <summary>
+        /// Arbitrary SQL imports remain disabled; restore only through the typed, checksum-verified provider.
+        /// </summary>
+        public static Task<RestoreResult> ExecuteSqlScriptAsync(
+            string connectionString,
+            string script,
+            int? maxStatementsPerBatch = 10,
+            CancellationToken cancellationToken = default)
         {
-            using var command = connection.CreateCommand();
-            command.CommandText = sql;
-            command.CommandTimeout = 600;
-            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(new RestoreResult
+            {
+                IsSuccess = false,
+                Message = RestoreExecutionUnavailableMessage
+            });
         }
     }
 
@@ -177,7 +109,7 @@ namespace MMNextPOS.Application.Services
     }
 
     /// <summary>
-    /// Result of validating a backup file.
+    /// Result of validating a database backup archive.
     /// </summary>
     public class RestoreValidationResult
     {

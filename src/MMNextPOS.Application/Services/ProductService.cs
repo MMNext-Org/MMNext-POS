@@ -30,14 +30,22 @@ namespace MMNextPOS.Application.Services
             return _productRepo.GetLowStockProductsAsync(cancellationToken);
         }
 
-        public Task<Product> AddAsync(Product product, CancellationToken cancellationToken = default)
+        public async Task<Product> AddAsync(Product product, CancellationToken cancellationToken = default)
         {
-            return _productRepo.AddAsync(product, cancellationToken);
+            ProductCatalogRules.NormalizeAndValidate(product);
+            if (await _productRepo.ExistsBySkuAsync(product.Sku, cancellationToken: cancellationToken).ConfigureAwait(false))
+                throw new ValidationException("A product with this SKU already exists.");
+
+            return await _productRepo.AddAsync(product, cancellationToken).ConfigureAwait(false);
         }
 
-        public Task UpdateAsync(Product product, CancellationToken cancellationToken = default)
+        public async Task UpdateAsync(Product product, CancellationToken cancellationToken = default)
         {
-            return _productRepo.UpdateAsync(product, cancellationToken);
+            ProductCatalogRules.NormalizeAndValidate(product);
+            if (await _productRepo.ExistsBySkuAsync(product.Sku, product.Id, cancellationToken).ConfigureAwait(false))
+                throw new ValidationException("A product with this SKU already exists.");
+
+            await _productRepo.UpdateAsync(product, cancellationToken).ConfigureAwait(false);
         }
 
         public Task DeleteAsync(int id, CancellationToken cancellationToken = default)

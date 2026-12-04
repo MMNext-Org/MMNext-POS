@@ -57,7 +57,7 @@ namespace MMNextPOS.Domain.Models
 
         public int DisplayOrder { get; set; } = 0;
 
-        public int? LocationId { get; set; } // Null means global/all locations
+        public int? LocationId { get; set; } // Null means shared across locations; query scope follows request location, or all if both are null.
 
         public int? UserId { get; set; } // Null means global/all users, specific user for personal widgets
 

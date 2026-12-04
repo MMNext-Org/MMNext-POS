@@ -15,7 +15,7 @@ using MMNextPOS.Domain.Models;
 namespace MMNextPOS.WinForms.Reports
 {
     /// <summary>
-    /// Purchase Invoice Report - detailed A4 invoice for a purchase transaction.
+    /// Purchase Order Report - detailed A4 order for a purchase transaction.
     /// </summary>
     public class PurchaseInvoiceReport : BaseReport
     {
@@ -44,10 +44,9 @@ namespace MMNextPOS.WinForms.Reports
         private XRLabel _amountPaidLabel = null!;
         private XRLabel _balanceDueLabel = null!;
         private XRLabel _notesLabel = null!;
-        private XRLabel _termsLabel = null!;
+        private XRLabel _purchaseBalanceNoteLabel = null!;
 
         private Purchase? _currentPurchase;
-        private List<PurchaseDetail> _purchaseDetails = new();
 
         public PurchaseInvoiceReport(
             IPurchaseService purchaseService,
@@ -65,17 +64,17 @@ namespace MMNextPOS.WinForms.Reports
 
         private void InitializeReport()
         {
-            Name = "rptPurchaseInvoice";
-            DisplayName = "Purchase Invoice";
+            Name = "rptPurchaseOrder";
+            DisplayName = "Purchase Order";
             PageWidth = 827;
             PageHeight = 1169;
             Margins = new Margins(50, 50, 50, 50);
             PaperKind = DXPaperKind.A4;
             Font = new Font("Segoe UI", 9.75f);
 
-            var headerBand = new ReportHeaderBand { HeightF = 280 };
+            var headerBand = new ReportHeaderBand { HeightF = 320 };
             var detailBand = new DetailBand { HeightF = 25 };
-            var footerBand = new ReportFooterBand { HeightF = 200 };
+            var footerBand = new ReportFooterBand { HeightF = 300 };
             var pageFooterBand = new PageFooterBand { HeightF = 50 };
 
             Bands.Add(headerBand);
@@ -102,9 +101,10 @@ namespace MMNextPOS.WinForms.Reports
             band.Controls.Add(companyPanel);
             yPos += 90;
 
-            // Invoice Title
+            // Purchase-order title
             var titleLabel = new XRLabel
             {
+                Name = "PurchaseOrderTitleLabel",
                 Text = "PURCHASE ORDER",
                 Font = new Font("Segoe UI", 20, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0, 122, 204),
@@ -114,7 +114,7 @@ namespace MMNextPOS.WinForms.Reports
             };
             band.Controls.Add(titleLabel);
 
-            // PO Number & Dates
+            // Purchase-order number & dates
             var infoTable = new XRTable
             {
                 LocationF = new PointF(rightHalf, 70),
@@ -122,9 +122,9 @@ namespace MMNextPOS.WinForms.Reports
                 Font = new Font("Segoe UI", 9)
             };
 
-            _poNumberLabel = new XRLabel { Text = "PO #: ", Font = new Font("Segoe UI", 9) };
-            _invoiceDateLabel = new XRLabel { Text = "Order Date: ", Font = new Font("Segoe UI", 9) };
-            _dueDateLabel = new XRLabel { Text = "Expected Date: ", Font = new Font("Segoe UI", 9) };
+            _poNumberLabel = new XRLabel { Name = "PurchaseOrderNumberLabel", Text = "PO #: ", Font = new Font("Segoe UI", 9) };
+            _invoiceDateLabel = new XRLabel { Name = "PurchaseDateLabel", Text = "Order Date: ", Font = new Font("Segoe UI", 9) };
+            _dueDateLabel = new XRLabel { Name = "ExpectedDateLabel", Text = "Expected Date: Not specified", Font = new Font("Segoe UI", 9) };
 
             infoTable.Rows.Add(CreateInfoRow("PO #:", _poNumberLabel));
             infoTable.Rows.Add(CreateInfoRow("Order Date:", _invoiceDateLabel));
@@ -156,6 +156,7 @@ namespace MMNextPOS.WinForms.Reports
 
             _supplierNameLabel = new XRLabel
             {
+                Name = "SupplierNameLabel",
                 Text = "Supplier Name",
                 Font = new Font("Segoe UI", 10, FontStyle.Bold),
                 LocationF = new PointF(5, 25),
@@ -166,6 +167,7 @@ namespace MMNextPOS.WinForms.Reports
 
             _supplierAddressLabel = new XRLabel
             {
+                Name = "SupplierAddressLabel",
                 Text = "Address",
                 Font = new Font("Segoe UI", 8),
                 LocationF = new PointF(5, 47),
@@ -229,7 +231,7 @@ namespace MMNextPOS.WinForms.Reports
 
             var paymentTermsLabel = new XRLabel
             {
-                Text = "Payment Terms: Net 30",
+                Text = "Payment Terms: Not specified",
                 Font = new Font("Segoe UI", 9),
                 LocationF = new PointF(5, 55),
                 SizeF = new SizeF(rightHalf - 30, 20),
@@ -254,12 +256,12 @@ namespace MMNextPOS.WinForms.Reports
             // Detail table header
             _detailTable = new XRTable
             {
+                Name = "PurchaseOrderDetailTable",
                 LocationF = new PointF(0, yPos),
                 SizeF = new SizeF(727, 30),
                 Font = new Font("Segoe UI", 9)
             };
             _detailTable.Rows.Add(CreateHeaderRow(new[] { "#", "Product", "Qty", "Unit Cost", "Disc.", "Tax", "Total" }));
-            band.Controls.Add(_detailTable);
         }
 
         private new XRTableRow CreateInfoRow(string label, XRLabel valueLabel)
@@ -291,13 +293,7 @@ namespace MMNextPOS.WinForms.Reports
 
         private void BuildDetail(DetailBand band)
         {
-            var detailTable = new XRTable
-            {
-                LocationF = new PointF(0, 0),
-                SizeF = new SizeF(727, 25),
-                Font = new Font("Segoe UI", 9)
-            };
-            detailTable.Rows.Add(CreateHeaderRow(new[] { "#", "Product", "Qty", "Unit Cost", "Disc.", "Tax", "Total" }));
+            _detailTable.LocationF = new PointF(0, 0);
             band.Controls.Add(_detailTable);
         }
 
@@ -325,10 +321,10 @@ namespace MMNextPOS.WinForms.Reports
                 Font = new Font("Segoe UI", 9)
             };
 
-            _subtotalLabel = new XRLabel { Text = "Subtotal: ", Font = new Font("Segoe UI", 9) };
-            _discountLabel = new XRLabel { Text = "Discount: ", Font = new Font("Segoe UI", 9) };
-            _taxLabel = new XRLabel { Text = "Tax: ", Font = new Font("Segoe UI", 9) };
-            _totalLabel = new XRLabel { Text = "Total: ", Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+            _subtotalLabel = new XRLabel { Name = "SubtotalValueLabel", Text = "Subtotal: ", Font = new Font("Segoe UI", 9) };
+            _discountLabel = new XRLabel { Name = "DiscountValueLabel", Text = "Discount: ", Font = new Font("Segoe UI", 9) };
+            _taxLabel = new XRLabel { Name = "TaxValueLabel", Text = "Tax: ", Font = new Font("Segoe UI", 9) };
+            _totalLabel = new XRLabel { Name = "TotalValueLabel", Text = "Total: ", Font = new Font("Segoe UI", 10, FontStyle.Bold) };
 
             totalsTable.Rows.Add(CreateInfoRow("Subtotal:", _subtotalLabel));
             totalsTable.Rows.Add(CreateInfoRow("Discount:", _discountLabel));
@@ -338,19 +334,20 @@ namespace MMNextPOS.WinForms.Reports
             band.Controls.Add(totalsTable);
             yPos += 110;
 
-            // Amount Paid / Balance Due
+            // Current purchase-record payment summary
             var paymentTable = new XRTable
             {
+                Name = "PurchasePaymentTable",
                 LocationF = new PointF(rightAlign, yPos),
                 SizeF = new SizeF(300, 60),
                 Font = new Font("Segoe UI", 9)
             };
 
-            _amountPaidLabel = new XRLabel { Text = "Amount Paid: ", Font = new Font("Segoe UI", 9) };
-            _balanceDueLabel = new XRLabel { Text = "Balance Due: ", Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.FromArgb(200, 80, 80) };
+            _amountPaidLabel = new XRLabel { Name = "AmountPaidValueLabel", Text = "Paid on current purchase record: ", Font = new Font("Segoe UI", 9) };
+            _balanceDueLabel = new XRLabel { Name = "BalanceDueValueLabel", Text = "Current purchase-record balance: ", Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.FromArgb(200, 80, 80) };
 
-            totalsTable.Rows.Add(CreateInfoRow("Amount Paid:", _amountPaidLabel));
-            totalsTable.Rows.Add(CreateTotalRow("Balance Due:", _balanceDueLabel));
+            paymentTable.Rows.Add(CreateInfoRow("Paid on current purchase record:", _amountPaidLabel));
+            paymentTable.Rows.Add(CreateTotalRow("Current purchase-record balance:", _balanceDueLabel));
 
             band.Controls.Add(paymentTable);
             yPos += 70;
@@ -379,10 +376,11 @@ namespace MMNextPOS.WinForms.Reports
             band.Controls.Add(_notesLabel);
             yPos += 45;
 
-            // Terms
-            var termsLabel = new XRLabel
+            // Payment disclosure
+            _purchaseBalanceNoteLabel = new XRLabel
             {
-                Text = "Terms: All goods remain property of supplier until full payment received.",
+                Name = "PurchaseOrderPaymentDisclosureLabel",
+                Text = "Note: Paid and balance values reflect the current purchase record and exclude later supplier payments.",
                 Font = new Font("Segoe UI", 7),
                 ForeColor = Color.Gray,
                 LocationF = new PointF(0, yPos),
@@ -390,7 +388,7 @@ namespace MMNextPOS.WinForms.Reports
                 TextAlignment = TextAlignment.MiddleLeft,
                 Multiline = true
             };
-            band.Controls.Add(_termsLabel);
+            band.Controls.Add(_purchaseBalanceNoteLabel);
         }
 
         private void BuildPageFooter(PageFooterBand band)
@@ -456,65 +454,60 @@ namespace MMNextPOS.WinForms.Reports
             if (_currentPurchase == null)
                 throw new InvalidOperationException($"Purchase #{purchaseId} not found");
 
+            var purchaseDetails = await _purchaseService.GetPurchaseDetailsAsync(purchaseId, cancellationToken);
+
             // Populate header
-            _poNumberLabel.Text = $"PO #: PO-{_currentPurchase.Id:D6}";
+            _poNumberLabel.Text = $"PO #: {_currentPurchase.InvoiceNo}";
             _invoiceDateLabel.Text = $"Order Date: {FormatDate(_currentPurchase.PurchaseDate)}";
-            _dueDateLabel.Text = $"Expected Date: {FormatDate(_currentPurchase.PurchaseDate.AddDays(30))}";
+            _dueDateLabel.Text = "Expected Date: Not specified";
 
             // Supplier info
             var supplier = await _supplierService.GetByIdAsync(_currentPurchase.SupplierId, cancellationToken);
-            if (supplier != null)
-            {
-                _supplierNameLabel.Text = supplier.Name;
-                _supplierAddressLabel.Text = supplier.Address ?? "";
-                _supplierPhoneLabel.Text = $"Phone: {supplier.Phone ?? "N/A"}";
-                _supplierEmailLabel.Text = $"Email: {supplier.Email ?? "N/A"}";
-            }
+            _supplierNameLabel.Text = supplier?.Name ?? $"Supplier #{_currentPurchase.SupplierId}";
+            _supplierAddressLabel.Text = supplier?.Address ?? "";
+            _supplierPhoneLabel.Text = $"Phone: {supplier?.Phone ?? "N/A"}";
+            _supplierEmailLabel.Text = $"Email: {supplier?.Email ?? "N/A"}";
 
             // Populate detail rows from purchase details
-            if (_purchaseDetails != null && _detailTable != null)
+            if (_detailTable != null)
             {
                 // Clear existing rows (except header)
+                XRTableRow? headerRow = _detailTable.Rows.Count > 0 ? _detailTable.Rows[0] : null;
                 _detailTable.Rows.Clear();
-
-                foreach (var detail in _purchaseDetails)
+                if (headerRow != null)
                 {
-                    var row = new XRTableRow();
-                    var cell = new XRTableCell();
+                    _detailTable.Rows.Add(headerRow);
+                }
 
-                    // Product Name
+                for (var index = 0; index < purchaseDetails.Count; index++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var detail = purchaseDetails[index];
                     var product = await _productService.GetByIdAsync(detail.ProductId, cancellationToken);
-                    cell.Text = product?.Name ?? detail.ProductId.ToString();
-                    cell.Name = "ProductCell";
-                    row.Cells.Add(cell);
-
-                    // Quantity
-                    cell = new XRTableCell();
-                    cell.Text = detail.Quantity.ToString();
-                    cell.Name = "QtyCell";
-                    cell.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleRight;
-                    row.Cells.Add(cell);
-
-                    // Unit Price
-                    cell = new XRTableCell();
-                    cell.Text = FormatCurrency(detail.UnitPrice);
-                    cell.Name = "PriceCell";
-                    cell.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleRight;
-                    row.Cells.Add(cell);
-
-                    // Line Total
-                    cell = new XRTableCell();
-                    cell.Text = FormatCurrency(detail.Quantity * detail.UnitPrice);
-                    cell.Name = "TotalCell";
-                    cell.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleRight;
-                    row.Cells.Add(cell);
-
+                    var row = CreateDetailRow(new[]
+                    {
+                        (index + 1).ToString(),
+                        product?.Name ?? detail.ProductId.ToString(),
+                        detail.Quantity.ToString(),
+                        FormatCurrency(detail.UnitPrice),
+                        FormatCurrency(detail.DiscountAmount),
+                        FormatCurrency(detail.TaxAmount),
+                        FormatCurrency(detail.LineTotal)
+                    });
                     _detailTable.Rows.Add(row);
                 }
             }
+
+            _subtotalLabel.Text = FormatCurrency(_currentPurchase.TotalAmount);
+            _discountLabel.Text = FormatCurrency(_currentPurchase.DiscountAmount);
+            _taxLabel.Text = FormatCurrency(_currentPurchase.TaxAmount);
+            _totalLabel.Text = FormatCurrency(_currentPurchase.NetAmount);
+            _amountPaidLabel.Text = FormatCurrency(_currentPurchase.PaidAmount);
+            _balanceDueLabel.Text = FormatCurrency(_currentPurchase.NetAmount - _currentPurchase.PaidAmount);
+            _notesLabel.Text = string.IsNullOrWhiteSpace(_currentPurchase.Notes) ? "—" : _currentPurchase.Notes;
         }
 
-        public async Task<byte[]> GeneratePurchaseInvoiceAsync(int purchaseId, CancellationToken cancellationToken = default)
+        public async Task<byte[]> GeneratePurchaseOrderAsync(int purchaseId, CancellationToken cancellationToken = default)
         {
             await PopulateAsync(purchaseId, cancellationToken);
 

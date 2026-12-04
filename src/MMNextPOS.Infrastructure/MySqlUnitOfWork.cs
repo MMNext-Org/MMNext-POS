@@ -17,7 +17,11 @@ namespace MMNextPOS.Infrastructure
     public sealed class MySqlUnitOfWork : IUnitOfWork
     {
         private readonly MySqlConnection _connection;
+        private readonly Func<MySqlConnection, Task> _closeConnectionAsync;
+        private readonly Func<MySqlConnection, CancellationToken, Task<MySqlTransaction>> _beginTransactionAsync;
+        private readonly Func<MySqlTransaction, Task> _disposeTransactionAsync;
         private MySqlTransaction? _transaction;
+        private Exception? _connectionCloseFailure;
         private bool _disposed;
 
         // Lazy-initialized repositories
@@ -36,11 +40,24 @@ namespace MMNextPOS.Infrastructure
         private ISupplierOutstandingRepository? _supplierOutstandings;
 
         public MySqlUnitOfWork(string connectionString)
+            : this(connectionString, connection => connection.CloseAsync())
+        {
+        }
+
+        internal MySqlUnitOfWork(
+            string connectionString,
+            Func<MySqlConnection, Task> closeConnectionAsync,
+            Func<MySqlConnection, CancellationToken, Task<MySqlTransaction>>? beginTransactionAsync = null,
+            Func<MySqlTransaction, Task>? disposeTransactionAsync = null)
         {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
                 throw new ArgumentException("Connection string must not be null or empty.", nameof(connectionString));
             }
+
+            _closeConnectionAsync = closeConnectionAsync ?? throw new ArgumentNullException(nameof(closeConnectionAsync));
+            _beginTransactionAsync = beginTransactionAsync ?? BeginTransactionCoreAsync;
+            _disposeTransactionAsync = disposeTransactionAsync ?? (transaction => transaction.DisposeAsync().AsTask());
 
             // Schema migrations use MySQL user variables (e.g. SET @sql = ...) for idempotent
             // ALTER statements, which require the AllowUserVariables option to be enabled.
@@ -53,7 +70,14 @@ namespace MMNextPOS.Infrastructure
             _connection = new MySqlConnection(builder.ConnectionString);
         }
 
-        public MySqlConnection Connection => _connection;
+        public MySqlConnection Connection
+        {
+            get
+            {
+                EnsureConnectionUsable();
+                return _connection;
+            }
+        }
 
         public MySqlTransaction? Transaction => _transaction;
 
@@ -79,15 +103,33 @@ namespace MMNextPOS.Infrastructure
                 throw new InvalidOperationException("Transaction already started. Call CommitAsync or RollbackAsync first.");
             }
 
-            if (_connection.State != System.Data.ConnectionState.Open)
+            EnsureConnectionUsable();
+
+            try
             {
-                await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                if (_connection.State == System.Data.ConnectionState.Broken)
+                {
+                    await _connection.CloseAsync().ConfigureAwait(false);
+                }
+
+                if (_connection.State != System.Data.ConnectionState.Open)
+                {
+                    await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                _transaction = await _beginTransactionAsync(_connection, cancellationToken).ConfigureAwait(false);
+                UpdateRepositoriesTransaction();
             }
-
-            _transaction = await _connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-
-            // Update all repositories with the new transaction
-            UpdateRepositoriesTransaction();
+            catch (Exception beginFailure)
+            {
+                _transaction = null;
+                UpdateRepositoriesTransaction();
+                if (_connection.State != System.Data.ConnectionState.Closed)
+                {
+                    await CloseConnectionAfterTransactionFailureAsync(beginFailure).ConfigureAwait(false);
+                }
+                throw;
+            }
         }
 
         public async Task CommitAsync(CancellationToken cancellationToken = default)
@@ -97,12 +139,46 @@ namespace MMNextPOS.Infrastructure
                 throw new InvalidOperationException("No active transaction to commit.");
             }
 
-            await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            await _transaction.DisposeAsync().ConfigureAwait(false);
-            _transaction = null;
+            var transaction = _transaction;
+            Exception? commitFailure = null;
+            try
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                commitFailure = exception;
+            }
+            finally
+            {
+                _transaction = null;
+                UpdateRepositoriesTransaction();
+                try
+                {
+                    await _disposeTransactionAsync(transaction).ConfigureAwait(false);
+                }
+                catch (Exception disposeFailure)
+                {
+                    if (commitFailure == null)
+                    {
+                        commitFailure = disposeFailure;
+                    }
+                    else
+                    {
+                        commitFailure.Data["TransactionDisposeFailure"] = disposeFailure;
+                    }
+                }
 
-            // Update repositories to remove transaction (they'll use auto-commit)
-            UpdateRepositoriesTransaction();
+                if (commitFailure != null)
+                {
+                    await CloseConnectionAfterTransactionFailureAsync(commitFailure).ConfigureAwait(false);
+                }
+            }
+
+            if (commitFailure != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(commitFailure).Throw();
+            }
         }
 
         public async Task RollbackAsync(CancellationToken cancellationToken = default)
@@ -112,12 +188,88 @@ namespace MMNextPOS.Infrastructure
                 return; // No-op if no transaction
             }
 
-            await _transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-            await _transaction.DisposeAsync().ConfigureAwait(false);
-            _transaction = null;
+            var transaction = _transaction;
+            Exception? rollbackFailure = null;
+            try
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                rollbackFailure = exception;
+            }
+            finally
+            {
+                // A transport failure can leave the transaction object attached even
+                // though the connection must be reopened before the next request.
+                _transaction = null;
+                UpdateRepositoriesTransaction();
+                try
+                {
+                    await _disposeTransactionAsync(transaction).ConfigureAwait(false);
+                }
+                catch (Exception disposeFailure)
+                {
+                    if (rollbackFailure == null)
+                    {
+                        rollbackFailure = disposeFailure;
+                    }
+                    else
+                    {
+                        rollbackFailure.Data["TransactionDisposeFailure"] = disposeFailure;
+                    }
+                }
 
-            // Update repositories to remove transaction
-            UpdateRepositoriesTransaction();
+                if (rollbackFailure != null)
+                {
+                    await CloseConnectionAfterTransactionFailureAsync(rollbackFailure).ConfigureAwait(false);
+                }
+            }
+
+            if (rollbackFailure != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(rollbackFailure).Throw();
+            }
+        }
+
+        private void EnsureConnectionUsable()
+        {
+            if (_connectionCloseFailure != null)
+            {
+                throw new InvalidOperationException(
+                    "The unit of work cannot be reused because its connection could not be closed after a transaction failure.",
+                    _connectionCloseFailure);
+            }
+        }
+
+        private async Task CloseConnectionAfterTransactionFailureAsync(Exception transactionFailure)
+        {
+            try
+            {
+                // The server-side transaction outcome is uncertain after a transaction
+                // failure. Do not let a later operation reuse this session.
+                await _closeConnectionAsync(_connection).ConfigureAwait(false);
+            }
+            catch (Exception closeFailure)
+            {
+                _connectionCloseFailure = closeFailure;
+                transactionFailure.Data["ConnectionCloseFailure"] = closeFailure;
+                try
+                {
+                    await _connection.DisposeAsync().ConfigureAwait(false);
+                }
+                catch (Exception disposeFailure)
+                {
+                    transactionFailure.Data["ConnectionDisposeFailure"] = disposeFailure;
+                }
+            }
+        }
+
+        private static async Task<MySqlTransaction> BeginTransactionCoreAsync(
+            MySqlConnection connection,
+            CancellationToken cancellationToken)
+        {
+            return await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         }
 
         private void UpdateRepositoriesTransaction()

@@ -5,12 +5,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure;
 using MMNextPOS.Infrastructure.Repositories;
 
 namespace MMNextPOS.Application.Services
 {
     public class InventoryService : IInventoryService
     {
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IStockMovementRepository _stockMovementRepo;
         private readonly IStockMovementDetailRepository _stockMovementDetailRepo;
         private readonly IAssemblyRepository _assemblyRepo;
@@ -28,8 +30,10 @@ namespace MMNextPOS.Application.Services
             IProductRepository productRepo,
             IStockTransferRepository stockTransferRepo,
             IStockTransferDetailRepository stockTransferDetailRepo,
-            IAuditService auditService)
+            IAuditService auditService,
+            IUnitOfWork unitOfWork)
         {
+            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _stockMovementRepo = stockMovementRepo ?? throw new ArgumentNullException(nameof(stockMovementRepo));
             _stockMovementDetailRepo = stockMovementDetailRepo ?? throw new ArgumentNullException(nameof(stockMovementDetailRepo));
             _assemblyRepo = assemblyRepo ?? throw new ArgumentNullException(nameof(assemblyRepo));
@@ -61,60 +65,195 @@ namespace MMNextPOS.Application.Services
 
         public async Task<PagedResult<StockMovement>> GetStockMovementsPageAsync(int page, int pageSize, int? locationId = null, string? movementType = null, CancellationToken cancellationToken = default)
         {
-            return await _stockMovementRepo.GetPageAsync(page, pageSize, cancellationToken);
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 20;
+
+            var movements = await GetStockMovementsAsync(locationId, movementType, cancellationToken).ConfigureAwait(false);
+            var offset = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
+
+            return new PagedResult<StockMovement>
+            {
+                Items = movements.Skip(offset).Take(pageSize).ToList(),
+                TotalCount = movements.Count,
+                Page = page,
+                PageSize = pageSize
+            };
         }
 
         public async Task<StockMovement> AddStockMovementAsync(StockMovement movement, IEnumerable<StockMovementDetail> details, CancellationToken cancellationToken = default)
         {
-            var result = await _stockMovementRepo.AddAsync(movement, cancellationToken).ConfigureAwait(false);
+            ArgumentNullException.ThrowIfNull(movement);
+            ArgumentNullException.ThrowIfNull(details);
+            var movementDetails = details.ToList();
+            EnsureMovementIsNotSourceManaged(movement.MovementType, "create");
+            EnsureMovementStockEffectIsSupported(movement.MovementType, "create");
+            EnsureMovementDetailQuantitiesAreValid(movement.MovementType, movementDetails);
 
-            foreach (var detail in details)
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                detail.StockMovementId = result.Id;
-                await _stockMovementDetailRepo.AddAsync(detail, cancellationToken).ConfigureAwait(false);
-                await UpdateProductStockFromDetailAsync(detail, cancellationToken);
-            }
+                var result = await _stockMovementRepo.AddAsync(movement, cancellationToken).ConfigureAwait(false);
+                var stockDeltas = new Dictionary<int, long>();
+                foreach (var detail in movementDetails)
+                {
+                    detail.StockMovementId = result.Id;
+                    await _stockMovementDetailRepo.AddAsync(detail, cancellationToken).ConfigureAwait(false);
+                    AddMovementStockDelta(stockDeltas, detail.ProductId, GetMovementStockDelta(movement.MovementType, detail.Quantity));
+                }
 
-            await _auditService.LogAsync(nameof(StockMovement), result.Id, "Create", null, movement, 1, "System", $"Created stock movement {result.MovementNo}", cancellationToken).ConfigureAwait(false);
-            return result;
+                await ApplyStockDeltasAsync(stockDeltas, $"{movement.MovementType} - {movement.MovementNo}", cancellationToken).ConfigureAwait(false);
+                await _auditService.LogRequiredAsync(
+                    nameof(StockMovement), result.Id, "Create", null, result, 1, "System",
+                    $"Created stock movement {result.MovementNo}", cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return result;
+            }
+            catch (Exception failure)
+            {
+                await RollbackAfterFailureAsync(failure).ConfigureAwait(false);
+                throw;
+            }
         }
 
         public async Task UpdateStockMovementAsync(StockMovement movement, IEnumerable<StockMovementDetail> details, CancellationToken cancellationToken = default)
         {
-            var existing = await _stockMovementRepo.GetByIdAsync(movement.Id, cancellationToken).ConfigureAwait(false);
-            await _stockMovementRepo.UpdateAsync(movement, cancellationToken).ConfigureAwait(false);
-
-            var existingDetails = await _stockMovementDetailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
-            var movementDetails = existingDetails.Where(d => d.StockMovementId == movement.Id).ToList();
-            foreach (var detail in movementDetails)
+            var replacementDetails = details.ToList();
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                await _stockMovementDetailRepo.DeleteAsync(detail.Id, cancellationToken).ConfigureAwait(false);
-            }
+                var existing = await _stockMovementRepo.GetByIdForUpdateAsync(movement.Id, cancellationToken).ConfigureAwait(false);
+                if (existing == null)
+                {
+                    throw new KeyNotFoundException($"Stock movement {movement.Id} not found.");
+                }
 
-            foreach (var detail in details)
+                EnsureMovementIsNotSourceManaged(existing.MovementType, "update");
+                EnsureMovementIsNotSourceManaged(movement.MovementType, "update");
+                EnsureMovementStockEffectIsSupported(existing.MovementType, "update");
+                EnsureMovementStockEffectIsSupported(movement.MovementType, "update");
+                EnsureMovementDetailQuantitiesAreValid(movement.MovementType, replacementDetails);
+
+                var existingDetails = await _stockMovementDetailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
+                var movementDetails = existingDetails.Where(d => d.StockMovementId == movement.Id).ToList();
+                var stockDeltas = new Dictionary<int, long>();
+                foreach (var detail in movementDetails)
+                {
+                    AddMovementStockDelta(stockDeltas, detail.ProductId, -GetMovementStockDelta(existing.MovementType, detail.Quantity));
+                }
+
+                foreach (var detail in replacementDetails)
+                {
+                    AddMovementStockDelta(stockDeltas, detail.ProductId, GetMovementStockDelta(movement.MovementType, detail.Quantity));
+                }
+
+                foreach (var (productId, delta) in stockDeltas.OrderBy(entry => entry.Key))
+                {
+                    if (delta == 0)
+                        continue;
+
+                    await _productRepo.AdjustStockAsync(
+                        productId,
+                        checked((int)delta),
+                        $"Stock movement update {movement.MovementNo}",
+                        1,
+                        cancellationToken).ConfigureAwait(false);
+                }
+
+                await _stockMovementRepo.UpdateAsync(movement, cancellationToken).ConfigureAwait(false);
+                foreach (var detail in movementDetails)
+                {
+                    await _stockMovementDetailRepo.DeleteAsync(detail.Id, cancellationToken).ConfigureAwait(false);
+                }
+
+                foreach (var detail in replacementDetails)
+                {
+                    detail.StockMovementId = movement.Id;
+                    await _stockMovementDetailRepo.AddAsync(detail, cancellationToken).ConfigureAwait(false);
+                }
+
+                await _auditService.LogRequiredAsync(nameof(StockMovement), movement.Id, "Update", existing, movement, 1, "System", $"Updated stock movement {movement.MovementNo}", cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception failure)
             {
-                detail.StockMovementId = movement.Id;
-                await _stockMovementDetailRepo.AddAsync(detail, cancellationToken).ConfigureAwait(false);
-                await UpdateProductStockFromDetailAsync(detail, cancellationToken);
-            }
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["TransactionRollbackFailure"] = rollbackFailure;
+                }
 
-            await _auditService.LogAsync(nameof(StockMovement), movement.Id, "Update", null, movement, 1, "System", $"Updated stock movement {movement.MovementNo}", cancellationToken).ConfigureAwait(false);
+                throw;
+            }
         }
 
         public async Task DeleteStockMovementAsync(int id, CancellationToken cancellationToken = default)
         {
-            var existing = await _stockMovementRepo.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
-
-            var allDetails = await _stockMovementDetailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
-            var movementDetails = allDetails.Where(d => d.StockMovementId == id).ToList();
-            foreach (var detail in movementDetails)
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                await ReverseProductStockFromDetailAsync(detail, cancellationToken);
-                await _stockMovementDetailRepo.DeleteAsync(detail.Id, cancellationToken).ConfigureAwait(false);
-            }
+                var existing = await _stockMovementRepo.GetByIdForUpdateAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing == null)
+                {
+                    throw new KeyNotFoundException($"Stock movement {id} not found.");
+                }
 
-            await _stockMovementRepo.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(StockMovement), id, "Delete", null, null, 1, "System", $"Deleted stock movement {existing?.MovementNo ?? id.ToString()}", cancellationToken).ConfigureAwait(false);
+                EnsureMovementIsNotSourceManaged(existing.MovementType, "delete");
+                EnsureMovementStockEffectIsSupported(existing.MovementType, "delete");
+                var allDetails = await _stockMovementDetailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
+                var movementDetails = allDetails.Where(detail => detail.StockMovementId == id).ToList();
+                var stockDeltas = new Dictionary<int, long>();
+                foreach (var detail in movementDetails)
+                {
+                    AddMovementStockDelta(stockDeltas, detail.ProductId, -GetMovementStockDelta(existing.MovementType, detail.Quantity));
+                }
+
+                foreach (var (productId, delta) in stockDeltas.OrderBy(entry => entry.Key))
+                {
+                    if (delta == 0)
+                        continue;
+
+                    await _productRepo.AdjustStockAsync(
+                        productId,
+                        checked((int)delta),
+                        $"Stock movement delete {existing.MovementNo}",
+                        1,
+                        cancellationToken).ConfigureAwait(false);
+                }
+
+                foreach (var detail in movementDetails)
+                {
+                    await _stockMovementDetailRepo.DeleteAsync(detail.Id, cancellationToken).ConfigureAwait(false);
+                }
+
+                await _stockMovementRepo.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogRequiredAsync(
+                    nameof(StockMovement),
+                    id,
+                    "Delete",
+                    existing,
+                    null,
+                    1,
+                    "System",
+                    $"Deleted stock movement {existing?.MovementNo ?? id.ToString()}",
+                    cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                try
+                {
+                    await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    failure.Data["TransactionRollbackFailure"] = rollbackFailure;
+                }
+
+                throw;
+            }
         }
 
         // Stock Movement Details
@@ -126,29 +265,93 @@ namespace MMNextPOS.Application.Services
 
         public async Task<StockMovementDetail> AddStockMovementDetailAsync(StockMovementDetail detail, CancellationToken cancellationToken = default)
         {
-            var result = await _stockMovementDetailRepo.AddAsync(detail, cancellationToken).ConfigureAwait(false);
-            await UpdateProductStockFromDetailAsync(detail, cancellationToken);
-            await _auditService.LogAsync(nameof(StockMovementDetail), result.Id, "Create", null, result, 1, "System", $"Created stock movement detail", cancellationToken).ConfigureAwait(false);
-            return result;
+            ArgumentNullException.ThrowIfNull(detail);
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var movement = await GetMovementForDetailMutationAsync(detail.StockMovementId, "create", cancellationToken).ConfigureAwait(false);
+                EnsureMovementDetailQuantitiesAreValid(movement.MovementType, new[] { detail });
+
+                var result = await _stockMovementDetailRepo.AddAsync(detail, cancellationToken).ConfigureAwait(false);
+                var stockDeltas = new Dictionary<int, long>();
+                AddMovementStockDelta(stockDeltas, result.ProductId, GetMovementStockDelta(movement.MovementType, result.Quantity));
+                await ApplyStockDeltasAsync(stockDeltas, $"{movement.MovementType} - {movement.MovementNo}", cancellationToken).ConfigureAwait(false);
+                await _auditService.LogRequiredAsync(
+                    nameof(StockMovementDetail), result.Id, "Create", null, result, 1, "System",
+                    "Created stock movement detail", cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return result;
+            }
+            catch (Exception failure)
+            {
+                await RollbackAfterFailureAsync(failure).ConfigureAwait(false);
+                throw;
+            }
         }
 
         public async Task UpdateStockMovementDetailAsync(StockMovementDetail detail, CancellationToken cancellationToken = default)
         {
-            var existing = await _stockMovementDetailRepo.GetByIdAsync(detail.Id, cancellationToken).ConfigureAwait(false);
+            ArgumentNullException.ThrowIfNull(detail);
+            var detailReference = await _stockMovementDetailRepo.GetByIdAsync(detail.Id, cancellationToken).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException($"Stock movement detail {detail.Id} not found.");
+            if (detail.StockMovementId != detailReference.StockMovementId)
+                throw new InvalidOperationException("A stock movement detail cannot be moved to a different parent movement.");
 
-            await ReverseProductStockFromDetailAsync(existing, cancellationToken);
-            await _stockMovementDetailRepo.UpdateAsync(detail, cancellationToken).ConfigureAwait(false);
-            await UpdateProductStockFromDetailAsync(detail, cancellationToken);
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var movement = await GetMovementForDetailMutationAsync(detailReference.StockMovementId, "update", cancellationToken).ConfigureAwait(false);
+                var existing = await _stockMovementDetailRepo.GetByIdForUpdateAsync(detail.Id, cancellationToken).ConfigureAwait(false)
+                    ?? throw new KeyNotFoundException($"Stock movement detail {detail.Id} not found.");
+                if (existing.StockMovementId != movement.Id || detail.StockMovementId != movement.Id)
+                    throw new InvalidOperationException("The stock movement detail parent changed while the update was starting.");
 
-            await _auditService.LogAsync(nameof(StockMovementDetail), detail.Id, "Update", existing, detail, 1, "System", $"Updated stock movement detail", cancellationToken).ConfigureAwait(false);
+                EnsureMovementDetailQuantitiesAreValid(movement.MovementType, new[] { detail });
+                var stockDeltas = new Dictionary<int, long>();
+                AddMovementStockDelta(stockDeltas, existing.ProductId, -GetMovementStockDelta(movement.MovementType, existing.Quantity));
+                AddMovementStockDelta(stockDeltas, detail.ProductId, GetMovementStockDelta(movement.MovementType, detail.Quantity));
+                await ApplyStockDeltasAsync(stockDeltas, $"Stock movement detail update {movement.MovementNo}", cancellationToken).ConfigureAwait(false);
+                await _stockMovementDetailRepo.UpdateAsync(detail, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogRequiredAsync(
+                    nameof(StockMovementDetail), detail.Id, "Update", existing, detail, 1, "System",
+                    "Updated stock movement detail", cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                await RollbackAfterFailureAsync(failure).ConfigureAwait(false);
+                throw;
+            }
         }
 
         public async Task DeleteStockMovementDetailAsync(int id, CancellationToken cancellationToken = default)
         {
-            var existing = await _stockMovementDetailRepo.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
-            await ReverseProductStockFromDetailAsync(existing, cancellationToken);
-            await _stockMovementDetailRepo.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
-            await _auditService.LogAsync(nameof(StockMovementDetail), id, "Delete", existing, null, 1, "System", $"Deleted stock movement detail {existing?.Id ?? id}", cancellationToken).ConfigureAwait(false);
+            var detailReference = await _stockMovementDetailRepo.GetByIdAsync(id, cancellationToken).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException($"Stock movement detail {id} not found.");
+
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var movement = await GetMovementForDetailMutationAsync(detailReference.StockMovementId, "delete", cancellationToken).ConfigureAwait(false);
+                var existing = await _stockMovementDetailRepo.GetByIdForUpdateAsync(id, cancellationToken).ConfigureAwait(false)
+                    ?? throw new KeyNotFoundException($"Stock movement detail {id} not found.");
+                if (existing.StockMovementId != movement.Id)
+                    throw new InvalidOperationException("The stock movement detail parent changed while the delete was starting.");
+
+                var stockDeltas = new Dictionary<int, long>();
+                AddMovementStockDelta(stockDeltas, existing.ProductId, -GetMovementStockDelta(movement.MovementType, existing.Quantity));
+                await ApplyStockDeltasAsync(stockDeltas, $"Stock movement detail delete {movement.MovementNo}", cancellationToken).ConfigureAwait(false);
+                await _stockMovementDetailRepo.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+                await _auditService.LogRequiredAsync(
+                    nameof(StockMovementDetail), id, "Delete", existing, null, 1, "System",
+                    $"Deleted stock movement detail {id}", cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                await RollbackAfterFailureAsync(failure).ConfigureAwait(false);
+                throw;
+            }
         }
 
         // Assembly (BOM)
@@ -383,55 +586,107 @@ namespace MMNextPOS.Application.Services
         }
 
         // Private helper methods
-        private async Task UpdateProductStockFromDetailAsync(StockMovementDetail detail, CancellationToken cancellationToken)
+        private static long GetMovementStockDelta(string? movementType, int quantity)
         {
-            var movement = await _stockMovementRepo.GetByIdAsync(detail.StockMovementId, cancellationToken);
-            if (movement == null) return;
-
-            var adjustment = movement.MovementType switch
+            return movementType switch
             {
-                "Receive" => detail.Quantity,
-                "Purchase" => detail.Quantity,
-                "Return" => detail.Quantity,
-                "Issue" => -detail.Quantity,
-                "Sale" => -detail.Quantity,
-                "Damaged" => -detail.Quantity,
-                "Lost" => -detail.Quantity,
-                "Adjust" => detail.Quantity,
-                _ => 0
+                "Receive" or "Purchase" or "Return" or "Adjust" => quantity,
+                "Issue" or "Sale" or "Damaged" or "Lost" => -(long)quantity,
+                _ => 0L
             };
+        }
 
-            if (adjustment != 0)
+        private static void EnsureMovementDetailQuantitiesAreValid(
+            string? movementType,
+            IEnumerable<StockMovementDetail> details)
+        {
+            var isAdjustment = string.Equals(movementType, "Adjust", StringComparison.OrdinalIgnoreCase);
+            foreach (var detail in details)
             {
-                await _productRepo.AdjustStockAsync(detail.ProductId, adjustment,
-                    $"{movement.MovementType} - {movement.MovementNo}", 1, cancellationToken);
+                if (isAdjustment ? detail.Quantity == 0 : detail.Quantity <= 0)
+                {
+                    var requirement = isAdjustment ? "non-zero" : "positive";
+                    throw new ArgumentOutOfRangeException(
+                        nameof(details),
+                        detail.Quantity,
+                        $"Stock movement detail quantities must be {requirement} for {movementType} movements.");
+                }
             }
         }
 
-        private async Task ReverseProductStockFromDetailAsync(StockMovementDetail? detail, CancellationToken cancellationToken)
+        private static void EnsureMovementIsNotSourceManaged(string? movementType, string operation)
         {
-            if (detail == null) return;
-
-            var movement = await _stockMovementRepo.GetByIdAsync(detail.StockMovementId, cancellationToken);
-            if (movement == null) return;
-
-            var adjustment = movement.MovementType switch
+            if (string.Equals(movementType, "Sale", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(movementType, "Purchase", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(movementType, "Return", StringComparison.OrdinalIgnoreCase))
             {
-                "Receive" => -detail.Quantity,
-                "Purchase" => -detail.Quantity,
-                "Return" => -detail.Quantity,
-                "Issue" => detail.Quantity,
-                "Sale" => detail.Quantity,
-                "Damaged" => detail.Quantity,
-                "Lost" => detail.Quantity,
-                "Adjust" => -detail.Quantity,
-                _ => 0
-            };
+                throw new InvalidOperationException(
+                    $"Cannot {operation} source-managed stock movement type '{movementType}' through the generic inventory path; correct its source document instead.");
+            }
+        }
 
-            if (adjustment != 0)
+        private static void EnsureMovementStockEffectIsSupported(string? movementType, string operation)
+        {
+            if (movementType is "Receive" or "Purchase" or "Return" or "Adjust"
+                or "Issue" or "Sale" or "Damaged" or "Lost")
             {
-                await _productRepo.AdjustStockAsync(detail.ProductId, adjustment,
-                    $"Reverse {movement.MovementType} - {movement.MovementNo}", 1, cancellationToken);
+                return;
+            }
+
+            throw new InvalidOperationException(
+                $"Cannot {operation} stock movement type '{movementType ?? "unknown"}' because no explicit product stock effect rule is defined.");
+        }
+
+        private static void AddMovementStockDelta(IDictionary<int, long> stockDeltas, int productId, long delta)
+        {
+            if (delta == 0)
+                return;
+
+            stockDeltas.TryGetValue(productId, out var currentDelta);
+            stockDeltas[productId] = checked(currentDelta + delta);
+        }
+
+        private async Task<StockMovement> GetMovementForDetailMutationAsync(
+            int stockMovementId,
+            string operation,
+            CancellationToken cancellationToken)
+        {
+            var movement = await _stockMovementRepo.GetByIdForUpdateAsync(stockMovementId, cancellationToken).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException($"Stock movement {stockMovementId} not found.");
+
+            EnsureMovementIsNotSourceManaged(movement.MovementType, operation);
+            EnsureMovementStockEffectIsSupported(movement.MovementType, operation);
+            return movement;
+        }
+
+        private async Task ApplyStockDeltasAsync(
+            IReadOnlyDictionary<int, long> stockDeltas,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            foreach (var (productId, delta) in stockDeltas.OrderBy(entry => entry.Key))
+            {
+                if (delta == 0)
+                    continue;
+
+                await _productRepo.AdjustStockAsync(
+                    productId,
+                    checked((int)delta),
+                    reason,
+                    1,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async Task RollbackAfterFailureAsync(Exception failure)
+        {
+            try
+            {
+                await _unitOfWork.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception rollbackFailure)
+            {
+                failure.Data["TransactionRollbackFailure"] = rollbackFailure;
             }
         }
 

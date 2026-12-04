@@ -8,6 +8,7 @@ using Dapper;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MySqlConnector;
 using MMNextPOS.Application;
 using MMNextPOS.Infrastructure;
 using Xunit;
@@ -18,13 +19,16 @@ namespace MMNextPOS.Infrastructure.Tests
     /// Tests for migration idempotence - ensuring migrations can be safely run multiple times
     /// without causing errors or duplicate data.
     ///
-    /// Uses a shared MySQL container (see MySqlContainerFixture) to avoid spinning up
-    /// many parallel MySQL containers, which exhausts Docker memory in this environment.
-    /// Each test resets the database to a clean state via fixture.ResetDatabaseAsync().
-    /// </summary>
-    [Collection(nameof(MySqlContainerCollection))]
-    public class MigrationIdempotenceTests
-    {
+        /// Uses a shared MySQL container (see MySqlContainerFixture) to avoid spinning up
+        /// many parallel MySQL containers, which exhausts Docker memory in this environment.
+        /// Each test resets the database to a clean state via fixture.ResetDatabaseAsync().
+        /// </summary>
+        [Collection(nameof(MySqlContainerCollection))]
+        public class MigrationIdempotenceTests
+        {
+        private const string ExpectedLatestMigrationVersion = "026";
+        private const int ExpectedMigrationCount = 27;
+
         private readonly MySqlContainerFixture _fixture;
 
         public MigrationIdempotenceTests(MySqlContainerFixture fixture)
@@ -50,7 +54,7 @@ namespace MMNextPOS.Infrastructure.Tests
             // Assert - No exception thrown, verify schema version is set
             var currentVersion = await migrationRunner.GetCurrentVersionAsync();
             Assert.NotNull(currentVersion);
-            Assert.Equal("017", currentVersion); // Latest migration version
+            Assert.Equal(ExpectedLatestMigrationVersion, currentVersion);
         }
 
         [Fact]
@@ -71,7 +75,7 @@ namespace MMNextPOS.Infrastructure.Tests
             // Assert - All migrations should be skipped (already applied)
             Assert.True(result.Success);
             Assert.Equal(0, result.MigrationsApplied);
-            Assert.Equal(18, result.MigrationsSkipped); // 000..017
+            Assert.Equal(ExpectedMigrationCount, result.MigrationsSkipped);
             Assert.Equal(0, result.MigrationsFailed);
         }
 
@@ -87,7 +91,7 @@ namespace MMNextPOS.Infrastructure.Tests
             await migrationRunner.RunMigrationsAsync();
 
             // Verify migration history has all successful entries
-            var history = await migrationRunner.GetMigrationHistoryAsync(20);
+            var history = await migrationRunner.GetMigrationHistoryAsync(ExpectedMigrationCount);
             Assert.All(history, entry => Assert.True(entry.Success));
 
             // Verify we can query failed migrations (none should exist yet)
@@ -135,8 +139,8 @@ namespace MMNextPOS.Infrastructure.Tests
             Assert.True(validation.IsValid);
             Assert.Empty(validation.MissingMigrations);
             Assert.Empty(validation.FailedMigrations);
-            Assert.Equal("017", validation.CurrentVersion);
-            Assert.Equal("017", validation.ExpectedVersion);
+            Assert.Equal(ExpectedLatestMigrationVersion, validation.CurrentVersion);
+            Assert.Equal(ExpectedLatestMigrationVersion, validation.ExpectedVersion);
         }
 
         [Fact]
@@ -158,7 +162,7 @@ namespace MMNextPOS.Infrastructure.Tests
 
             // Assert
             Assert.Null(versionBefore); // No migrations applied yet
-            Assert.Equal("017", versionAfter); // Latest version after full run
+            Assert.Equal(ExpectedLatestMigrationVersion, versionAfter);
         }
 
         [Fact]
@@ -173,19 +177,21 @@ namespace MMNextPOS.Infrastructure.Tests
             await migrationRunner.RunMigrationsAsync();
 
             // Act - Get history
-            var history = await migrationRunner.GetMigrationHistoryAsync(20);
+            var history = await migrationRunner.GetMigrationHistoryAsync(ExpectedMigrationCount);
 
             // Assert
-            Assert.Equal(18, history.Count); // 18 migrations total (000-017)
+            Assert.Equal(ExpectedMigrationCount, history.Count);
 
             // Should be ordered by AppliedAt DESC (newest first). Because DATETIME has second
             // precision, adjacent migrations can share a timestamp, so verify the set and
             // relative order robustly rather than asserting a single exact sequence.
             var versions = history.Select(h => h.Version).ToList();
-            Assert.Equal(
-                new[] { "017", "016", "015", "014", "013", "012", "011", "010", "009", "008", "007", "006", "005", "004", "003", "002", "001", "000" },
-                versions.OrderByDescending(v => v).ToArray());
-            Assert.Contains(versions, v => v == "017");
+            var expectedVersions = Enumerable.Range(0, ExpectedMigrationCount)
+                .Reverse()
+                .Select(version => version.ToString("D3"))
+                .ToArray();
+            Assert.Equal(expectedVersions, versions.OrderByDescending(version => version).ToArray());
+            Assert.Contains(versions, version => version == ExpectedLatestMigrationVersion);
 
             // All should be successful
             Assert.All(history, entry => Assert.True(entry.Success));
@@ -317,7 +323,7 @@ ORDER BY TABLE_NAME, COLUMN_NAME";
             await migrationRunner.RunMigrationsAsync();
 
             // Act - Get history with checksums
-            var history = await migrationRunner.GetMigrationHistoryAsync(20);
+            var history = await migrationRunner.GetMigrationHistoryAsync(ExpectedMigrationCount);
 
             // Assert - All migrations should have consistent checksums
             Assert.All(history, entry =>
@@ -398,12 +404,173 @@ ORDER BY ORDINAL_POSITION";
             var updatedAtCol = columns.First(c => c.COLUMN_NAME == "UpdatedAt");
             Assert.Equal("datetime", ((string)updatedAtCol.DATA_TYPE).ToLowerInvariant());
 
-            // Current version is 017 after the full run
+            // Current version is 026 after the full run
             var migrationRunner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
             var currentVersion = await migrationRunner.GetCurrentVersionAsync();
-            Assert.Equal("017", currentVersion);
+            Assert.Equal(ExpectedLatestMigrationVersion, currentVersion);
+        }
+
+        [Fact]
+        public async Task PurchaseReturnDetails_SourcePurchaseLineLink_IsNullableAndIndexed()
+        {
+            await _fixture.ResetDatabaseAsync();
+            using var scope = _fixture.ServiceProvider.CreateScope();
+            var dbInit = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            await dbInit.InitializeAsync();
+
+            const string columnSql = @"
+SELECT DATA_TYPE, IS_NULLABLE
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'PurchaseReturnDetails'
+  AND COLUMN_NAME = 'PurchaseDetailId'";
+            var column = await unitOfWork.Connection.QuerySingleAsync(columnSql);
+            Assert.Equal("int", ((string)column.DATA_TYPE).ToLowerInvariant());
+            Assert.Equal("YES", (string)column.IS_NULLABLE);
+
+            const string indexSql = @"
+SELECT COUNT(*)
+FROM INFORMATION_SCHEMA.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'PurchaseReturnDetails'
+  AND INDEX_NAME = 'IX_PurchaseReturnDetails_PurchaseDetailId'";
+            Assert.Equal(1, await unitOfWork.Connection.ExecuteScalarAsync<int>(indexSql));
+
+            const string foreignKeySql = @"
+SELECT COUNT(*)
+FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'PurchaseReturnDetails'
+  AND COLUMN_NAME = 'PurchaseDetailId'
+  AND CONSTRAINT_NAME = 'FK_PurchaseReturnDetails_PurchaseDetail'
+  AND REFERENCED_TABLE_NAME = 'PurchaseDetails'
+  AND REFERENCED_COLUMN_NAME = 'Id'";
+            Assert.Equal(1, await unitOfWork.Connection.ExecuteScalarAsync<int>(foreignKeySql));
+
+            const string deleteRuleSql = @"
+SELECT COUNT(*)
+FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS
+WHERE CONSTRAINT_SCHEMA = DATABASE()
+  AND CONSTRAINT_NAME = 'FK_PurchaseReturnDetails_PurchaseDetail'
+  AND DELETE_RULE = 'RESTRICT'";
+            Assert.Equal(1, await unitOfWork.Connection.ExecuteScalarAsync<int>(deleteRuleSql));
+        }
+
+        [Fact]
+        public async Task SalesInvoiceNoUniqueIndex_PermitsMultipleNullsAndRejectsDuplicateValues()
+        {
+            await _fixture.ResetDatabaseAsync();
+            using var scope = _fixture.ServiceProvider.CreateScope();
+            var dbInit = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            await dbInit.InitializeAsync();
+
+            const string indexSql = @"
+SELECT COUNT(*)
+FROM INFORMATION_SCHEMA.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'Sales'
+  AND INDEX_NAME = 'UX_Sales_InvoiceNo'
+  AND NON_UNIQUE = 0";
+            Assert.Equal(1, await unitOfWork.Connection.ExecuteScalarAsync<int>(indexSql));
+
+            const string insertNullInvoicesSql = @"
+INSERT INTO Sales (CustomerId, SaleDate, TotalAmount, InvoiceNo)
+VALUES (NULL, UTC_TIMESTAMP(), 1.00, NULL), (NULL, UTC_TIMESTAMP(), 1.00, NULL)";
+            await unitOfWork.Connection.ExecuteAsync(insertNullInvoicesSql);
+
+            const string insertInvoiceSql = @"
+INSERT INTO Sales (CustomerId, SaleDate, TotalAmount, InvoiceNo)
+VALUES (NULL, UTC_TIMESTAMP(), 1.00, @InvoiceNo)";
+            var invoiceNo = "INV-UNIQUE-REGRESSION-001";
+            await unitOfWork.Connection.ExecuteAsync(insertInvoiceSql, new { InvoiceNo = invoiceNo });
+            var duplicateError = await Assert.ThrowsAsync<MySqlException>(
+                () => unitOfWork.Connection.ExecuteAsync(insertInvoiceSql, new { InvoiceNo = invoiceNo }));
+
+            Assert.Equal(1062, duplicateError.Number);
+            Assert.Contains(invoiceNo, duplicateError.Message, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task SalesRequestKeyUniqueIndex_PermitsMultipleNullsAndRejectsDuplicateValues()
+        {
+            await _fixture.ResetDatabaseAsync();
+            using var scope = _fixture.ServiceProvider.CreateScope();
+            var dbInit = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            await dbInit.InitializeAsync();
+
+            const string indexSql = @"
+SELECT COUNT(*)
+FROM INFORMATION_SCHEMA.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'Sales'
+  AND INDEX_NAME = 'UX_Sales_RequestKey'
+  AND NON_UNIQUE = 0";
+            Assert.Equal(1, await unitOfWork.Connection.ExecuteScalarAsync<int>(indexSql));
+
+            const string columnsSql = @"
+SELECT COUNT(*)
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'Sales'
+  AND COLUMN_NAME IN ('RequestKey', 'RequestHash', 'ReceiptText')";
+            Assert.Equal(3, await unitOfWork.Connection.ExecuteScalarAsync<int>(columnsSql));
+
+            await unitOfWork.Connection.ExecuteAsync(@"
+INSERT INTO Sales (CustomerId, SaleDate, TotalAmount, InvoiceNo, RequestKey)
+VALUES (NULL, UTC_TIMESTAMP(), 1.00, NULL, NULL), (NULL, UTC_TIMESTAMP(), 1.00, NULL, NULL)");
+
+            const string insertKeySql = @"
+INSERT INTO Sales (CustomerId, SaleDate, TotalAmount, InvoiceNo, RequestKey)
+VALUES (NULL, UTC_TIMESTAMP(), 1.00, NULL, @RequestKey)";
+            const string requestKey = "8c18c049ca45459f87a27c3e22562d40";
+            await unitOfWork.Connection.ExecuteAsync(insertKeySql, new { RequestKey = requestKey });
+            var duplicateError = await Assert.ThrowsAsync<MySqlException>(
+                () => unitOfWork.Connection.ExecuteAsync(insertKeySql, new { RequestKey = requestKey }));
+
+            Assert.Equal(1062, duplicateError.Number);
+            Assert.Contains("UX_Sales_RequestKey", duplicateError.Message, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task MigrationRunner_UniqueSalesInvoiceNo_WhenLegacyDuplicatesExist_FailsBeforeAddingIndex()
+        {
+            await _fixture.ResetDatabaseAsync();
+            using var scope = _fixture.ServiceProvider.CreateScope();
+            var migrationRunner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+            // Ensure SchemaVersions exists, then deliberately stop before migration 021.
+            await migrationRunner.GetPendingMigrationsAsync();
+            for (var version = 0; version <= 20; version++)
+            {
+                var priorMigration = await migrationRunner.RunMigrationAsync(version.ToString("D3"));
+                Assert.True(priorMigration.Success, $"Migration {version:D3} failed: {priorMigration.ErrorMessage}");
+            }
+
+            const string invoiceNo = "INV-LEGACY-DUPLICATE-001";
+            const string insertDuplicatesSql = @"
+INSERT INTO Sales (CustomerId, SaleDate, TotalAmount, InvoiceNo)
+VALUES (NULL, UTC_TIMESTAMP(), 1.00, @InvoiceNo), (NULL, UTC_TIMESTAMP(), 1.00, @InvoiceNo)";
+            await unitOfWork.Connection.ExecuteAsync(insertDuplicatesSql, new { InvoiceNo = invoiceNo });
+
+            var result = await migrationRunner.RunMigrationAsync("021");
+
+            Assert.False(result.Success);
+            var errorMessage = result.ErrorMessage ?? string.Empty;
+            Assert.Contains("Duplicate entry", errorMessage, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(invoiceNo, errorMessage, StringComparison.Ordinal);
+            Assert.Contains("UX_Migration021_DuplicateSalesInvoiceNo", errorMessage, StringComparison.Ordinal);
+            Assert.Equal(2, await unitOfWork.Connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM Sales WHERE InvoiceNo = @InvoiceNo", new { InvoiceNo = invoiceNo }));
+            Assert.Equal(0, await unitOfWork.Connection.ExecuteScalarAsync<int>(@"
+SELECT COUNT(*)
+FROM INFORMATION_SCHEMA.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'Sales'
+  AND INDEX_NAME = 'UX_Sales_InvoiceNo'"));
         }
     }
 }
-
-

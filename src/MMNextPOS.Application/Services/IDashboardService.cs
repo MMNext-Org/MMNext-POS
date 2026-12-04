@@ -9,6 +9,7 @@ namespace MMNextPOS.Application.Services
     {
         Task<DashboardWidget?> GetWidgetAsync(int id, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<DashboardWidget>> GetActiveWidgetsAsync(int? userId = null, int? locationId = null, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<Sale>> GetRecentSalesAsync(int maxRecords = 20, int? locationId = null, CancellationToken cancellationToken = default);
         Task<DashboardWidget> CreateWidgetAsync(DashboardWidget widget, int userId, CancellationToken cancellationToken = default);
         Task<DashboardWidget> UpdateWidgetAsync(DashboardWidget widget, int userId, CancellationToken cancellationToken = default);
         Task DeleteWidgetAsync(int id, int userId, CancellationToken cancellationToken = default);

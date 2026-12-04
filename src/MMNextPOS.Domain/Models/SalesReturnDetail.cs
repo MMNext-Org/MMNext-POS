@@ -10,6 +10,12 @@ namespace MMNextPOS.Domain.Models
         public int ProductId { get; set; }
         public int Quantity { get; set; }
         public decimal UnitPrice { get; set; }
+        public decimal LineTotal { get; set; }
         public string? Reason { get; set; }
+
+        /// <summary>
+        /// Product resolved from the original sale detail for reporting.
+        /// </summary>
+        public Product? Product { get; set; }
     }
 }

@@ -15,6 +15,7 @@ namespace MMNextPOS.Application
         {
             // Configure connection string options
             services.Configure<ConnectionStringOptions>(configuration.GetSection(ConnectionStringOptions.SectionName));
+            services.Configure<CloudflareTurnstileOptions>(configuration.GetSection(CloudflareTurnstileOptions.SectionName));
 
             // Register UnitOfWork as scoped (per request/operation)
             services.AddScoped<IUnitOfWork>(sp =>
@@ -76,6 +77,9 @@ namespace MMNextPOS.Application
             services.AddScoped<IPCUpdateRepository, PCUpdateRepository>();
             services.AddScoped<IClientUpdateRequestRepository, ClientUpdateRequestRepository>();
             services.AddScoped<IReportMenusRepository, ReportMenusRepository>();
+            services.AddScoped<IExpenseRepository, ExpenseRepository>();
+            services.AddScoped<IExpenseTypeRepository, ExpenseTypeRepository>();
+            services.AddScoped<IRecurringExpenseRepository, RecurringExpenseRepository>();
             services.AddScoped<IThemeRepository, ThemeRepository>();
             services.AddScoped<ILanguageRepository, LanguageRepository>();
             services.AddScoped<IChangeDateLogRepository, ChangeDateLogRepository>();
@@ -109,9 +113,12 @@ namespace MMNextPOS.Application
             services.AddScoped<DatabaseInitializer>();
 
             // Register application services
+            services.AddSingleton<Services.IPasswordHashingService, Services.BCryptPasswordHashingService>();
+            services.AddScoped<Services.ISalePrintService, Services.SalePrintService>();
             services.AddScoped<Services.ISalesService, Services.SalesService>();
             services.AddScoped<Services.ICustomerService, Services.CustomerService>();
             services.AddScoped<Services.IProductService, Services.ProductService>();
+            services.AddScoped<Services.ICategoryService, Services.CategoryService>();
             services.AddScoped<Services.ICategoryService, Services.CategoryService>();
             services.AddScoped<Services.IUnitService, Services.UnitService>();
             services.AddScoped<Services.IGroupService, Services.GroupService>();
@@ -125,6 +132,7 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IRoleService, Services.RoleService>();
             services.AddScoped<Services.IUserRoleService, Services.UserRoleService>();
             services.AddScoped<Services.IMenuRoleService, Services.MenuRoleService>();
+            services.AddScoped<Services.IMainNavigationService, Services.MainNavigationService>();
             services.AddScoped<Services.ISupplierService, Services.SupplierService>();
             services.AddScoped<Services.ISaleTempService, Services.SaleTempService>();
             services.AddScoped<Services.ISaleTempDetailService, Services.SaleTempDetailService>();
@@ -137,11 +145,18 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IPurchaseDetailService, Services.PurchaseDetailService>();
             services.AddScoped<Services.IPurchaseReturnService, Services.PurchaseReturnService>();
             services.AddScoped<Services.IInventoryService, Services.InventoryService>();
+            services.AddScoped<Services.IExpenseService, Services.ExpenseService>();
+            services.AddScoped<Services.IExpenseTypeService, Services.ExpenseTypeService>();
+            services.AddScoped<Services.IExpenseSummaryService, Services.ExpenseSummaryService>();
+            services.AddScoped<Services.IRecurringExpenseService, Services.RecurringExpenseService>();
             services.AddScoped<Services.ISettingService, Services.SettingService>();
             services.AddScoped<Services.ILicenseInfoService, Services.LicenseInfoService>();
             services.AddSingleton<Services.IDeviceFingerprintService, Services.DeviceFingerprintService>();
             services.AddScoped<Services.ILicenseGuard, Services.LicenseGuard>();
             services.AddScoped<Services.IReportService, Services.ReportService>();
+            services.AddScoped<Services.IReportMenusService, Services.ReportMenusService>();
+            services.AddScoped<Services.IPurchaseReportService, Services.PurchaseReportService>();
+            services.AddScoped<Services.ISalesReportService, Services.SalesReportService>();
 
             // Theme & Language services
             services.AddScoped<Services.IThemeService, Services.ThemeService>();
@@ -191,6 +206,11 @@ namespace MMNextPOS.Application
 
             // Admin/Cross-cutting services
             services.AddScoped<Services.ISystemSettingService, Services.SystemSettingService>();
+            services.AddScoped<IDatabaseBackupProvider>(sp =>
+            {
+                var options = sp.GetRequiredService<IOptions<ConnectionStringOptions>>();
+                return new MySqlDatabaseBackupProvider(options.Value.Default);
+            });
             services.AddScoped<Services.IBackupService, Services.BackupService>();
             services.AddScoped<Services.IMigrationService, Services.MigrationService>();
             services.AddScoped<Services.ISuperAdminService, Services.SuperAdminService>();

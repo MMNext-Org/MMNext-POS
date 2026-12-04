@@ -44,7 +44,7 @@ namespace MMNextPOS.Application.Services
                 MovementType = "Sale",
                 MovementDate = sale.SaleDate == default ? DateTime.UtcNow : sale.SaleDate,
                 LocationId = sale.LocationId,
-                CustomerId = sale.CustomerId > 0 ? sale.CustomerId : (int?)null,
+                CustomerId = sale.CustomerId.GetValueOrDefault() > 0 ? sale.CustomerId : null,
                 Quantity = totalQty,
                 Status = "Active",
                 CreatedByUserId = createdByUserId,
@@ -81,19 +81,20 @@ namespace MMNextPOS.Application.Services
             if (details == null) throw new ArgumentNullException(nameof(details));
 
             var totalQty = details.Sum(d => d.Quantity);
-            var movementNo = $"SM-{purchase.PurchaseDate:yyyyMMddHHmmss}-P-{purchase.Id}";
+            var movementDate = DateTime.UtcNow;
+            var movementNo = $"SM-PUR-{movementDate:yyyyMMddHHmmssfff}-{purchase.Id}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
 
             var movement = new StockMovement
             {
                 MovementNo = movementNo,
                 MovementType = "Purchase",
-                MovementDate = purchase.PurchaseDate == default ? DateTime.UtcNow : purchase.PurchaseDate,
+                MovementDate = movementDate,
                 LocationId = purchase.LocationId,
                 SupplierId = purchase.SupplierId > 0 ? purchase.SupplierId : (int?)null,
                 Quantity = totalQty,
                 Status = "Active",
                 CreatedByUserId = createdByUserId,
-                Reason = $"Purchase #{purchase.Id} ({purchase.InvoiceNo})",
+                Reason = $"Purchase receipt #{purchase.Id} ({purchase.InvoiceNo})",
                 IsActive = true
             };
 
@@ -259,6 +260,63 @@ namespace MMNextPOS.Application.Services
                 Notes = $"Issue: {reasonCode}"
             };
             await _detailRepo.AddAsync(detailRow, cancellationToken).ConfigureAwait(false);
+
+            return created;
+        }
+
+        public async Task<StockMovement> AddPurchaseReturnIssueMovementAsync(
+            PurchaseReturn purchaseReturn,
+            int sourcePurchaseDetailId,
+            int productId,
+            int quantity,
+            decimal unitCost,
+            int? locationId,
+            int? createdByUserId,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(purchaseReturn);
+            if (purchaseReturn.Id <= 0 || purchaseReturn.PurchaseId <= 0 || purchaseReturn.SupplierId <= 0)
+                throw new ArgumentException("A persisted purchase return with a source purchase and supplier is required.", nameof(purchaseReturn));
+            if (sourcePurchaseDetailId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(sourcePurchaseDetailId));
+            if (productId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(productId));
+            if (quantity <= 0)
+                throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Quantity must be positive for an issue movement.");
+            if (unitCost < 0m)
+                throw new ArgumentOutOfRangeException(nameof(unitCost), unitCost, "Unit cost must be non-negative.");
+
+            var now = DateTime.UtcNow;
+            var movement = new StockMovement
+            {
+                MovementNo = $"SM-PRT-{now:yyyyMMddHHmmssfff}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+                MovementType = StockMovementType.Issue.ToDbString(),
+                ReasonCode = "PURCHASE_RETURN",
+                Reason = $"Supplier return {purchaseReturn.ReturnNo} receipt",
+                MovementDate = now,
+                LocationId = locationId,
+                SupplierId = purchaseReturn.SupplierId,
+                ProductId = productId,
+                ReferenceId = purchaseReturn.Id,
+                ReferenceType = "PurchaseReturn",
+                Quantity = quantity,
+                Status = "Active",
+                CreatedByUserId = createdByUserId,
+                IsActive = true
+            };
+
+            var created = await _movementRepo.AddAsync(movement, cancellationToken).ConfigureAwait(false);
+            await _detailRepo.AddAsync(new StockMovementDetail
+            {
+                StockMovementId = created.Id,
+                ProductId = productId,
+                Quantity = quantity,
+                UnitCost = unitCost,
+                LineTotal = quantity * unitCost,
+                LocationId = locationId,
+                ReferenceDetailId = sourcePurchaseDetailId,
+                Notes = $"Purchase return {purchaseReturn.ReturnNo}; source purchase detail {sourcePurchaseDetailId}"
+            }, cancellationToken).ConfigureAwait(false);
 
             return created;
         }

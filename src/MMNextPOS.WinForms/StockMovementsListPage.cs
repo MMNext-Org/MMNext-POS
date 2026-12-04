@@ -60,6 +60,21 @@ namespace MMNextPOS.WinForms
         protected override async Task OnEditAsync(StockMovement entity)
         {
             using var form = CreateEditForm(entity);
+            try
+            {
+                await form.LoadMovementDetailsAsync(CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Failed to load stock movement details: {exception.Message}",
+                    "Stock Movements",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
             if (form.ShowDialog(this) == DialogResult.OK)
             {
                 await LoadAsync();

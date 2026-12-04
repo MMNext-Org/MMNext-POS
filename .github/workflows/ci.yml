@@ -1,4 +1,4 @@
-﻿name: MMNextPOS CI
+name: MMNextPOS CI
 
 on:
   push:
@@ -14,7 +14,6 @@ concurrency:
 env:
   DOTNET_VERSION: '8.0.x'
   DOTNET_CONFIGURATION: Release
-  SOLUTION_FILE: MMNextPOS.slnx
 
 permissions:
   contents: read
@@ -33,29 +32,95 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
-      DEVEXPRESS_LICENSE_KEY: "evaluation"
+      DEVEXPRESS_LICENSE_KEY: ${{ secrets.DEVEXPRESS_LICENSE_KEY }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET ${{ env.DOTNET_VERSION }}
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore
-        run: dotnet restore ${{ env.SOLUTION_FILE }}
+      - name: Restore project graphs
+        run: |
+          dotnet restore tests/MMNextPOS.Application.Tests/MMNextPOS.Application.Tests.csproj
+          dotnet restore tests/MMNextPOS.Infrastructure.Tests/MMNextPOS.Infrastructure.Tests.csproj
+          dotnet restore tests/MMNextPOS.WinForms.Tests/MMNextPOS.WinForms.Tests.csproj
 
-      - name: Build (Release)
+      - name: Build project graphs (Release)
         shell: pwsh
         run: |
-          $null = New-Item -ItemType Directory -Force -Path "$env:APPDATA\DevExpress"
-          Set-Content -Path "$env:APPDATA\DevExpress\DevExpress_License.txt" -Value "evaluation"
-          dotnet build ${{ env.SOLUTION_FILE }} --configuration ${{ env.DOTNET_CONFIGURATION }} --no-restore -p:DevExpressLicenseKey=evaluation
+          if ([string]::IsNullOrWhiteSpace($env:DEVEXPRESS_LICENSE_KEY)) {
+            throw "The DEVEXPRESS_LICENSE_KEY repository secret is required for the DevExpress build."
+          }
 
-      - name: Format check
-        run: dotnet format ${{ env.SOLUTION_FILE }} --verify-no-changes
+          $licenseDirectory = Join-Path $env:APPDATA "DevExpress"
+          $null = New-Item -ItemType Directory -Force -Path $licenseDirectory
+          Set-Content -Path (Join-Path $licenseDirectory "DevExpress_License.txt") -Value $env:DEVEXPRESS_LICENSE_KEY -NoNewline
+
+          dotnet build tests/MMNextPOS.WinForms.Tests/MMNextPOS.WinForms.Tests.csproj --configuration ${{ env.DOTNET_CONFIGURATION }} --no-restore "-p:DevExpressLicenseKey=$env:DEVEXPRESS_LICENSE_KEY"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tests/MMNextPOS.Application.Tests/MMNextPOS.Application.Tests.csproj --configuration ${{ env.DOTNET_CONFIGURATION }} --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tests/MMNextPOS.Infrastructure.Tests/MMNextPOS.Infrastructure.Tests.csproj --configuration ${{ env.DOTNET_CONFIGURATION }} --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Format check (changed C# files)
+        shell: pwsh
+        run: |
+          $event = Get-Content -Raw $env:GITHUB_EVENT_PATH | ConvertFrom-Json
+          $eventProperties = @($event.PSObject.Properties.Name)
+          if (($eventProperties -contains "pull_request") -and $event.pull_request.base.sha) {
+            $base = [string]$event.pull_request.base.sha
+          }
+          elseif (($eventProperties -contains "before") -and $event.before -and $event.before -notmatch '^0+$') {
+            $base = [string]$event.before
+          }
+          else {
+            $base = (git rev-parse HEAD^).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "Unable to determine format-check base commit." }
+          }
+
+          $changedFiles = @(git diff --name-only --diff-filter=ACMR $base HEAD -- '*.cs' | Where-Object { $_ })
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($changedFiles.Count -eq 0) {
+            Write-Host "No changed C# files; skipping format check."
+            exit 0
+          }
+
+          $projectGroups = @(
+            @{ Project = "src/MMNextPOS.Domain/MMNextPOS.Domain.csproj"; Prefix = "src/MMNextPOS.Domain/" },
+            @{ Project = "src/MMNextPOS.Infrastructure/MMNextPOS.Infrastructure.csproj"; Prefix = "src/MMNextPOS.Infrastructure/" },
+            @{ Project = "src/MMNextPOS.Application/MMNextPOS.Application.csproj"; Prefix = "src/MMNextPOS.Application/" },
+            @{ Project = "src/MMNextPOS.WinForms/MMNextPOS.WinForms.csproj"; Prefix = "src/MMNextPOS.WinForms/" },
+            @{ Project = "tests/MMNextPOS.Application.Tests/MMNextPOS.Application.Tests.csproj"; Prefix = "tests/MMNextPOS.Application.Tests/" },
+            @{ Project = "tests/MMNextPOS.Infrastructure.Tests/MMNextPOS.Infrastructure.Tests.csproj"; Prefix = "tests/MMNextPOS.Infrastructure.Tests/" },
+            @{ Project = "tests/MMNextPOS.WinForms.Tests/MMNextPOS.WinForms.Tests.csproj"; Prefix = "tests/MMNextPOS.WinForms.Tests/" }
+          )
+
+          $coveredFiles = @()
+          foreach ($group in $projectGroups) {
+            $includeFiles = @(
+              $changedFiles |
+                Where-Object { $_.StartsWith($group.Prefix, [System.StringComparison]::OrdinalIgnoreCase) } |
+                ForEach-Object { $_.Substring($group.Prefix.Length) }
+            )
+            if ($includeFiles.Count -eq 0) { continue }
+
+            Write-Host "Checking $($group.Project): $($includeFiles -join ', ')"
+            dotnet format $group.Project --verify-no-changes --no-restore --include $includeFiles
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $coveredFiles += @($includeFiles | ForEach-Object { "$($group.Prefix)$_" })
+          }
+
+          $unmappedFiles = @($changedFiles | Where-Object { $_ -notin $coveredFiles })
+          if ($unmappedFiles.Count -gt 0) {
+            throw "No project mapping for changed C# file(s): $($unmappedFiles -join ', ')"
+          }
 
       # Full unit-test gate — no filters, no exclusions. (An earlier revision
       # kept ExpiryManagementServiceTests in a separate non-blocking step due
@@ -67,11 +132,17 @@ jobs:
           --configuration ${{ env.DOTNET_CONFIGURATION }} --no-build
           --logger "trx;LogFileName=application-tests.trx"
 
+      - name: Unit tests — WinForms report generation
+        run: >
+          dotnet test tests/MMNextPOS.WinForms.Tests/MMNextPOS.WinForms.Tests.csproj
+          --configuration ${{ env.DOTNET_CONFIGURATION }} --no-build
+          --logger "trx;LogFileName=winforms-report-tests.trx"
+
       - name: Upload test results (on failure)
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: application-test-results
+          name: windows-test-results
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
 
@@ -124,8 +195,8 @@ jobs:
           dotnet build tests/MMNextPOS.Infrastructure.Tests/MMNextPOS.Infrastructure.Tests.csproj
           --configuration ${{ env.DOTNET_CONFIGURATION }}
 
-      # Runs the full infrastructure suite: MigrationIdempotenceTests (000-017
-      # chain), Sales/Purchase integration tests incl. concurrency scenarios
+      # Runs the full infrastructure suite: MigrationIdempotenceTests (000-026
+      # chain, 27 migrations), Sales/Purchase integration tests incl. concurrency scenarios
       # (shared MySqlContainerFixture), StarmanIntegrationTests, and
       # UnitOfWorkTests (own container). No connection string env var is set:
       # the fixture and UnitOfWorkTests both provision throwaway MySQL

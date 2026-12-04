@@ -114,7 +114,7 @@ namespace MMNextPOS.WinForms
             _salesReturn = (SalesReturn)entity;
             _returnNoEdit.Text = _salesReturn.ReturnNo;
             _saleIdEdit.Value = _salesReturn.SaleId;
-            _customerIdEdit.Value = _salesReturn.CustomerId;
+            _customerIdEdit.Value = _salesReturn.CustomerId.GetValueOrDefault();
             _returnDateEdit.EditValue = _salesReturn.ReturnDate == default ? DateTime.Today : _salesReturn.ReturnDate;
             _totalAmountEdit.Value = _salesReturn.TotalAmount;
             _reasonEdit.Text = _salesReturn.Reason ?? string.Empty;

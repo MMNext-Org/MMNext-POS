@@ -23,9 +23,7 @@ namespace MMNextPOS.WinForms
             : base(service, serviceProvider)
         {
             // Restrict status filter to voucher-relevant values (base populates a generic list).
-            _statusFilter.Properties.Items.Clear();
-            _statusFilter.Properties.Items.AddRange(new[] { "All", "Draft", "Posted", "Voided" });
-            _statusFilter.SelectedIndex = 0;
+            SetStatusFilterOptions(new[] { "All", "Draft", "Posted", "Voided" });
 
             // Workflow buttons: Post / Void (single-row status updates, no transaction needed).
             AppendToolbarButton("Post", PostSelected_Click, 910, 90);

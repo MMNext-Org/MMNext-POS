@@ -1,58 +1,85 @@
 using System;
-using System.Collections.Generic;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
-using MMNextPOS.Application.Services;
+using Microsoft.Extensions.Options;
 
 namespace MMNextPOS.Application.Services
 {
     /// <summary>
-    /// Cloudflare Turnstile verification service.
-    /// Verifies Turnstile tokens server-side against the Cloudflare API.
+    /// Client for a separately hosted API that performs Cloudflare Turnstile Siteverify.
+    /// The desktop application sends only the widget response token; the secret stays on the backend.
     /// </summary>
-    public class CloudflareTurnstileVerificationService : ITurnstileVerificationService
+    public sealed class CloudflareTurnstileVerificationService : ITurnstileVerificationService
     {
-        private readonly IConfiguration _configuration;
-        private readonly string _secretKey;
+        private static readonly HttpClient SharedHttpClient = new(new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+
+        private readonly CloudflareTurnstileOptions _options;
         private readonly HttpClient _httpClient;
 
-        public CloudflareTurnstileVerificationService(IConfiguration configuration)
+        public CloudflareTurnstileVerificationService(IOptions<CloudflareTurnstileOptions> options)
+            : this(options, SharedHttpClient)
         {
-            _configuration = configuration;
-            _secretKey = _configuration
-                .GetSection("Cloudflare:Turnstile:SecretKey")
-                .Value ?? throw new InvalidOperationException("Turnstile SecretKey not configured");
-            _httpClient = new HttpClient { BaseAddress = new Uri("https://api.cloudflare.com") };
+        }
+
+        public CloudflareTurnstileVerificationService(
+            IOptions<CloudflareTurnstileOptions> options,
+            HttpClient httpClient)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            _options = options.Value;
+            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         }
 
         public async Task<bool> VerifyAsync(string token)
         {
-            if (string.IsNullOrWhiteSpace(token))
+            if (!_options.IsReady || string.IsNullOrWhiteSpace(token) || token.Length > 2048)
+            {
                 return false;
+            }
 
             var content = new StringContent(
-                $"{{\"secret\": \"{_secretKey}\", \"response\": \"{token}\"}}",
-                System.Text.Encoding.UTF8,
+                JsonSerializer.Serialize(new { response = token }),
+                Encoding.UTF8,
                 "application/json");
 
-            var response = await _httpClient.PostAsync("/turnstile/verify", content);
+            using (content)
+            {
+                try
+                {
+                    using var response = await _httpClient
+                        .PostAsync(_options.VerificationEndpoint, content)
+                        .ConfigureAwait(false);
 
-            if (!response.IsSuccessStatusCode)
-                return false;
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        return false;
+                    }
 
-            var json = await response.Content.ReadAsStringAsync();
-            var result = JsonSerializer.Deserialize<TurnstileVerificationResult>(json);
-
-            return result?.Success ?? false;
+                    var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var result = JsonSerializer.Deserialize<TurnstileVerificationResult>(json);
+                    return result?.Success ?? false;
+                }
+                catch (Exception exception) when (
+                    exception is HttpRequestException or TaskCanceledException or JsonException)
+                {
+                    return false;
+                }
+            }
         }
 
-        private class TurnstileVerificationResult
+        private sealed class TurnstileVerificationResult
         {
-            [JsonPropertyName("success")] public bool Success { get; set; }
-            [JsonPropertyName("error-codes")] public string[]? ErrorCodes { get; set; }
+            [JsonPropertyName("success")]
+            public bool Success { get; set; }
         }
     }
 }

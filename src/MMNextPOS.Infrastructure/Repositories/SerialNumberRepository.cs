@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Dapper;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.Infrastructure.Repositories
@@ -16,6 +18,24 @@ namespace MMNextPOS.Infrastructure.Repositories
         {
             var all = await GetAllAsync(cancellationToken).ConfigureAwait(false);
             return all.FirstOrDefault(s => s.SerialNumberValue == serialNumber && s.IsActive);
+        }
+
+        public async Task<SerialNumber?> GetBySerialNumberForUpdateAsync(string serialNumber, CancellationToken cancellationToken = default)
+        {
+            if (Transaction == null)
+                throw new InvalidOperationException("A serial number row can only be locked inside an active transaction.");
+
+            const string sql = @"SELECT *
+FROM SerialNumbers
+WHERE SerialNumberValue = @SerialNumberValue
+  AND IsActive = 1
+  AND IsDeleted = 0
+FOR UPDATE";
+            return await Connection.QuerySingleOrDefaultAsync<SerialNumber>(new CommandDefinition(
+                sql,
+                new { SerialNumberValue = serialNumber },
+                transaction: Transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
         public async Task<IReadOnlyList<SerialNumber>> GetByProductIdAsync(int productId, CancellationToken cancellationToken = default)
