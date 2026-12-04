@@ -43,6 +43,7 @@ namespace MMNextPOS.WinForms
         private DevExpress.XtraEditors.ComboBoxEdit _paymentMethodCombo = null!;
         private SimpleButton _printButton = null!;
         private LookUpEdit _productLookup = null!;
+        private ProgressBarControl _progressBar = null!;
 
         // Cache for products
         private List<Product> _allProducts = new();
@@ -293,6 +294,13 @@ namespace MMNextPOS.WinForms
             };
             closeButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
+            // Progress indicator
+            _progressBar = new ProgressBarControl
+            {
+                Dock = DockStyle.Fill
+            };
+            buttonPanel.Controls.Add(_progressBar);
+
             buttonPanel.Controls.Add(_printButton);
             buttonPanel.Controls.Add(closeButton);
 
@@ -317,6 +325,7 @@ namespace MMNextPOS.WinForms
         {
             try
             {
+                ShowProgress("Loading reference data...");
                 SetWaitCursor(true);
 
                 // Load customers
@@ -346,16 +355,18 @@ namespace MMNextPOS.WinForms
             }
             finally
             {
+                HideProgress();
                 SetWaitCursor(false);
             }
         }
 
-        private async Task LoadDraftAsync()
+        private Task LoadDraftAsync()
         {
-            if (_currentDraft == null) return;
+            if (_currentDraft == null) return Task.CompletedTask;
 
             try
             {
+                ShowProgress("Loading draft...");
                 SetWaitCursor(true);
 
                 // Load customer
@@ -382,8 +393,11 @@ namespace MMNextPOS.WinForms
             }
             finally
             {
+                HideProgress();
                 SetWaitCursor(false);
             }
+
+            return Task.CompletedTask;
         }
 
         private void DetailsView_CellValueChanged(object sender, DevExpress.XtraGrid.Views.Base.CellValueChangedEventArgs e)
@@ -408,6 +422,7 @@ namespace MMNextPOS.WinForms
 
             try
             {
+                ShowProgress("Printing receipt...");
                 SetWaitCursor(true);
                 _printButton.Enabled = false;
 
@@ -427,6 +442,7 @@ namespace MMNextPOS.WinForms
             }
             finally
             {
+                HideProgress();
                 SetWaitCursor(false);
                 _printButton.Enabled = true;
             }

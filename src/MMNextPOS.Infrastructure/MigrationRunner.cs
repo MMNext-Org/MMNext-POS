@@ -252,7 +252,8 @@ LIMIT @Limit";
                 new { Version = "017", FileName = "017_JournalVouchers.sql", Description = "Add JournalVouchers and JournalVoucherDetails tables for double-entry accounting" },
                 new { Version = "018", FileName = "018_AddCompanySearchMethod.sql", Description = "Add SearchMethod column to Companies table for product search matching behavior" },
                 new { Version = "019", FileName = "019_SalesMoneyColumns.sql", Description = "Persist sale money breakdown (subtotal, discount, tax, net, paid, change, method) and sale detail discount/tax/line total" },
-                new { Version = "020", FileName = "020_PrinterSettings.sql", Description = "Add PrinterSettings table for per-document print routing (printer, paper size, characters per line, cash drawer, auto cut)" }
+                new { Version = "020", FileName = "020_PrinterSettings.sql", Description = "Add PrinterSettings table for per-document print routing (printer, paper size, characters per line, cash drawer, auto cut)" },
+                new { Version = "021", FileName = "021_AddVerificationCodesTable.sql", Description = "Add VerificationCodes table for storing password reset verification codes" }
             };
 
             foreach (var known in knownMigrations)

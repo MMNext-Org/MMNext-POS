@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -9,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms;
+using MySqlConnector;
 
 namespace MMNextPOS.WinForms
 {
@@ -29,10 +32,10 @@ namespace MMNextPOS.WinForms
         private TextEdit _newPasswordEdit = null!;
         private TextEdit _confirmPasswordEdit = null!;
         private CheckEdit _showPasswordCheck = null!;
+        private TextEdit _verificationCodeEdit = null!;
         private SimpleButton _resetButton = null!;
         private SimpleButton _cancelButton = null!;
         private LabelControl _statusLabel = null!;
-
         private List<User> _users = new();
 
         public ResetPasswordForm(
@@ -113,27 +116,6 @@ namespace MMNextPOS.WinForms
             };
             _mainPanel.Controls.Add(userLabel);
 
-            // User lookup
-            _userLookup = new LookUpEdit
-            {
-                Dock = DockStyle.Top,
-                Height = 38,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Properties =
-                {
-                    AutoHeight = false,
-                    Padding = new Padding(10, 0, 10, 0),
-                    NullText = "Select a user...",
-                    DisplayMember = "DisplayName",
-                    ValueMember = "Id",
-                    ShowHeader = false,
-                    PopupFormMinSize = new System.Drawing.Size(400, 300),
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoComplete,
-                    AutoSearchColumnIndex = 0
-                }
-            };
-            _mainPanel.Controls.Add(_userLookup);
-
             // Spacer
             var spacer2 = new PanelControl
             {
@@ -194,6 +176,7 @@ namespace MMNextPOS.WinForms
             _mainPanel.Controls.Add(confirmPasswordLabel);
 
             // Confirm password edit
+            // Confirm password edit
             _confirmPasswordEdit = new TextEdit
             {
                 Dock = DockStyle.Top,
@@ -211,6 +194,22 @@ namespace MMNextPOS.WinForms
             };
             _confirmPasswordEdit.KeyDown += OnKeyDown;
             _mainPanel.Controls.Add(_confirmPasswordEdit);
+
+            // Verification code field
+            _verificationCodeEdit = new TextEdit
+            {
+                Dock = DockStyle.Top,
+                Height = 38,
+                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Properties =
+                            {
+                                AutoHeight = false,
+                                NullText = "Enter verification code",
+                                Padding = new Padding(10, 0, 10, 0)
+                            }
+            };
+            _verificationCodeEdit.KeyDown += OnKeyDown;
+            _mainPanel.Controls.Add(_verificationCodeEdit);
 
             // Spacer
             var spacer4 = new PanelControl
@@ -336,6 +335,7 @@ namespace MMNextPOS.WinForms
             }
         }
 
+
         private void BindUsers<T>(IEnumerable<T> users) where T : class
         {
             _userLookup.Properties.DataSource = users;
@@ -368,6 +368,8 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
+            int resolvedUserId = userId.Value;
+
             if (string.IsNullOrWhiteSpace(newPassword))
             {
                 ShowStatus("Please enter a new password", true);
@@ -389,8 +391,17 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
+            // Verify code matches confirmation (if verification code is required)
+            var verificationCode = _verificationCodeEdit.Text;
+            if (string.IsNullOrWhiteSpace(verificationCode))
+            {
+                ShowStatus("Please enter the verification code", true);
+                _verificationCodeEdit.Focus();
+                return;
+            }
+
             // Prevent admin from resetting their own password through this form
-            if (_userSession.IsAuthenticated && userId.Value == _userSession.CurrentUser!.Id)
+            if (_userSession.IsAuthenticated && resolvedUserId == _userSession.CurrentUser!.Id)
             {
                 ShowStatus("Use 'Change Password' to change your own password", true);
                 return;
@@ -408,14 +419,13 @@ namespace MMNextPOS.WinForms
             {
                 await RunAsync(async ct =>
                 {
-                    var success = await _userService.ResetPasswordAsync(userId.Value, newPassword, ct);
-
+                    var success = await _userService.ResetPasswordAsync(resolvedUserId, newPassword, verificationCode, ct);
                     if (!success)
                         throw new InvalidOperationException("User not found or inactive");
                 });
 
                 // Success
-                var selectedUser = _users.FirstOrDefault(u => u.Id == userId.Value);
+                var selectedUser = _users.FirstOrDefault(u => u.Id == resolvedUserId);
                 ShowStatus($"Password reset for '{selectedUser?.Username}' successfully!", false);
                 await Task.Delay(1500);
                 this.DialogResult = DialogResult.OK;
@@ -424,9 +434,28 @@ namespace MMNextPOS.WinForms
             {
                 ShowStatus(ex.Message, true);
             }
+            // Intentional broad catch at the UI boundary: unexpected service or
+            // repository failures are surfaced to the user instead of crashing the form.
+            catch (InvalidOperationException ex)
+            {
+                Debug.WriteLine($"[ResetPassword] InvalidOperation: {ex}");
+                ShowStatus("Invalid request. Please check your input.", true);
+            }
+            catch (MySqlException ex)
+            {
+                Debug.WriteLine($"[ResetPassword] MySqlException: {ex}");
+                ShowStatus("Database error. Please try again later.", true);
+            }
+            catch (IOException ex)
+            {
+                Debug.WriteLine($"[ResetPassword] IOException: {ex}");
+                ShowStatus("I/O error. Please try again.", true);
+            }
             catch (Exception ex)
             {
-                ShowStatus($"Failed to reset password: {ex.Message}", true);
+                // fallback generic catch that logs and shows user‑friendly message
+                Debug.WriteLine($"[ResetPassword] Unexpected error: {ex}");
+                ShowStatus("An unexpected error occurred. Please try again later.", true);
             }
             finally
             {
