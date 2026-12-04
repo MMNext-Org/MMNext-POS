@@ -45,14 +45,16 @@ namespace MMNextPOS.WinForms
             return await _service.GetAllAsync(cancellationToken);
         }
 
-        protected override async Task OnNewAsync()
+        protected override Task OnNewAsync()
         {
             ShowInfo("Price changes are recorded from the product edit screen.");
+            return Task.CompletedTask;
         }
 
-        protected override async Task OnEditAsync(SalePriceHistory entity)
+        protected override Task OnEditAsync(SalePriceHistory entity)
         {
             ShowInfo("Price history is an audit register and cannot be edited.");
+            return Task.CompletedTask;
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)

@@ -125,6 +125,30 @@ namespace MMNextPOS.WinForms
             };
             _mainPanel.Controls.Add(spacer2);
 
+            // User lookup
+            _userLookup = new LookUpEdit
+            {
+                Dock = DockStyle.Top,
+                Height = 38,
+                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Properties =
+                {
+                    AutoHeight = false,
+                    NullText = "Select a user",
+                    Padding = new Padding(10, 0, 10, 0)
+                }
+            };
+            _mainPanel.Controls.Add(_userLookup);
+
+            // Spacer
+            var spacer3 = new PanelControl
+            {
+                Dock = DockStyle.Top,
+                Height = 15,
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+            };
+            _mainPanel.Controls.Add(spacer3);
+
             // New password label
             var newPasswordLabel = new LabelControl
             {
@@ -156,13 +180,13 @@ namespace MMNextPOS.WinForms
             _mainPanel.Controls.Add(_newPasswordEdit);
 
             // Spacer
-            var spacer3 = new PanelControl
+            var spacer4 = new PanelControl
             {
                 Dock = DockStyle.Top,
                 Height = 15,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer3);
+            _mainPanel.Controls.Add(spacer4);
 
             // Confirm password label
             var confirmPasswordLabel = new LabelControl
@@ -212,13 +236,13 @@ namespace MMNextPOS.WinForms
             _mainPanel.Controls.Add(_verificationCodeEdit);
 
             // Spacer
-            var spacer4 = new PanelControl
+            var spacer5 = new PanelControl
             {
                 Dock = DockStyle.Top,
                 Height = 10,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer4);
+            _mainPanel.Controls.Add(spacer5);
 
             // Show password checkbox
             _showPasswordCheck = new CheckEdit
@@ -237,13 +261,13 @@ namespace MMNextPOS.WinForms
             _mainPanel.Controls.Add(_showPasswordCheck);
 
             // Spacer
-            var spacer5 = new PanelControl
+            var spacer6 = new PanelControl
             {
                 Dock = DockStyle.Top,
                 Height = 20,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer5);
+            _mainPanel.Controls.Add(spacer6);
 
             // Reset button
             _resetButton = new SimpleButton
@@ -279,13 +303,13 @@ namespace MMNextPOS.WinForms
             _mainPanel.Controls.Add(_cancelButton);
 
             // Spacer
-            var spacer6 = new PanelControl
+            var spacer7 = new PanelControl
             {
                 Dock = DockStyle.Top,
                 Height = 15,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer6);
+            _mainPanel.Controls.Add(spacer7);
 
             // Status label
             _statusLabel = new LabelControl

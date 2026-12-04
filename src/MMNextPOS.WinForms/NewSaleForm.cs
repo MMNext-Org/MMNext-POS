@@ -585,13 +585,13 @@ namespace MMNextPOS.WinForms
             _productLookup.Properties.DataSource = matches;
         }
 
-        private Task AddProductLineAsync()
+        private async Task AddProductLineAsync()
         {
             var searchText = _productLookup.Text?.Trim();
             if (string.IsNullOrEmpty(searchText))
             {
                 ShowInfo("Please enter a product name or SKU to search.");
-                return Task.CompletedTask;
+                return;
             }
 
             // First try exact barcode match (Enter with barcode input)
@@ -625,7 +625,7 @@ namespace MMNextPOS.WinForms
             if (!matches.Any())
             {
                 ShowInfo($"No product found matching '{searchText}'.");
-                return Task.CompletedTask;
+                return;
             }
 
             Product selectedProduct;
@@ -638,7 +638,7 @@ namespace MMNextPOS.WinForms
                 // Show selection dialog
                 using var selector = new ProductSelectorForm(matches);
                 if (selector.ShowDialog(this) != DialogResult.OK || selector.SelectedProduct == null)
-                    return Task.CompletedTask;
+                    return;
                 selectedProduct = selector.SelectedProduct;
             }
 
@@ -646,6 +646,39 @@ namespace MMNextPOS.WinForms
             ClearProductLookup();
             _detailsView.BestFitColumns();
             UpdateTotal();
+        }
+
+        /// <summary>
+        /// Filters the product lookup by the current search text.
+        /// </summary>
+        private void FilterProducts()
+        {
+            var searchText = _searchProductBox.Text?.Trim();
+            if (string.IsNullOrEmpty(searchText))
+            {
+                _productLookup.Properties.DataSource = _allProducts;
+                return;
+            }
+
+            var useStartsWith = string.Equals(_searchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase);
+            var matches = _allProducts.Where(p =>
+            {
+                var name = p.Name ?? string.Empty;
+                var sku = p.Sku ?? string.Empty;
+                var barcode = p.Barcode ?? string.Empty;
+
+                if (useStartsWith)
+                {
+                    return name.StartsWith(searchText, StringComparison.OrdinalIgnoreCase) ||
+                           sku.StartsWith(searchText, StringComparison.OrdinalIgnoreCase) ||
+                           barcode.StartsWith(searchText, StringComparison.OrdinalIgnoreCase);
+                }
+                return name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                       sku.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                       barcode.Contains(searchText, StringComparison.OrdinalIgnoreCase);
+            }).ToList();
+
+            _productLookup.Properties.DataSource = matches;
         }
 
         /// <summary>
@@ -671,7 +704,7 @@ namespace MMNextPOS.WinForms
                 existing.Quantity++;
                 _detailsView.RefreshData();
                 UpdateTotal();
-                return Task.CompletedTask;
+                return;
             }
 
             // Add new line
@@ -689,7 +722,6 @@ namespace MMNextPOS.WinForms
             _searchProductBox.EditValue = null;
             _detailsView.BestFitColumns();
             UpdateTotal();
-            return Task.CompletedTask;
         }
 
         private void RemoveSelectedLine()

@@ -50,7 +50,7 @@ namespace MMNextPOS.Infrastructure.Tests
             // Assert - No exception thrown, verify schema version is set
             var currentVersion = await migrationRunner.GetCurrentVersionAsync();
             Assert.NotNull(currentVersion);
-            Assert.Equal("017", currentVersion); // Latest migration version
+            Assert.Equal("021", currentVersion); // Latest migration version
         }
 
         [Fact]
@@ -71,7 +71,7 @@ namespace MMNextPOS.Infrastructure.Tests
             // Assert - All migrations should be skipped (already applied)
             Assert.True(result.Success);
             Assert.Equal(0, result.MigrationsApplied);
-            Assert.Equal(18, result.MigrationsSkipped); // 000..017
+            Assert.Equal(21, result.MigrationsSkipped); // 000..020
             Assert.Equal(0, result.MigrationsFailed);
         }
 
@@ -87,7 +87,7 @@ namespace MMNextPOS.Infrastructure.Tests
             await migrationRunner.RunMigrationsAsync();
 
             // Verify migration history has all successful entries
-            var history = await migrationRunner.GetMigrationHistoryAsync(20);
+            var history = await migrationRunner.GetMigrationHistoryAsync(22);
             Assert.All(history, entry => Assert.True(entry.Success));
 
             // Verify we can query failed migrations (none should exist yet)
@@ -135,8 +135,8 @@ namespace MMNextPOS.Infrastructure.Tests
             Assert.True(validation.IsValid);
             Assert.Empty(validation.MissingMigrations);
             Assert.Empty(validation.FailedMigrations);
-            Assert.Equal("019", validation.CurrentVersion);
-            Assert.Equal("019", validation.ExpectedVersion);
+            Assert.Equal("021", validation.CurrentVersion);
+            Assert.Equal("021", validation.ExpectedVersion);
         }
 
         [Fact]
@@ -158,7 +158,7 @@ namespace MMNextPOS.Infrastructure.Tests
 
             // Assert
             Assert.Null(versionBefore); // No migrations applied yet
-            Assert.Equal("019", versionAfter); // Latest version after full run
+            Assert.Equal("021", versionAfter); // Latest version after full run
         }
 
         [Fact]
@@ -173,19 +173,19 @@ namespace MMNextPOS.Infrastructure.Tests
             await migrationRunner.RunMigrationsAsync();
 
             // Act - Get history
-            var history = await migrationRunner.GetMigrationHistoryAsync(20);
+            var history = await migrationRunner.GetMigrationHistoryAsync(22);
 
             // Assert
-            Assert.Equal(20, history.Count); // 20 migrations total (000-019)
+            Assert.Equal(22, history.Count); // 22 migrations total (000-021)
 
             // Should be ordered by AppliedAt DESC (newest first). Because DATETIME has second
             // precision, adjacent migrations can share a timestamp, so verify the set and
             // relative order robustly rather than asserting a single exact sequence.
             var versions = history.Select(h => h.Version).ToList();
             Assert.Equal(
-                new[] { "019", "018", "017", "016", "015", "014", "013", "012", "011", "010", "009", "008", "007", "006", "005", "004", "003", "002", "001", "000" },
+                new[] { "021", "020", "019", "018", "017", "016", "015", "014", "013", "012", "011", "010", "009", "008", "007", "006", "005", "004", "003", "002", "001", "000" },
                 versions.OrderByDescending(v => v).ToArray());
-            Assert.Contains(versions, v => v == "019");
+            Assert.Contains(versions, v => v == "021");
 
             // All should be successful
             Assert.All(history, entry => Assert.True(entry.Success));
@@ -317,7 +317,7 @@ ORDER BY TABLE_NAME, COLUMN_NAME";
             await migrationRunner.RunMigrationsAsync();
 
             // Act - Get history with checksums
-            var history = await migrationRunner.GetMigrationHistoryAsync(20);
+            var history = await migrationRunner.GetMigrationHistoryAsync(22);
 
             // Assert - All migrations should have consistent checksums
             Assert.All(history, entry =>
@@ -401,7 +401,7 @@ ORDER BY ORDINAL_POSITION";
             // Current version is 017 after the full run
             var migrationRunner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
             var currentVersion = await migrationRunner.GetCurrentVersionAsync();
-            Assert.Equal("017", currentVersion);
+            Assert.Equal("021", currentVersion);
         }
     }
 }

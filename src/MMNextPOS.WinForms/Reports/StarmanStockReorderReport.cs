@@ -134,7 +134,7 @@ namespace MMNextPOS.WinForms.Reports
         public async Task PopulateAsync(DateTime asOfDate, CancellationToken cancellationToken = default)
         {
             var locations = await _locationService!.GetAllAsync(cancellationToken);
-            var allRows = new List<StarReorderReport>();
+            var allRows = new List<MMNextPOS.Domain.Models.StarReorderReport>();
 
             foreach (var location in locations)
             {

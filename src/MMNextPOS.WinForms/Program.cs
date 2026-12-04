@@ -26,7 +26,7 @@ namespace MMNextPOS.WinForms
     static class Program
     {
         [STAThread]
-        static void Main()
+        static async Task Main()
         {
             // Load configuration from appsettings.json (env var MMNEXTPOS_CONNECTION_STRING overrides, per README)
             var configuration = LoadConfiguration();
@@ -38,9 +38,8 @@ namespace MMNextPOS.WinForms
 
             try
             {
-                // Start the health check endpoint in background
                 var healthCheckCts = new CancellationTokenSource();
-                var healthCheckTask = Task.Run(() => RunHealthCheckEndpoint(configuration, healthCheckCts.Token));
+                Task? healthCheckTask = null;
 
                 try
                 {
@@ -122,6 +121,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<StockEntryForm>();
                     services.AddTransient<StockIssueForm>();
                     services.AddTransient<StockAdjustmentForm>();
+                    services.AddTransient<SalesHoldForm>();
                     services.AddTransient<CurrencyEditForm>();
                     services.AddTransient<CustomerEditForm>();
                     services.AddTransient<DiscountEditForm>();
@@ -177,6 +177,9 @@ namespace MMNextPOS.WinForms
                     // Build provider
                     using var serviceProvider = services.BuildServiceProvider();
 
+                    // Start the health check endpoint in background (after DI is built)
+                    healthCheckTask = Task.Run(() => RunHealthCheckEndpoint(configuration, serviceProvider, healthCheckCts.Token));
+
                     // Wire the singleton translation service into the UI localization layer
                     // so every AsyncFormBase-derived form localizes automatically.
                     FormLocalizer.Initialize(serviceProvider.GetRequiredService<ITranslationService>());
@@ -231,7 +234,7 @@ namespace MMNextPOS.WinForms
                     // mid-flight - that is the normal shutdown path, so swallow it explicitly.
                     try
                     {
-                        healthCheckTask.Wait(TimeSpan.FromSeconds(5));
+                        healthCheckTask?.Wait(TimeSpan.FromSeconds(5));
                     }
                     catch (AggregateException ex) when (ex.InnerException is TaskCanceledException or OperationCanceledException)
                     {
@@ -304,7 +307,7 @@ namespace MMNextPOS.WinForms
             return false;
         }
 
-        static async Task RunHealthCheckEndpoint(IConfiguration configuration, CancellationToken cancellationToken)
+        static async Task RunHealthCheckEndpoint(IConfiguration configuration, IServiceProvider rootProvider, CancellationToken cancellationToken)
         {
             var healthCheckPort = configuration.GetValue<int>("HealthChecks:Port", 5001);
             var healthCheckPath = configuration.GetValue<string>("HealthChecks:Path", "/health");
@@ -326,7 +329,7 @@ namespace MMNextPOS.WinForms
                 {
                     try
                     {
-                        using var scope = CreateHealthCheckScope();
+                        using var scope = CreateHealthCheckScope(rootProvider);
                         var dbInit = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
                         await dbInit.InitializeAsync(ct);
                         return HealthCheckResult.Healthy("Database connection OK");
@@ -448,15 +451,9 @@ namespace MMNextPOS.WinForms
             await app.RunAsync(cancellationToken);
         }
 
-        static IServiceScope CreateHealthCheckScope()
+        static IServiceScope CreateHealthCheckScope(IServiceProvider rootProvider)
         {
-            var services = new ServiceCollection();
-            var configuration = LoadConfiguration();
-
-            services.AddSingleton<Serilog.ILogger>(sp => Log.Logger);
-            services.AddLogging(builder => builder.AddSerilog(Log.Logger, dispose: false));
-            services.AddApplication(configuration);
-            return services.BuildServiceProvider().CreateScope();
+            return rootProvider.CreateScope();
         }
 
         /// <summary>

@@ -131,9 +131,8 @@ namespace MMNextPOS.WinForms
                 ShowInfo($"Product '{entity.Sku}' updated.");
             }
         }
-        }
 
-        protected override Task DeleteAsync(int id, CancellationToken cancellationToken)
+        protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)
         {
             // Soft delete: deactivate the product so historical sales/references
             // are preserved while it disappears from active lists.
@@ -208,11 +207,11 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private async Task OnStockMovementsAsync()
+        private Task OnStockMovementsAsync()
         {
             using var movementsPage = _serviceProvider.GetRequiredService<StockMovementsListPage>();
             movementsPage.ShowDialog(this);
-        }
+            return Task.CompletedTask;
         }
     }
 }

@@ -57,6 +57,10 @@ PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @sql := (SELECT IF((SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'SaleDetails' AND COLUMN_NAME = 'LineTotal') > 0, 'SELECT 1', 'ALTER TABLE SaleDetails ADD COLUMN LineTotal DECIMAL(18,2) NOT NULL DEFAULT 0'));
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- SaleDetails.DiscountPercentage
+SET @sql := (SELECT IF((SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'SaleDetails' AND COLUMN_NAME = 'DiscountPercentage') > 0, 'SELECT 1', 'ALTER TABLE SaleDetails ADD COLUMN DiscountPercentage DECIMAL(18,2) NOT NULL DEFAULT 0'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- ============================================================
 -- Backfill: legacy rows only had TotalAmount. Preserve their meaning by treating the
 -- stored total as the net amount unless a later migration backfills a breakdown.

@@ -144,6 +144,7 @@ namespace MMNextPOS.Application
             services.AddSingleton<Services.IDeviceFingerprintService, Services.DeviceFingerprintService>();
             services.AddScoped<Services.ILicenseGuard, Services.LicenseGuard>();
             services.AddScoped<Services.IReportService, Services.ReportService>();
+            services.AddScoped<Services.ISalePrintService, Services.SalePrintService>();
 
             // Theme & Language services
             services.AddScoped<Services.IThemeService, Services.ThemeService>();

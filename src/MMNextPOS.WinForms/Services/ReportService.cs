@@ -75,8 +75,8 @@ namespace MMNextPOS.WinForms.Services
         public Task<IReadOnlyList<StarProfitLossReport>> GetProfitLossReportsAsync(int locationId, DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<StarProfitLossReport>>(new List<StarProfitLossReport>());
         public Task<StarStockBalanceReport?> GetStockBalanceReportAsync(int id, CancellationToken cancellationToken = default) => Task.FromResult<StarStockBalanceReport?>(null);
         public Task<IReadOnlyList<StarStockBalanceReport>> GetStockBalanceReportsAsync(int locationId, DateTime asOfDate, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<StarStockBalanceReport>>(new List<StarStockBalanceReport>());
-        public Task<StarReorderReport?> GetReorderReportAsync(int id, CancellationToken cancellationToken = default) => Task.FromResult<StarReorderReport?>(null);
-        public Task<IReadOnlyList<StarReorderReport>> GetReorderReportsAsync(int locationId, DateTime asOfDate, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<StarReorderReport>>(new List<StarReorderReport>());
+        public Task<MMNextPOS.Domain.Models.StarReorderReport?> GetReorderReportAsync(int id, CancellationToken cancellationToken = default) => Task.FromResult<MMNextPOS.Domain.Models.StarReorderReport?>(null);
+        public Task<IReadOnlyList<MMNextPOS.Domain.Models.StarReorderReport>> GetReorderReportsAsync(int locationId, DateTime asOfDate, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<MMNextPOS.Domain.Models.StarReorderReport>>(new List<MMNextPOS.Domain.Models.StarReorderReport>());
         public Task<StarOutstandingReport?> GetOutstandingReportAsync(int id, CancellationToken cancellationToken = default) => Task.FromResult<StarOutstandingReport?>(null);
         public Task<IReadOnlyList<StarOutstandingReport>> GetOutstandingReportsAsync(int locationId, DateTime asOfDate, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<StarOutstandingReport>>(new List<StarOutstandingReport>());
 

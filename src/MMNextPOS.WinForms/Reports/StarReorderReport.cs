@@ -2,13 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using DevExpress.Drawing.Printing;
 using DevExpress.XtraPrinting;
 using DevExpress.XtraReports.UI;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure.Repositories;
 using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms.Reports
@@ -18,9 +21,9 @@ namespace MMNextPOS.WinForms.Reports
     /// </summary>
     public class StarReorderReport : BaseReport
     {
-        private readonly IProductService _productService;
-        private readonly IInventoryService _inventoryService;
-        private readonly ISupplierService _supplierService;
+        private new readonly IProductService _productService;
+        private new readonly IInventoryService _inventoryService;
+        private new readonly ISupplierService _supplierService;
         private readonly ITranslationService _translationService;
         private readonly IStarReorderReportRepository _reorderRepo;
         private XRTable? _detailTable;
@@ -189,7 +192,7 @@ namespace MMNextPOS.WinForms.Reports
             foreach (var report in filteredReports.OrderBy(r => r.ProductName))
             {
                 // Create a detail row for each product
-                var row = _detailTable.Rows.Add(CreateDetailRow(new[]
+                var row = _detailTable!.Rows.Add(CreateDetailRow(new[]
                 {
                     report.ProductName,
                     report.CurrentStock.ToString(),

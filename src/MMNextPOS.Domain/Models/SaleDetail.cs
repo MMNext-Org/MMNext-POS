@@ -28,6 +28,7 @@ namespace MMNextPOS.Domain.Models
         public decimal TaxAmount { get; set; }
         public decimal LineTotal { get; set; }
         public decimal DiscountPercentage { get; set; }
+        public bool IsDeleted { get; set; }
 
         /// <summary>
         /// Navigation property for the product

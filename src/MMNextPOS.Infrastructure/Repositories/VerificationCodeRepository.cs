@@ -46,8 +46,9 @@ namespace MMNextPOS.Infrastructure.Repositories
                   AND ExpiresAt > @Now";
 
             var parameters = new { userId, code, Now = DateTime.UtcNow };
-            var rows = await _unitOfWork.Connection.ExecuteAsync(sql, parameters, transaction: _unitOfWork.Transaction);
-            return rows > 0;
+            var result = await _unitOfWork.Connection
+                .ExecuteScalarAsync<int?>(sql, parameters, transaction: _unitOfWork.Transaction);
+            return result.HasValue && result.Value > 0;
         }
 
         public async Task DeleteExpiredAsync(CancellationToken ct)

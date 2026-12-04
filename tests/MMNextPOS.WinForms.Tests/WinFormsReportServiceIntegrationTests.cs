@@ -1,30 +1,22 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Infrastructure;
 using MMNextPOS.Infrastructure.Repositories;
 using MMNextPOS.WinForms.Services;
 
-namespace MMNextPOS.Infrastructure.Tests
+namespace MMNextPOS.WinForms.Tests
 {
     /// <summary>
     /// Integration tests for WinFormsReportService to verify actual report generation works correctly.
     /// These tests validate that the DevExpress XtraReports implementation functions as expected.
     /// </summary>
-    [Collection(nameof(MySqlContainerCollection))]
     public class WinFormsReportServiceIntegrationTests
     {
-        private readonly MySqlContainerFixture _fixture;
-
-        public WinFormsReportServiceIntegrationTests(MySqlContainerFixture fixture)
-        {
-            _fixture = fixture;
-        }
-
-        private async Task<IReportService> CreateWinFormsReportService()
+        private IServiceProvider CreateWinFormsReportService()
         {
             // Set up a service provider that includes WinFormsReportService
             var services = new ServiceCollection();
@@ -44,14 +36,14 @@ namespace MMNextPOS.Infrastructure.Tests
             services.AddTransient<ITranslationService, TranslationService>();
             services.AddTransient<IServiceProvider>(sp => sp);
 
-            return await services.BuildServiceProviderAsync();
+            return services.BuildServiceProvider();
         }
 
         [Fact]
         public async Task GenerateReportAsync_ValidReportName_ReturnsPdfBytes()
         {
             // Arrange
-            var serviceProvider = await CreateWinFormsReportService();
+            var serviceProvider = CreateWinFormsReportService();
             var service = serviceProvider.GetRequiredService<WinFormsReportService>();
 
             // Act
@@ -67,7 +59,7 @@ namespace MMNextPOS.Infrastructure.Tests
         public async Task GenerateSaleReceiptAsync_ValidSaleId_ReturnsPdfBytes()
         {
             // Arrange
-            var serviceProvider = await CreateWinFormsReportService();
+            var serviceProvider = CreateWinFormsReportService();
             var service = serviceProvider.GetRequiredService<WinFormsReportService>();
 
             // Act
@@ -82,7 +74,7 @@ namespace MMNextPOS.Infrastructure.Tests
         public async Task GenerateReportAsync_NonExistentReport_ReturnsBytes()
         {
             // Arrange
-            var serviceProvider = await CreateWinFormsReportService();
+            var serviceProvider = CreateWinFormsReportService();
             var service = serviceProvider.GetRequiredService<WinFormsReportService>();
 
             // Act
@@ -98,7 +90,7 @@ namespace MMNextPOS.Infrastructure.Tests
         public async Task GenerateReportAsync_NullParameters_ReturnsPdfBytes()
         {
             // Arrange
-            var serviceProvider = await CreateWinFormsReportService();
+            var serviceProvider = CreateWinFormsReportService();
             var service = serviceProvider.GetRequiredService<WinFormsReportService>();
 
             // Act
@@ -113,7 +105,7 @@ namespace MMNextPOS.Infrastructure.Tests
         public async Task GenerateSaleReceiptAsync_ZeroSaleId_ReturnsPdfBytes()
         {
             // Arrange
-            var serviceProvider = await CreateWinFormsReportService();
+            var serviceProvider = CreateWinFormsReportService();
             var service = serviceProvider.GetRequiredService<WinFormsReportService>();
 
             // Act
@@ -128,7 +120,7 @@ namespace MMNextPOS.Infrastructure.Tests
         public async Task GenerateDailySaleSummaryAsync_ValidDate_ReturnsPdfBytes()
         {
             // Arrange
-            var serviceProvider = await CreateWinFormsReportService();
+            var serviceProvider = CreateWinFormsReportService();
             var service = serviceProvider.GetRequiredService<WinFormsReportService>();
 
             // Act

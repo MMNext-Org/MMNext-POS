@@ -695,7 +695,11 @@ namespace MMNextPOS.Application.Services
                 await _saleRepo.UpdateAsync(sale, cancellationToken).ConfigureAwait(false);
 
                 // 5) Reverse customer outstanding (credit the customer)
-                if (sale.CustomerId > 0 && sale.TotalAmount > 0m)
+                // Credit only the unpaid/receivable portion; a fully paid sale has zero
+                // receivable to reverse (audit finding F-01). Crediting the full
+                // TotalAmount would over-credit partially paid sales.
+                var unpaidAmount = Math.Round(sale.TotalAmount - sale.PaidAmount, 2, MidpointRounding.ToEven);
+                if (sale.CustomerId > 0 && unpaidAmount > 0m)
                 {
                     var credit = new CustomerOutstanding
                     {
@@ -703,8 +707,8 @@ namespace MMNextPOS.Application.Services
                         SaleId = sale.Id,
                         TransactionDate = DateTime.UtcNow,
                         DebitAmount = 0m,
-                        CreditAmount = sale.TotalAmount,
-                        Balance = -sale.TotalAmount,
+                        CreditAmount = unpaidAmount,
+                        Balance = -unpaidAmount,
                         Description = $"Void sale #{sale.Id}: {reason}",
                         Status = "Open"
                     };

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
@@ -21,6 +22,13 @@ namespace MMNextPOS.WinForms.Reports
         {
             // Resolve the ReportMenusService
             var reportMenusService = serviceProvider.GetRequiredService<IReportMenusService>();
+
+            // Idempotence: skip if StarReorder already exists (use GetAllAsync since no GetByCodeAsync)
+            var existing = await reportMenusService.GetAllAsync();
+            if (existing.Any(m => m.Code == "StarReorder"))
+            {
+                return true;
+            }
 
             // Define the new menu entry
             var menuEntry = new ReportMenus

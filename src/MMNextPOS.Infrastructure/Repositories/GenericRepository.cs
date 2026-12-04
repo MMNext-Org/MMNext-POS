@@ -50,7 +50,7 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public virtual async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
         {
-            var sql = $"INSERT INTO {_tableName} SET ";
+            var sql = $"INSERT INTO `{_tableName}` SET ";
             var props = typeof(T).GetProperties();
             var columns = new List<string>();
             var parameters = new Dictionary<string, object?>();
@@ -60,7 +60,7 @@ namespace MMNextPOS.Infrastructure.Repositories
                 if (prop.Name == "Id") continue; // Skip Id for insert
                 if (!IsColumnProperty(prop)) continue; // Skip navigation/complex properties
 
-                columns.Add($"{prop.Name} = @{prop.Name}");
+                columns.Add($"`{prop.Name}` = @{prop.Name}");
                 parameters[prop.Name] = prop.GetValue(entity);
             }
 
@@ -82,7 +82,7 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public virtual async Task UpdateAsync(T entity, CancellationToken cancellationToken = default)
         {
-            var sql = $"UPDATE {_tableName} SET ";
+            var sql = $"UPDATE `{_tableName}` SET ";
             var props = typeof(T).GetProperties();
             var updates = new List<string>();
             var parameters = new Dictionary<string, object?>();
@@ -107,7 +107,7 @@ namespace MMNextPOS.Infrastructure.Repositories
                     continue;
                 }
 
-                updates.Add($"{prop.Name} = @{prop.Name}");
+                updates.Add($"`{prop.Name}` = @{prop.Name}");
                 parameters[prop.Name] = prop.GetValue(entity);
             }
 
@@ -115,7 +115,7 @@ namespace MMNextPOS.Infrastructure.Repositories
                 throw new InvalidOperationException("Entity must have an Id");
 
             sql += string.Join(", ", updates);
-            sql += " WHERE Id = @Id";
+            sql += " WHERE `Id` = @Id";
             parameters["Id"] = id.Value;
 
             await Connection.ExecuteAsync(
@@ -127,7 +127,7 @@ namespace MMNextPOS.Infrastructure.Repositories
             if (_hasIsDeleted)
             {
                 // Soft delete
-                var sql = $"UPDATE {_tableName} SET IsDeleted = 1 WHERE Id = @Id";
+                var sql = $"UPDATE `{_tableName}` SET `IsDeleted` = 1 WHERE `Id` = @Id";
                 await Connection.ExecuteAsync(
                     new CommandDefinition(sql, new { Id = id }, transaction: Transaction,
                         commandTimeout: null, cancellationToken: cancellationToken)).ConfigureAwait(false);
@@ -135,7 +135,7 @@ namespace MMNextPOS.Infrastructure.Repositories
             else
             {
                 // Hard delete
-                var sql = $"DELETE FROM {_tableName} WHERE Id = @Id";
+                var sql = $"DELETE FROM `{_tableName}` WHERE `Id` = @Id";
                 await Connection.ExecuteAsync(
                     new CommandDefinition(sql, new { Id = id }, transaction: Transaction,
                         commandTimeout: null, cancellationToken: cancellationToken)).ConfigureAwait(false);
@@ -144,10 +144,10 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public virtual async Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
-            var sql = $"SELECT * FROM {_tableName} WHERE Id = @Id";
+            var sql = $"SELECT * FROM `{_tableName}` WHERE `Id` = @Id";
             if (_hasIsDeleted)
             {
-                sql += " AND IsDeleted = 0";
+                sql += " AND `IsDeleted` = 0";
             }
             return await Connection.QuerySingleOrDefaultAsync<T>(
                 new CommandDefinition(sql, new { Id = id }, transaction: Transaction,
@@ -156,10 +156,10 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public virtual async Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            var sql = $"SELECT * FROM {_tableName}";
+            var sql = $"SELECT * FROM `{_tableName}`";
             if (_hasIsDeleted)
             {
-                sql += " WHERE IsDeleted = 0";
+                sql += " WHERE `IsDeleted` = 0";
             }
             var result = await Connection.QueryAsync<T>(
                 new CommandDefinition(sql, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
@@ -173,21 +173,21 @@ namespace MMNextPOS.Infrastructure.Repositories
 
             var offset = (page - 1) * pageSize;
 
-            var countSql = $"SELECT COUNT(*) FROM {_tableName}";
+            var countSql = $"SELECT COUNT(*) FROM `{_tableName}`";
             if (_hasIsDeleted)
             {
-                countSql += " WHERE IsDeleted = 0";
+                countSql += " WHERE `IsDeleted` = 0";
             }
 
             var totalCount = await Connection.ExecuteScalarAsync<int>(
                 new CommandDefinition(countSql, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
 
-            var sql = $"SELECT * FROM {_tableName}";
+            var sql = $"SELECT * FROM `{_tableName}`";
             if (_hasIsDeleted)
             {
-                sql += " WHERE IsDeleted = 0";
+                sql += " WHERE `IsDeleted` = 0";
             }
-            sql += $" ORDER BY Id LIMIT @Limit OFFSET @Offset";
+            sql += $" ORDER BY `Id` LIMIT @Limit OFFSET @Offset";
 
             var parameters = new { Limit = pageSize, Offset = offset };
             var result = await Connection.QueryAsync<T>(
