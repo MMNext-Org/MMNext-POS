@@ -28,8 +28,8 @@ namespace MMNextPOS.WinForms
             _statusFilter.SelectedIndex = 0;
 
             // Workflow buttons: Post / Void (single-row status updates, no transaction needed).
-            AppendToolbarButton("Post", PostSelected_Click, 910, 90);
-            AppendToolbarButton("Void", VoidSelected_Click, 1010, 90);
+            AppendToolbarButton("Post", PostSelected_Click, 90);
+            AppendToolbarButton("Void", VoidSelected_Click, 90);
         }
 
         protected override string GetPageTitle() => "Journal Vouchers";

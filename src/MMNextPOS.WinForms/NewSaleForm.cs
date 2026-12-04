@@ -46,7 +46,6 @@ namespace MMNextPOS.WinForms
         private LabelControl _changeDueLabel = null!;
         private int _lastCompletedSaleId = 0;
         private LookUpEdit _productLookup = null!;
-        private TextEdit _searchProductBox = null!;
         private ProgressBarControl _progressBar = null!;
         private BindingList<SaleDetailViewModel> _lineItems = new();
 
@@ -206,9 +205,6 @@ namespace MMNextPOS.WinForms
                 // Debounced in-memory filter on text change
                 RestartSearchDebounce();
             };
-            _searchProductBox.ToolTip = "Type product name or SKU to search";
-            _searchProductBox.EditValueChanged += (s, e) => FilterProducts();
-
             headerPanel.Controls.Add(customerLabel);
             headerPanel.Controls.Add(_customerLookup);
             headerPanel.Controls.Add(productSearchLabel);
@@ -649,39 +645,6 @@ namespace MMNextPOS.WinForms
         }
 
         /// <summary>
-        /// Filters the product lookup by the current search text.
-        /// </summary>
-        private void FilterProducts()
-        {
-            var searchText = _searchProductBox.Text?.Trim();
-            if (string.IsNullOrEmpty(searchText))
-            {
-                _productLookup.Properties.DataSource = _allProducts;
-                return;
-            }
-
-            var useStartsWith = string.Equals(_searchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase);
-            var matches = _allProducts.Where(p =>
-            {
-                var name = p.Name ?? string.Empty;
-                var sku = p.Sku ?? string.Empty;
-                var barcode = p.Barcode ?? string.Empty;
-
-                if (useStartsWith)
-                {
-                    return name.StartsWith(searchText, StringComparison.OrdinalIgnoreCase) ||
-                           sku.StartsWith(searchText, StringComparison.OrdinalIgnoreCase) ||
-                           barcode.StartsWith(searchText, StringComparison.OrdinalIgnoreCase);
-                }
-                return name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                       sku.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                       barcode.Contains(searchText, StringComparison.OrdinalIgnoreCase);
-            }).ToList();
-
-            _productLookup.Properties.DataSource = matches;
-        }
-
-        /// <summary>
         /// Clears the product lookup editor without triggering the debounced in-memory filter.
         /// </summary>
         private void ClearProductLookup()
@@ -719,7 +682,7 @@ namespace MMNextPOS.WinForms
             };
 
             _lineItems.Add(line);
-            _searchProductBox.EditValue = null;
+            _productLookup.EditValue = null;
             _detailsView.BestFitColumns();
             UpdateTotal();
         }
@@ -974,15 +937,30 @@ namespace MMNextPOS.WinForms
                 SetWaitCursor(true);
                 _printButton.Enabled = false;
 
-                // Generate receipt using report service with Myanmar Unicode support
+                // Generate receipt PDF using report service with Myanmar Unicode support
                 var report = new SaleReceiptReport(_salesService, _productService, _customerService, _translationService);
                 await report.PopulateAsync(_currentDraft.Id, CancellationToken);
                 using var stream = new MemoryStream();
                 report.ExportToPdf(stream);
                 var receiptBytes = stream.ToArray();
-                // Decode PDF bytes to text for display (simplified)
-                var receiptText = System.Text.Encoding.UTF8.GetString(receiptBytes);
-                XtraMessageBox.Show(this, receiptText, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                // Persist PDF to a temp file so it can be opened/printed externally.
+                string? pdfPath = null;
+                try
+                {
+                    pdfPath = Path.Combine(Path.GetTempPath(), $"Receipt_Sale{_currentDraft.Id}.pdf");
+                    await File.WriteAllBytesAsync(pdfPath, receiptBytes, CancellationToken);
+                }
+                catch
+                {
+                    // Non-fatal: PDF file write failure does not block showing the text receipt.
+                }
+
+                // Show a readable text receipt (never dump raw PDF bytes as text).
+                var receiptText = GenerateReceiptText();
+                var message = receiptText + Environment.NewLine + Environment.NewLine +
+                    (pdfPath != null ? $"PDF saved to: {pdfPath}" : "PDF generation succeeded but file could not be saved.");
+                XtraMessageBox.Show(this, message, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {

@@ -15,7 +15,7 @@ namespace MMNextPOS.WinForms
     /// <summary>
     /// Monthly expense summary report form.
     /// </summary>
-    public partial class ExpenseMonthlySummaryForm : Form
+    public partial class ExpenseMonthlySummaryForm : AsyncFormBase
     {
         private readonly IExpenseService _expenseService;
         private readonly IServiceProvider _serviceProvider;
@@ -87,13 +87,29 @@ namespace MMNextPOS.WinForms
 
             // Buttons
             var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-            _btnGenerate = new SimpleButton { Text = "Generate", Dock = DockStyle.Fill, Location = new Point(10, 5), Width = 100 };
-            _btnGenerate.Click += BtnGenerate_Click;
-            var btnClose = new SimpleButton { Text = "Close", Dock = DockStyle.Fill, Location = new Point(130, 5), Width = 100 };
+            var buttonLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Padding = new Padding(5)
+            };
+            buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+            buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+            buttonLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
+
+            _btnGenerate = new SimpleButton { Text = "Generate", Dock = DockStyle.Fill };
+            _btnGenerate.Click += async (s, e) => await RunAsync(_ => GenerateSummaryAsync(CancellationToken));
+            var btnClose = new SimpleButton { Text = "Close", Dock = DockStyle.Fill };
             btnClose.Click += (s, e) => this.Close();
-            buttonPanel.Controls.Add(_btnGenerate);
-            buttonPanel.Controls.Add(btnClose);
+
+            buttonLayout.Controls.Add(_btnGenerate, 0, 0);
+            buttonLayout.Controls.Add(btnClose, 1, 0);
+            buttonPanel.Controls.Add(buttonLayout);
             mainLayout.Controls.Add(buttonPanel, 0, 1);
+
+            AcceptButton = _btnGenerate;
+            CancelButton = btnClose;
 
             // Grid
             _grid = new GridControl { Dock = DockStyle.Fill };
@@ -122,12 +138,7 @@ namespace MMNextPOS.WinForms
             _dateToEdit.EditValue = DateTime.Now; // End of current month
         }
 
-        private void BtnGenerate_Click(object? sender, EventArgs e)
-        {
-            GenerateSummary();
-        }
-
-        private async void GenerateSummary()
+        private async Task GenerateSummaryAsync(CancellationToken ct)
         {
             try
             {
@@ -140,7 +151,7 @@ namespace MMNextPOS.WinForms
                     return;
                 }
 
-                var expenses = await _expenseService.GetByDateRangeAsync(fromDate, toDate, CancellationToken.None);
+                var expenses = await _expenseService.GetByDateRangeAsync(fromDate, toDate, ct);
 
                 // Group by month and payment type
                 var grouped = expenses
@@ -180,9 +191,5 @@ namespace MMNextPOS.WinForms
                 ShowError($"Failed to generate summary: {ex.Message}");
             }
         }
-
-        // Helper methods mimicking AsyncFormBase
-        private void ShowInfo(string message) => MessageBox.Show(message, "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        private void ShowError(string message) => MessageBox.Show(message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }

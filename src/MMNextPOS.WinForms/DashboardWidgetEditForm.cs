@@ -43,7 +43,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Dashboard Widget" : "Edit Dashboard Widget";
             Size = new Size(520, 520);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

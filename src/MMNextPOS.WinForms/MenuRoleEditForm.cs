@@ -32,7 +32,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Menu Role" : "Edit Menu Role";
             Size = new Size(500, 400);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

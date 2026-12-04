@@ -40,7 +40,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Sales Return" : "Edit Sales Return";
             Size = new Size(520, 480);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

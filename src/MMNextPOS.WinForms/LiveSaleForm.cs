@@ -103,33 +103,46 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 4,
+                RowCount = 5,
                 Padding = new Padding(10)
             };
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Header
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));  // Progress
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
 
-            // Header panel (Customer + Payment method)
+            // Header panel (Customer + Payment method + Product search)
             var headerPanel = new PanelControl
             {
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyles.NoBorder
             };
 
+            var headerLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 4,
+                RowCount = 2,
+                Padding = new Padding(5)
+            };
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));   // Customer label
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));    // Customer lookup
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));   // Payment label
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));  // Payment combo
+            headerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));         // Row 0
+            headerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));         // Row 1
+
             var customerLabel = new LabelControl
             {
                 Text = "Customer:",
-                Location = new Point(10, 15),
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Size = new Size(80, 25)
+                Dock = DockStyle.Fill,
+                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
             };
-
             _customerLookup = new LookUpEdit
             {
-                Location = new Point(100, 12),
-                Width = 300,
+                Dock = DockStyle.Fill,
                 Properties =
                 {
                     DisplayMember = "Name",
@@ -145,34 +158,27 @@ namespace MMNextPOS.WinForms
             var paymentLabel = new LabelControl
             {
                 Text = "Payment:",
-                Location = new Point(420, 15),
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Size = new Size(80, 25)
+                Dock = DockStyle.Fill,
+                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
             };
-
             _paymentMethodCombo = new DevExpress.XtraEditors.ComboBoxEdit
             {
-                Location = new Point(510, 12),
-                Width = 180
+                Dock = DockStyle.Fill,
             };
             _paymentMethodCombo.Properties.Items.AddRange(new[] { "Cash", "Card", "Store Credit", "Gift Card" });
             _paymentMethodCombo.Text = "Cash";
 
-            headerPanel.Controls.Add(_paymentMethodCombo);
-
-            // Product search
             var productLabel = new LabelControl
             {
                 Text = "Product:",
-                Location = new Point(700, 15),
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Size = new Size(60, 25)
+                Dock = DockStyle.Fill,
+                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
             };
-
             _productLookup = new LookUpEdit
             {
-                Location = new Point(760, 12),
-                Width = 200,
+                Dock = DockStyle.Fill,
                 Properties =
                 {
                     DisplayMember = "Name",
@@ -190,8 +196,15 @@ namespace MMNextPOS.WinForms
                 RestartSearchDebounce();
             };
 
-            headerPanel.Controls.Add(productLabel);
-            headerPanel.Controls.Add(_productLookup);
+            headerLayout.Controls.Add(customerLabel, 0, 0);
+            headerLayout.Controls.Add(_customerLookup, 1, 0);
+            headerLayout.Controls.Add(paymentLabel, 2, 0);
+            headerLayout.Controls.Add(_paymentMethodCombo, 3, 0);
+            headerLayout.Controls.Add(productLabel, 0, 1);
+            headerLayout.Controls.Add(_productLookup, 1, 1);
+            headerLayout.SetColumnSpan(_productLookup, 3);
+
+            headerPanel.Controls.Add(headerLayout);
 
             // Details Grid
             _detailsGrid = new DevExpress.XtraGrid.GridControl
@@ -268,6 +281,12 @@ namespace MMNextPOS.WinForms
             _detailsView.CellValueChanged += DetailsView_CellValueChanged;
             _detailsGrid.DataSource = _lineItems;
 
+            // Progress bar row
+            _progressBar = new ProgressBarControl
+            {
+                Dock = DockStyle.Fill
+            };
+
             // Buttons panel
             var buttonPanel = new PanelControl
             {
@@ -278,7 +297,6 @@ namespace MMNextPOS.WinForms
             _printButton = new SimpleButton
             {
                 Text = "Print Receipt",
-                Location = new Point(10, 15),
                 Width = 120,
                 Height = 35,
                 Enabled = false
@@ -288,21 +306,25 @@ namespace MMNextPOS.WinForms
             var closeButton = new SimpleButton
             {
                 Text = "Close",
-                Location = new Point(140, 15),
                 Width = 100,
                 Height = 35
             };
             closeButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
-            // Progress indicator
-            _progressBar = new ProgressBarControl
+            var buttonLayout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Padding = new Padding(10, 10, 10, 10)
             };
-            buttonPanel.Controls.Add(_progressBar);
+            buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+            buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+            buttonLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
 
-            buttonPanel.Controls.Add(_printButton);
-            buttonPanel.Controls.Add(closeButton);
+            buttonLayout.Controls.Add(_printButton, 0, 0);
+            buttonLayout.Controls.Add(closeButton, 1, 0);
+            buttonPanel.Controls.Add(buttonLayout);
 
             // Assemble
             mainLayout.Controls.Add(headerPanel, 0, 0);
@@ -316,7 +338,8 @@ namespace MMNextPOS.WinForms
                 Location = new Point(10, 10),
                 Size = new Size(300, 30)
             }, 0, 2);
-            mainLayout.Controls.Add(buttonPanel, 0, 3);
+            mainLayout.Controls.Add(_progressBar, 0, 3);
+            mainLayout.Controls.Add(buttonPanel, 0, 4);
 
             this.Controls.Add(mainLayout);
         }

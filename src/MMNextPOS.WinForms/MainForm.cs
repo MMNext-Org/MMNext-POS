@@ -57,7 +57,7 @@ namespace MMNextPOS.WinForms
         private readonly IThemeService _themeService;
         private readonly ILanguageService _languageService;
         private readonly ITranslationService _translationService;
-        private readonly WinFormsReportService _reportService;
+        private readonly IReportService _reportService;
 
         // UI language toggle (EN / မြန်မာ)
         private SimpleButton _languageButton = null!;
@@ -128,6 +128,7 @@ namespace MMNextPOS.WinForms
         // Navigation
         private FluentDesignFormContainer _mainContainer = null!;
         private NavigationPane _navigationPane = null!;
+        private PanelControl _sidebarPanel = null!;
         private LabelControl _userInfoLabel = null!;
 
         public MainForm(
@@ -167,7 +168,7 @@ namespace MMNextPOS.WinForms
                     IThemeService themeService,
                     ILanguageService languageService,
                     ITranslationService translationService,
-                    WinFormsReportService reportService)
+                    IReportService reportService)
         {
             _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
             _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
@@ -225,8 +226,7 @@ namespace MMNextPOS.WinForms
 
             // Create navigation elements
             _navigationPane = new NavigationPane();
-            _navigationPane.Dock = DockStyle.Left;
-            _navigationPane.Width = 280;
+            _navigationPane.Dock = DockStyle.Fill;
 
             // User info panel at top of navigation
             var userInfoPanel = new PanelControl
@@ -301,7 +301,18 @@ namespace MMNextPOS.WinForms
             userInfoLayout.Controls.Add(_languageButton, 2, 1);
 
             userInfoPanel.Controls.Add(userInfoLayout);
-            _navigationPane.Controls.Add(userInfoPanel);
+
+            // Sidebar: user info on top, navigation pane filling the rest.
+            _sidebarPanel = new PanelControl
+            {
+                Dock = DockStyle.Left,
+                Width = 300,
+                MinimumSize = new System.Drawing.Size(300, 0),
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+            };
+            _navigationPane.Dock = DockStyle.Fill;
+            _sidebarPanel.Controls.Add(userInfoPanel);
+            _sidebarPanel.Controls.Add(_navigationPane);
 
             // Main content container
             _mainContainer = new FluentDesignFormContainer
@@ -309,7 +320,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill
             };
             this.Controls.Add(_mainContainer);
-            this.Controls.Add(_navigationPane);
+            this.Controls.Add(_sidebarPanel);
         }
 
         private void InitializeListPages()
@@ -421,25 +432,8 @@ namespace MMNextPOS.WinForms
             if (isAdmin || isManager || isCashier)
             {
                 var salesPage = new NavigationPage { Caption = "Sales" };
-                var newSaleButton = new SimpleButton
-                {
-                    Text = "New Sale",
-                    Location = new Point(10, 10),
-                    Width = 100,
-                    Height = 35
-                };
-                newSaleButton.Click += (s, e) => OpenNewSaleDialog();
-                _salesListPage.Controls.Add(newSaleButton);
-
-                var holdSaleButton = new SimpleButton
-                {
-                    Text = "Hold Sale",
-                    Location = new Point(120, 10),
-                    Width = 100,
-                    Height = 35
-                };
-                holdSaleButton.Click += (s, e) => OpenHoldSaleDialog();
-                _salesListPage.Controls.Add(holdSaleButton);
+                _salesListPage.AppendToolbarButton("New Sale", (s, e) => OpenNewSaleDialog());
+                _salesListPage.AppendToolbarButton("Hold Sale", (s, e) => OpenHoldSaleDialog());
 
                 salesPage.Controls.Add(_salesListPage);
                 _navigationPane.Pages.Add(salesPage);
@@ -550,6 +544,22 @@ namespace MMNextPOS.WinForms
         private void AddNavigationPage(string caption, Control content)
         {
             var page = new NavigationPage { Caption = caption };
+            // Embedded child pages must be TopLevel = false, borderless, and fill the
+            // NavigationPage container; otherwise they float as top-level windows.
+            if (content is Form form)
+            {
+                // EmbedInContainer is defined on AsyncFormBase; plain Forms need the
+                // same TopLevel/border/dock settings applied manually.
+                if (form is AsyncFormBase afb)
+                    afb.EmbedInContainer();
+                else
+                {
+                    form.TopLevel = false;
+                    form.FormBorderStyle = FormBorderStyle.None;
+                    form.Dock = DockStyle.Fill;
+                }
+                FormLocalizer.Localize(form);
+            }
             page.Controls.Add(content);
             _navigationPane.Pages.Add(page);
         }
@@ -711,6 +721,19 @@ namespace MMNextPOS.WinForms
                 _journalVouchersListPage.Dispose();
                 _paymentsListPage.Dispose();
 
+                // Dispose dashboards and registers
+                _quickSummaryDashboardPage?.Dispose();
+                _dataViewDashboardPage?.Dispose();
+                _financialViewDashboardPage?.Dispose();
+                _dashboardWidgetsListPage?.Dispose();
+                _printerSettingsListPage?.Dispose();
+                _serialNumbersListPage?.Dispose();
+                _salePriceHistoryListPage?.Dispose();
+                _menuRolesListPage?.Dispose();
+                _remoteWarehousesListPage?.Dispose();
+                _starStockTransfersReceivedListPage?.Dispose();
+                _starSalePriceTransfersListPage?.Dispose();
+
                 // Dispose reports viewer
                 _reportsViewerForm.Dispose();
 
@@ -723,6 +746,7 @@ namespace MMNextPOS.WinForms
                 // Dispose navigation
                 _navigationPane?.Dispose();
                 _mainContainer?.Dispose();
+                _sidebarPanel?.Dispose();
                 _userInfoLabel?.Dispose();
 
                 _productsListPage = null!;
@@ -760,6 +784,18 @@ namespace MMNextPOS.WinForms
                 _connectionTestPage = null!;
                 _navigationPane = null!;
                 _mainContainer = null!;
+                _sidebarPanel = null!;
+                _quickSummaryDashboardPage = null!;
+                _dataViewDashboardPage = null!;
+                _financialViewDashboardPage = null!;
+                _dashboardWidgetsListPage = null!;
+                _printerSettingsListPage = null!;
+                _serialNumbersListPage = null!;
+                _salePriceHistoryListPage = null!;
+                _menuRolesListPage = null!;
+                _remoteWarehousesListPage = null!;
+                _starStockTransfersReceivedListPage = null!;
+                _starSalePriceTransfersListPage = null!;
             }
             base.Dispose(disposing);
         }

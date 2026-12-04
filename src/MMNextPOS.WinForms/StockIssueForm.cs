@@ -19,6 +19,8 @@ namespace MMNextPOS.WinForms
     {
         private readonly IInventoryService _inventoryService;
         private readonly IProductService _productService;
+        private readonly ISupplierService _supplierService;
+        private readonly ICustomerService _customerService;
 
         // UI Controls
         private LookUpEdit _productLookup = null!;
@@ -37,15 +39,19 @@ namespace MMNextPOS.WinForms
         private List<StockMovementDetail> _detailLines = new();
 
         public StockIssueForm()
-            : this(null, null, new Product()) { }
+            : this(null, null, null, null, new Product()) { }
 
         public StockIssueForm(
             IInventoryService? inventoryService,
             IProductService? productService,
+            ISupplierService? supplierService,
+            ICustomerService? customerService,
             Product product)
         {
             _inventoryService = inventoryService!;
             _productService = productService!;
+            _supplierService = supplierService!;
+            _customerService = customerService!;
             _product = product ?? new Product();
             _isNew = _product.Id == 0;
 
@@ -58,7 +64,7 @@ namespace MMNextPOS.WinForms
             this.Text = "Stock Issue";
             this.Size = new Size(600, 450);
             this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
 
@@ -228,7 +234,7 @@ namespace MMNextPOS.WinForms
         {
             if (_productLookup.EditValue != null)
             {
-                var productId = (int)_productLookup.EditValue;
+                var productId = Convert.ToInt32(_productLookup.EditValue);
                 var available = await _inventoryService.GetAvailableStockAsync(productId, null, CancellationToken.None);
                 _availableStockLabel.Text = $"Available: {available:N0}";
                 var product = await _productService.GetByIdAsync(productId, CancellationToken.None);
@@ -249,7 +255,7 @@ namespace MMNextPOS.WinForms
                 _okButton.Enabled = false;
                 _cancelButton.Enabled = false;
 
-                var productId = (int)_productLookup.EditValue!;
+                var productId = Convert.ToInt32(_productLookup.EditValue!);
                 var quantity = (int)_quantityEdit.Value;
 
                 // Guard: block insufficient stock before attempting the decrement.
@@ -311,17 +317,13 @@ namespace MMNextPOS.WinForms
             bool isValid = true;
 
             if (string.IsNullOrWhiteSpace(_productLookup.EditValue?.ToString()))
-                return false;
-
-            if (_quantityEdit.EditValue == null || (int)_quantityEdit.EditValue <= 0)
-                return false;
-
-            if (_reasonEdit == null || string.IsNullOrWhiteSpace(_reasonEdit.Text))
-                return false;
-
-            // Issue form: either supplier or customer must be selected
-            if (_supplierLookup.EditValue == null && _customerLookup.EditValue == null)
-                return false;
+                isValid = false;
+            else if (_quantityEdit.EditValue == null || Convert.ToInt32(_quantityEdit.EditValue) <= 0)
+                isValid = false;
+            else if (_reasonEdit == null || string.IsNullOrWhiteSpace(_reasonEdit.Text))
+                isValid = false;
+            else if (_supplierLookup.EditValue == null && _customerLookup.EditValue == null)
+                isValid = false;
 
             _okButton.Enabled = isValid;
             return isValid;
@@ -337,8 +339,23 @@ namespace MMNextPOS.WinForms
             _isActiveCheck.Checked = true;
 
             _ = UpdateAvailableStockAsync();
+            _ = PopulateLookupsAsync();
 
             ValidateForm();
+        }
+
+        private async Task PopulateLookupsAsync()
+        {
+            try
+            {
+                _productLookup.Properties.DataSource = await _productService.GetAllAsync(CancellationToken.None);
+                _supplierLookup.Properties.DataSource = await _supplierService.GetAllAsync(CancellationToken.None);
+                _customerLookup.Properties.DataSource = await _customerService.GetAllAsync(CancellationToken.None);
+            }
+            catch
+            {
+                // Lookup population is non-fatal; form remains usable with empty lookups
+            }
         }
 
         public override void SaveEntityData(object entity)

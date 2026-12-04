@@ -35,7 +35,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Purchase Return" : "Edit Purchase Return";
             Size = new Size(600, 550);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

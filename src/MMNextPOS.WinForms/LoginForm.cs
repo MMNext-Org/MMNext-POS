@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
 using DevExpress.XtraSplashScreen;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.WinForms;
 using MMNextPOS.Application.Services;
@@ -20,6 +21,7 @@ namespace MMNextPOS.WinForms
         private readonly IUserRoleService _userRoleService;
         private readonly IRoleService _roleService;
         private readonly ITurnstileVerificationService _turnstileService;
+        private readonly IConfiguration _configuration;
 
         // UI Controls
         private PanelControl _mainPanel = null!;
@@ -34,37 +36,56 @@ namespace MMNextPOS.WinForms
         private LabelControl _statusLabel = null!;
 
         // Turnstile WebView2
-        private WebView2 _turnstileWebView = null!;
+        private WebView2? _turnstileWebView;
         private string _turnstileToken = string.Empty;
         private bool _turnstileCompleted = false;
+        private bool _turnstileEnabled = false;
 
         public LoginForm(
             IUserService userService,
             IUserSession userSession,
             IUserRoleService userRoleService,
             IRoleService roleService,
-            ITurnstileVerificationService turnstileService)
+            ITurnstileVerificationService turnstileService,
+            IConfiguration configuration)
         {
             _userService = userService ?? throw new ArgumentNullException(nameof(userService));
             _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
             _userRoleService = userRoleService ?? throw new ArgumentNullException(nameof(userRoleService));
             _roleService = roleService ?? throw new ArgumentNullException(nameof(roleService));
             _turnstileService = turnstileService ?? throw new ArgumentNullException(nameof(turnstileService));
+            _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+
+            // Determine whether Turnstile is enabled before building UI, so we can
+            // omit the WebView2 control entirely when no valid site key is configured.
+            _turnstileEnabled = IsTurnstileEnabled();
 
             InitializeComponent();
             _ = InitializeTurnstileAsync();
         }
 
+        private bool IsTurnstileEnabled()
+        {
+            var siteKey = _configuration["Cloudflare:Turnstile:SiteKey"];
+            return !string.IsNullOrWhiteSpace(siteKey) && siteKey != "YOUR_SITE_KEY";
+        }
+
         private async Task InitializeTurnstileAsync()
         {
+            if (!_turnstileEnabled)
+            {
+                System.Diagnostics.Debug.WriteLine("Turnstile disabled: no valid Cloudflare site key configured.");
+                return;
+            }
+
+            var siteKey = GetSiteKeyFromConfig();
+
             try
             {
                 // Ensure WebView2 runtime is available
-                await _turnstileWebView.EnsureCoreWebView2Async(null);
+                await _turnstileWebView!.EnsureCoreWebView2Async(null);
 
                 // Build Turnstile widget HTML with SiteKey from config
-                var siteKey = GetSiteKeyFromConfig();
-
                 var html = $@"
 <!DOCTYPE html>
 <html>
@@ -107,9 +128,7 @@ namespace MMNextPOS.WinForms
 
         private string GetSiteKeyFromConfig()
         {
-            // In a real app, this would come from configuration
-            // For now, return placeholder
-            return "YOUR_SITE_KEY";
+            return _configuration["Cloudflare:Turnstile:SiteKey"] ?? string.Empty;
         }
 
         private void OnTurnstileMessageReceived(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
@@ -189,23 +208,26 @@ namespace MMNextPOS.WinForms
             };
             _mainPanel.Controls.Add(spacer1);
 
-            // Turnstile WebView2 (Bot protection)
-            _turnstileWebView = new WebView2
+            // Turnstile WebView2 (Bot protection) — only added when a valid site key is configured.
+            if (_turnstileEnabled)
             {
-                Dock = DockStyle.Top,
-                Height = 120,
-                Visible = true
-            };
-            _mainPanel.Controls.Add(_turnstileWebView);
+                _turnstileWebView = new WebView2
+                {
+                    Dock = DockStyle.Top,
+                    Height = 120,
+                    Visible = true
+                };
+                _mainPanel.Controls.Add(_turnstileWebView);
 
-            // Spacer after Turnstile
-            var turnstileSpacer = new PanelControl
-            {
-                Dock = DockStyle.Top,
-                Height = 15,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
-            };
-            _mainPanel.Controls.Add(turnstileSpacer);
+                // Spacer after Turnstile
+                var turnstileSpacer = new PanelControl
+                {
+                    Dock = DockStyle.Top,
+                    Height = 15,
+                    BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                };
+                _mainPanel.Controls.Add(turnstileSpacer);
+            }
 
             // Username label
             var usernameLabel = new LabelControl
@@ -404,8 +426,8 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            // Verify Turnstile token (bot protection)
-            if (string.IsNullOrWhiteSpace(_turnstileToken) || !_turnstileCompleted)
+            // Verify Turnstile token (bot protection) — only when Turnstile is enabled.
+            if (_turnstileEnabled && (string.IsNullOrWhiteSpace(_turnstileToken) || !_turnstileCompleted))
             {
                 ShowStatus("Please complete the security verification", true);
                 return;

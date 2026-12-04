@@ -35,10 +35,10 @@ namespace MMNextPOS.WinForms
         {
             // Stock operation toolbar buttons (appended after the standard toolbar
             // buttons created by ListPage.InitializeComponent).
-            _stockEntryButton = AppendToolbarButton("Stock Entry", async (s, e) => await OnStockEntryAsync(), 910, 100);
-            _stockIssueButton = AppendToolbarButton("Stock Issue", async (s, e) => await OnStockIssueAsync(), 1020, 100);
-            _stockAdjustmentButton = AppendToolbarButton("Adjust", async (s, e) => await OnStockAdjustmentAsync(), 1130, 80);
-            _stockMovementsButton = AppendToolbarButton("Movements", async (s, e) => await OnStockMovementsAsync(), 1220, 100);
+            _stockEntryButton = AppendToolbarButton("Stock Entry", async (s, e) => await OnStockEntryAsync(), 100);
+            _stockIssueButton = AppendToolbarButton("Stock Issue", async (s, e) => await OnStockIssueAsync(), 100);
+            _stockAdjustmentButton = AppendToolbarButton("Adjust", async (s, e) => await OnStockAdjustmentAsync(), 80);
+            _stockMovementsButton = AppendToolbarButton("Movements", async (s, e) => await OnStockMovementsAsync(), 100);
         }
 
         protected override string GetPageTitle() => "Products";

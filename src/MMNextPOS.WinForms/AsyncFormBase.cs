@@ -26,14 +26,34 @@ namespace MMNextPOS.WinForms
             this.UseWaitCursor = false;
         }
 
+        private bool _hasLocalized = false;
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // Localize on Load as well as OnShown: embedded child forms (TopLevel = false)
+            // never fire OnShown, so OnLoad guarantees localization runs for them too.
+            if (!_hasLocalized)
+            {
+                _hasLocalized = true;
+                FormLocalizer.LanguageChanged -= HandleUiLanguageChanged;
+                FormLocalizer.LanguageChanged += HandleUiLanguageChanged;
+                FormLocalizer.Localize(this);
+            }
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             // Localize once shown (all controls created by then) and subscribe to
             // language changes for the rest of the form's lifetime.
-            FormLocalizer.LanguageChanged -= HandleUiLanguageChanged;
-            FormLocalizer.LanguageChanged += HandleUiLanguageChanged;
-            FormLocalizer.Localize(this);
+            if (!_hasLocalized)
+            {
+                _hasLocalized = true;
+                FormLocalizer.LanguageChanged -= HandleUiLanguageChanged;
+                FormLocalizer.LanguageChanged += HandleUiLanguageChanged;
+                FormLocalizer.Localize(this);
+            }
         }
 
         private void HandleUiLanguageChanged()
@@ -73,15 +93,16 @@ namespace MMNextPOS.WinForms
                 return;
             }
             this.UseWaitCursor = wait;
-            if (wait) System.Windows.Forms.Application.DoEvents();
         }
 
         /// <summary>
         /// Show a progress message with a wait cursor.
+        /// By default this only shows the wait cursor (non-blocking). Derived forms
+        /// can override to update a status bar / progress indicator instead of a modal.
         /// </summary>
-        protected void ShowProgress(string message = "Processing...")
+        protected virtual void ShowProgress(string message = "Processing...")
         {
-            ShowInfo(message);
+            _currentProgressMessage = message;
             SetWaitCursor(true);
         }
 
@@ -90,8 +111,11 @@ namespace MMNextPOS.WinForms
         /// </summary>
         protected void HideProgress()
         {
+            _currentProgressMessage = null;
             SetWaitCursor(false);
         }
+
+        private string? _currentProgressMessage;
 
         /// <summary>
         /// Show a confirmation dialog and return the user's choice.
@@ -124,6 +148,18 @@ namespace MMNextPOS.WinForms
                 return;
             }
             XtraMessageBox.Show(this, message, "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        /// <summary>
+        /// Prepares this form to be embedded as a child control inside a container
+        /// (e.g. a NavigationPage). Sets TopLevel = false, removes the border, and
+        /// docks to fill so it sizes with its parent.
+        /// </summary>
+        public void EmbedInContainer()
+        {
+            TopLevel = false;
+            FormBorderStyle = FormBorderStyle.None;
+            Dock = DockStyle.Fill;
         }
 
         /// <summary>

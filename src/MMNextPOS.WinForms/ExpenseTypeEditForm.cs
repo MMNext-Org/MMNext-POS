@@ -33,7 +33,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Expense Type" : "Edit Expense Type";
             Size = new Size(500, 400);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

@@ -33,7 +33,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Category" : "Edit Category";
             Size = new Size(500, 400);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

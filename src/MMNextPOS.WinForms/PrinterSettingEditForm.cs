@@ -44,7 +44,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Printer" : "Edit Printer";
             Size = new Size(560, 560);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

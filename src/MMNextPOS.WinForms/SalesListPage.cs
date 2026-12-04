@@ -85,24 +85,27 @@ namespace MMNextPOS.WinForms
         {
             var sales = await _service.GetAllAsync();
 
-            // Apply date from filter
-            if (_dateFromEdit?.EditValue != null)
+            // Apply date from filter. _filterDateFrom is null when the DateEdit shows
+            // NullDate (DateTime.MinValue / no date picked), so no filter is applied.
+            if (_filterDateFrom.HasValue)
             {
-                var fromDate = (DateTime)_dateFromEdit.EditValue;
-                sales = sales.Where(s => s.SaleDate >= fromDate).ToList();
+                sales = sales.Where(s => s.SaleDate >= _filterDateFrom.Value).ToList();
             }
 
-            // Apply date to filter
-            if (_dateToEdit?.EditValue != null)
+            // Apply date to filter. _filterDateTo is null when the DateEdit shows
+            // NullDate (DateTime.MinValue / no date picked), so no filter is applied.
+            if (_filterDateTo.HasValue)
             {
-                var toDate = (DateTime)_dateToEdit.EditValue;
+                var toDate = _filterDateTo.Value;
                 sales = sales.Where(s => s.SaleDate < toDate.Date.AddDays(1)).ToList();
             }
 
-            // Apply status filter
-            if (!string.IsNullOrWhiteSpace(_statusFilter?.EditValue?.ToString()))
+            // Apply status filter. "All" means no filter, consistent with ListPage base
+            // class convention (EditValueChanged maps "All" -> empty). Filtering on
+            // status == "All" would otherwise return zero rows.
+            var status = _statusFilter?.EditValue?.ToString();
+            if (!string.IsNullOrWhiteSpace(status) && status != "All")
             {
-                var status = _statusFilter.EditValue.ToString();
                 sales = sales.Where(s => s.Status == status).ToList();
             }
 
@@ -283,7 +286,10 @@ namespace MMNextPOS.WinForms
                 if (!string.IsNullOrWhiteSpace(_statusFilter.EditValue?.ToString()))
                 {
                     var status = _statusFilter.EditValue.ToString();
-                    sales = sales.Where(s => s.Status == status).ToList();
+                    if (status != "All")
+                    {
+                        sales = sales.Where(s => s.Status == status).ToList();
+                    }
                 }
 
                 // Generate CSV

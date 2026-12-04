@@ -76,12 +76,13 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 4,
+                RowCount = 5,
                 Padding = new Padding(10)
             };
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Header
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));  // Line buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
 
             // Header panel (Customer + Product search)
@@ -91,18 +92,29 @@ namespace MMNextPOS.WinForms
                 BorderStyle = BorderStyles.NoBorder
             };
 
+            var headerLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 4,
+                RowCount = 1,
+                Padding = new Padding(5)
+            };
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));   // Customer label
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));    // Customer lookup
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));   // Product label
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));    // Product search
+            headerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+
             var customerLabel = new LabelControl
             {
                 Text = "Customer:",
-                Location = new Point(10, 15),
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Size = new Size(80, 25)
+                Dock = DockStyle.Fill,
+                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
             };
-
             _customerLookup = new LookUpEdit
             {
-                Location = new Point(100, 12),
-                Width = 300,
+                Dock = DockStyle.Fill,
                 Properties =
                 {
                     DisplayMember = "Name",
@@ -118,23 +130,23 @@ namespace MMNextPOS.WinForms
             var productSearchLabel = new LabelControl
             {
                 Text = "Product:",
-                Location = new Point(420, 15),
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Size = new Size(80, 25)
+                Dock = DockStyle.Fill,
+                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
             };
-
             _searchProductBox = new TextEdit
             {
-                Location = new Point(500, 12),
-                Width = 300,
+                Dock = DockStyle.Fill,
                 Properties = { NullValuePrompt = "Type product name or SKU..." }
             };
             _searchProductBox.EditValueChanged += (s, e) => FilterProducts();
 
-            headerPanel.Controls.Add(customerLabel);
-            headerPanel.Controls.Add(_customerLookup);
-            headerPanel.Controls.Add(productSearchLabel);
-            headerPanel.Controls.Add(_searchProductBox);
+            headerLayout.Controls.Add(customerLabel, 0, 0);
+            headerLayout.Controls.Add(_customerLookup, 1, 0);
+            headerLayout.Controls.Add(productSearchLabel, 2, 0);
+            headerLayout.Controls.Add(_searchProductBox, 3, 0);
+
+            headerPanel.Controls.Add(headerLayout);
 
             // Details Grid
             _detailsGrid = new DevExpress.XtraGrid.GridControl
@@ -300,10 +312,10 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(headerPanel, 0, 0);
             mainLayout.Controls.Add(_detailsGrid, 0, 1);
             mainLayout.Controls.Add(totalPanel, 0, 2);
-            mainLayout.Controls.Add(buttonPanel, 0, 3);
+            mainLayout.Controls.Add(lineButtonsPanel, 0, 3);
+            mainLayout.Controls.Add(buttonPanel, 0, 4);
 
             this.Controls.Add(mainLayout);
-            this.Controls.Add(lineButtonsPanel);
         }
 
         private async Task LoadReferenceDataAsync()

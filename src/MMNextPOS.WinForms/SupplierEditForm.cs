@@ -65,7 +65,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Supplier" : "Edit Supplier";
             Size = new Size(700, 600);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

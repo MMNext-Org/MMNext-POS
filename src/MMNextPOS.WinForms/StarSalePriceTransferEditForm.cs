@@ -37,7 +37,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Sale Price Transfer" : "Edit Sale Price Transfer";
             Size = new Size(520, 440);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

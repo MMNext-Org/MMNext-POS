@@ -86,8 +86,8 @@ namespace MMNextPOS.WinForms
         private void InitializeComponent()
         {
             Text = "MMNext POS — License Registration";
-            Size = new Size(640, 640);
-            MinimumSize = new Size(640, 640);
+            Size = new Size(640, 700);
+            MinimumSize = new Size(640, 700);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -135,6 +135,7 @@ namespace MMNextPOS.WinForms
             headerPanel.Controls.Add(_titleLabel);
             headerPanel.Controls.Add(_subtitleLabel);
             this.Controls.Add(headerPanel);
+            this.Controls.Add(mainLayout);
 
             // License Key
             mainLayout.Controls.Add(CreateLabel("License Key *:"), 0, 0);
@@ -301,7 +302,6 @@ namespace MMNextPOS.WinForms
                 _cancelButton.Location = new Point(ClientSize.Width - 100, 10);
             };
 
-            this.Controls.Add(mainLayout);
             this.CancelButton = _cancelButton;
             this.AcceptButton = _activateButton;
 

@@ -39,7 +39,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Report Menu" : "Edit Report Menu";
             Size = new Size(500, 650);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

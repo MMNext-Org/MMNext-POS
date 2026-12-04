@@ -69,7 +69,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<LicenseRegistrationForm>(); // License activation
 
                     // WinForms Services
-                    services.AddTransient<Services.WinFormsReportService>(); // WinForms DevExpress ReportService
+                    services.AddTransient<IReportService, Services.WinFormsReportService>(); // WinForms DevExpress ReportService
 
                     // Core ListPages
                     services.AddTransient<ProductsListPage>();
@@ -174,6 +174,9 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<StarSalePriceTransfersListPage>();
                     services.AddTransient<StarSalePriceTransferEditForm>();
 
+                    // Register configuration so forms can read appsettings values (e.g. Turnstile site key).
+                    services.AddSingleton<IConfiguration>(configuration);
+
                     // Build provider
                     using var serviceProvider = services.BuildServiceProvider();
 
@@ -191,7 +194,7 @@ namespace MMNextPOS.WinForms
                     await ReportMenuInitializer.InitializeAsync(serviceProvider);
 
                     // Initialise WinForms application styles (required before any form is shown).
-                    System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.SystemAware);
+                    System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
                     System.Windows.Forms.Application.EnableVisualStyles();
                     System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
 

@@ -37,7 +37,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Location" : "Edit Location";
             Size = new Size(500, 600);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

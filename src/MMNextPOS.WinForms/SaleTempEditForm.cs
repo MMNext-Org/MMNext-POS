@@ -44,7 +44,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Held Sale" : "Edit Held Sale";
             Size = new Size(520, 620);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

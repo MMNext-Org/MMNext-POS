@@ -259,7 +259,7 @@ namespace MMNextPOS.WinForms
 
         private GridControl CreateGrid(GridView view)
         {
-            var grid = new GridControl { Dock = DockStyle.Fill };
+            var grid = new GridControl();
             view.OptionsSelection.MultiSelect = false;
             view.OptionsView.ShowGroupPanel = false;
             grid.MainView = view;

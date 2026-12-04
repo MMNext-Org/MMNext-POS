@@ -36,7 +36,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Email Setting" : "Edit Email Setting";
             Size = new Size(500, 500);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

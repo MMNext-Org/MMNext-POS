@@ -34,7 +34,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Currency" : "Edit Currency";
             Size = new Size(500, 450);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

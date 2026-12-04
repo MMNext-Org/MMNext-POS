@@ -32,7 +32,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Remote Warehouse" : "Edit Remote Warehouse";
             Size = new Size(600, 450);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

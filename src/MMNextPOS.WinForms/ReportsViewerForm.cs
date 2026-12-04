@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.Infrastructure.Repositories;
-using MMNextPOS.WinForms.Services;
 using MMNextPOS.WinForms.Reports;
 
 namespace MMNextPOS.WinForms
@@ -20,7 +19,7 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public partial class ReportsViewerForm : XtraForm
     {
-        private readonly WinFormsReportService _reportService;
+        private readonly IReportService _reportService;
         private readonly IServiceProvider _serviceProvider;
         private XtraReport _currentReport = null!;
 
@@ -32,7 +31,7 @@ namespace MMNextPOS.WinForms
         private SimpleButton _refreshButton = null!;
         private PanelControl _toolbarPanel = null!;
 
-        public ReportsViewerForm(WinFormsReportService reportService, IServiceProvider serviceProvider)
+        public ReportsViewerForm(IReportService reportService, IServiceProvider serviceProvider)
         {
             _reportService = reportService ?? throw new ArgumentNullException(nameof(reportService));
             _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));

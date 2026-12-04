@@ -59,6 +59,11 @@ namespace MMNextPOS.WinForms
         protected string _filterStatus = string.Empty;
         protected string _searchText = string.Empty;
 
+        // Search debounce timer (avoids hitting DB on every keystroke)
+        private System.Windows.Forms.Timer _searchDebounceTimer = null!;
+        // Ensures data auto-loads only once on first show.
+        private bool _hasLoadedOnce = false;
+
         // Paging
         protected int _currentPage = 1;
         protected int _pageSize = 25;
@@ -82,16 +87,19 @@ namespace MMNextPOS.WinForms
             // Initialize controls
             _searchBox = new TextEdit
             {
-                Location = new Point(70, 12),
                 Width = 250,
                 Properties = { NullValuePrompt = "Search..." }
             };
-            _searchBox.EditValueChanged += async (s, e) => { _searchText = _searchBox.Text; await FilterAsync(); };
+            _searchBox.EditValueChanged += (s, e) =>
+            {
+                _searchText = _searchBox.Text;
+                _searchDebounceTimer.Stop();
+                _searchDebounceTimer.Start();
+            };
 
             _refreshButton = new SimpleButton
             {
                 Text = "Refresh",
-                Location = new Point(330, 10),
                 Width = 80,
                 Height = 30
             };
@@ -100,7 +108,6 @@ namespace MMNextPOS.WinForms
             _newButton = new SimpleButton
             {
                 Text = "New",
-                Location = new Point(420, 10),
                 Width = 80,
                 Height = 30
             };
@@ -109,7 +116,6 @@ namespace MMNextPOS.WinForms
             _editButton = new SimpleButton
             {
                 Text = "Edit",
-                Location = new Point(510, 10),
                 Width = 80,
                 Height = 30,
                 Enabled = false
@@ -119,7 +125,6 @@ namespace MMNextPOS.WinForms
             _deleteButton = new SimpleButton
             {
                 Text = "Delete",
-                Location = new Point(600, 10),
                 Width = 80,
                 Height = 30,
                 Enabled = false
@@ -129,7 +134,6 @@ namespace MMNextPOS.WinForms
             _exportButton = new SimpleButton
             {
                 Text = "Export CSV",
-                Location = new Point(690, 10),
                 Width = 100,
                 Height = 30
             };
@@ -139,13 +143,29 @@ namespace MMNextPOS.WinForms
             _advancedFilterButton = new SimpleButton
             {
                 Text = "▼ Filters",
-                Location = new Point(800, 10),
                 Width = 100,
                 Height = 30
             };
             _advancedFilterButton.Click += (s, e) => ToggleAdvancedFilter();
 
-            // Toolbar
+            // Toolbar – wrapping FlowLayoutPanel so buttons never overlap or clip off-screen.
+            var toolbarFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                WrapContents = true,
+                AutoSize = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                Padding = new Padding(10, 8, 10, 8)
+            };
+            toolbarFlow.Controls.Add(new LabelControl { Text = "Search:", AutoSizeMode = LabelAutoSizeMode.None, Size = new Size(60, 25) });
+            toolbarFlow.Controls.Add(_searchBox);
+            toolbarFlow.Controls.Add(_refreshButton);
+            toolbarFlow.Controls.Add(_newButton);
+            toolbarFlow.Controls.Add(_editButton);
+            toolbarFlow.Controls.Add(_deleteButton);
+            toolbarFlow.Controls.Add(_exportButton);
+            toolbarFlow.Controls.Add(_advancedFilterButton);
+
             var toolbar = new PanelControl
             {
                 Dock = DockStyle.Top,
@@ -153,15 +173,15 @@ namespace MMNextPOS.WinForms
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
             _toolbar = toolbar;
+            toolbar.Controls.Add(toolbarFlow);
 
-            toolbar.Controls.Add(new LabelControl { Text = "Search:", Location = new Point(10, 15), AutoSizeMode = LabelAutoSizeMode.None, Size = new Size(60, 25) });
-            toolbar.Controls.Add(_searchBox);
-            toolbar.Controls.Add(_refreshButton);
-            toolbar.Controls.Add(_newButton);
-            toolbar.Controls.Add(_editButton);
-            toolbar.Controls.Add(_deleteButton);
-            toolbar.Controls.Add(_exportButton);
-            toolbar.Controls.Add(_advancedFilterButton);
+            // Debounce timer for search (250ms).
+            _searchDebounceTimer = new System.Windows.Forms.Timer { Interval = 250 };
+            _searchDebounceTimer.Tick += async (s, e) =>
+            {
+                _searchDebounceTimer.Stop();
+                await FilterAsync();
+            };
 
             // Advanced Filter Panel (initially hidden)
             _advancedFilterPanel = new PanelControl
@@ -214,7 +234,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
             };
-            _statusFilter.Properties.Items.AddRange(new[] { "All", "Active", "Inactive", "Draft", "Active", "Hold", "Received", "Cancelled", "Completed", "Voided" });
+            _statusFilter.Properties.Items.AddRange(new[] { "All", "Active", "Inactive", "Draft", "Hold", "Received", "Cancelled", "Completed", "Voided" });
             _statusFilter.SelectedIndex = 0;
             _statusFilter.EditValueChanged += (s, e) => { _filterStatus = _statusFilter.Text == "All" ? string.Empty : _statusFilter.Text; };
             filterLayout.Controls.Add(_statusFilter, 1, 1);
@@ -276,23 +296,35 @@ namespace MMNextPOS.WinForms
             Controls.Add(mainLayout);
         }
 
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // Auto-load data on first show so embedded pages (TopLevel = false) that
+            // never fire OnShown populate automatically when navigated to.
+            if (!_hasLoadedOnce)
+            {
+                _hasLoadedOnce = true;
+                _ = LoadAsync();
+            }
+        }
+
         protected abstract string GetPageTitle();
 
         /// <summary>
         /// Appends an action button to the right of the standard toolbar buttons.
         /// Returns the created button so callers can wire their own click handler.
         /// </summary>
-        protected SimpleButton AppendToolbarButton(string text, EventHandler onClick, int xPosition = 910, int width = 100)
+        public SimpleButton AppendToolbarButton(string text, EventHandler onClick, int width = 100)
         {
             var button = new SimpleButton
             {
                 Text = text,
-                Location = new Point(xPosition, 10),
                 Width = width,
                 Height = 30
             };
             button.Click += onClick;
-            _toolbar.Controls.Add(button);
+            var flow = _toolbar.Controls.OfType<FlowLayoutPanel>().FirstOrDefault();
+            flow?.Controls.Add(button);
             return button;
         }
 
@@ -492,7 +524,14 @@ namespace MMNextPOS.WinForms
 
         protected virtual void UpdateStatusBar(int count = 0)
         {
-            _statusLabel.Text = $"Showing {count} record(s)";
+            var text = $"Showing {count} record(s)";
+            var translator = _serviceProvider.GetService(typeof(MMNextPOS.Application.Services.ITranslationService))
+                as MMNextPOS.Application.Services.ITranslationService;
+            if (translator != null && translator.TryGetText("ShowingRecords", out var localized))
+            {
+                text = localized;
+            }
+            _statusLabel.Text = text;
         }
 
         // Advanced Filter Methods

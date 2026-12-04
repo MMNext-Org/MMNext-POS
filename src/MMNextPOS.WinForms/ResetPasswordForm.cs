@@ -52,9 +52,9 @@ namespace MMNextPOS.WinForms
         {
             // Form setup
             this.Text = "Reset User Password";
-            this.Size = new System.Drawing.Size(480, 520);
-            this.MinimumSize = new System.Drawing.Size(480, 520);
-            this.MaximumSize = new System.Drawing.Size(480, 520);
+            this.Size = new System.Drawing.Size(480, 640);
+            this.MinimumSize = new System.Drawing.Size(480, 640);
+            this.MaximumSize = new System.Drawing.Size(480, 640);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -72,63 +72,89 @@ namespace MMNextPOS.WinForms
             };
             this.Controls.Add(_mainPanel);
 
+            // Table layout: controls stack top-to-bottom in intended order (no inverted Dock.Top stacking)
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 22,
+                AutoSize = false
+            };
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // 0 title
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // 1 subtitle
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));   // 2 spacer
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 3 user label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 4 spacer
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 5 user lookup
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 6 spacer
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 7 new password label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 8 new password edit
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 9 spacer
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 10 confirm password label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 11 confirm password edit
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 12 verification code label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 13 verification code edit
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 10));   // 14 spacer
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));   // 15 show password check
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));   // 16 spacer
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));   // 17 reset button
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));   // 18 cancel button
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 19 spacer
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));  // 20 status label (fills remainder)
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));    // 21 trailing (empty)
+
             // Title
             _titleLabel = new LabelControl
             {
                 Text = "Reset User Password",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 50,
+                Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = HorzAlignment.Center } },
                 Font = new System.Drawing.Font("Segoe UI", 20F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
-            _mainPanel.Controls.Add(_titleLabel);
+            layout.Controls.Add(_titleLabel, 0, 0);
 
             // Subtitle
             _subtitleLabel = new LabelControl
             {
                 Text = "Select a user and set a new password",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 30,
+                Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = HorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
                 Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
-            _mainPanel.Controls.Add(_subtitleLabel);
+            layout.Controls.Add(_subtitleLabel, 0, 1);
 
             // Spacer
             var spacer1 = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 20,
+                Dock = DockStyle.Fill,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer1);
+            layout.Controls.Add(spacer1, 0, 2);
 
             // User selection label
             var userLabel = new LabelControl
             {
                 Text = "Select User",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 22,
+                Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
-            _mainPanel.Controls.Add(userLabel);
+            layout.Controls.Add(userLabel, 0, 3);
 
             // Spacer
             var spacer2 = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 15,
+                Dock = DockStyle.Fill,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer2);
+            layout.Controls.Add(spacer2, 0, 4);
 
             // User lookup
             _userLookup = new LookUpEdit
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 38,
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Properties =
@@ -138,32 +164,30 @@ namespace MMNextPOS.WinForms
                     Padding = new Padding(10, 0, 10, 0)
                 }
             };
-            _mainPanel.Controls.Add(_userLookup);
+            layout.Controls.Add(_userLookup, 0, 5);
 
             // Spacer
             var spacer3 = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 15,
+                Dock = DockStyle.Fill,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer3);
+            layout.Controls.Add(spacer3, 0, 6);
 
             // New password label
             var newPasswordLabel = new LabelControl
             {
                 Text = "New Password",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 22,
+                Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
-            _mainPanel.Controls.Add(newPasswordLabel);
+            layout.Controls.Add(newPasswordLabel, 0, 7);
 
             // New password edit
             _newPasswordEdit = new TextEdit
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 38,
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Properties =
@@ -177,33 +201,30 @@ namespace MMNextPOS.WinForms
                 }
             };
             _newPasswordEdit.KeyDown += OnKeyDown;
-            _mainPanel.Controls.Add(_newPasswordEdit);
+            layout.Controls.Add(_newPasswordEdit, 0, 8);
 
             // Spacer
             var spacer4 = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 15,
+                Dock = DockStyle.Fill,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer4);
+            layout.Controls.Add(spacer4, 0, 9);
 
             // Confirm password label
             var confirmPasswordLabel = new LabelControl
             {
                 Text = "Confirm New Password",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 22,
+                Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
-            _mainPanel.Controls.Add(confirmPasswordLabel);
+            layout.Controls.Add(confirmPasswordLabel, 0, 10);
 
-            // Confirm password edit
             // Confirm password edit
             _confirmPasswordEdit = new TextEdit
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 38,
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Properties =
@@ -217,37 +238,46 @@ namespace MMNextPOS.WinForms
                 }
             };
             _confirmPasswordEdit.KeyDown += OnKeyDown;
-            _mainPanel.Controls.Add(_confirmPasswordEdit);
+            layout.Controls.Add(_confirmPasswordEdit, 0, 11);
 
-            // Verification code field
+            // Verification code label
+            var verificationCodeLabel = new LabelControl
+            {
+                Text = "Verification Code",
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+            };
+            layout.Controls.Add(verificationCodeLabel, 0, 12);
+
+            // Verification code edit
             _verificationCodeEdit = new TextEdit
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 38,
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Properties =
-                            {
-                                AutoHeight = false,
-                                NullText = "Enter verification code",
-                                Padding = new Padding(10, 0, 10, 0)
-                            }
+                {
+                    AutoHeight = false,
+                    NullText = "Enter verification code",
+                    Padding = new Padding(10, 0, 10, 0)
+                }
             };
             _verificationCodeEdit.KeyDown += OnKeyDown;
-            _mainPanel.Controls.Add(_verificationCodeEdit);
+            layout.Controls.Add(_verificationCodeEdit, 0, 13);
 
             // Spacer
             var spacer5 = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 10,
+                Dock = DockStyle.Fill,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer5);
+            layout.Controls.Add(spacer5, 0, 14);
 
             // Show password checkbox
             _showPasswordCheck = new CheckEdit
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 28,
                 Text = "Show password",
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
@@ -258,22 +288,21 @@ namespace MMNextPOS.WinForms
                 _newPasswordEdit.Properties.UseSystemPasswordChar = useSystemChar;
                 _confirmPasswordEdit.Properties.UseSystemPasswordChar = useSystemChar;
             };
-            _mainPanel.Controls.Add(_showPasswordCheck);
+            layout.Controls.Add(_showPasswordCheck, 0, 15);
 
             // Spacer
             var spacer6 = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 20,
+                Dock = DockStyle.Fill,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer6);
+            layout.Controls.Add(spacer6, 0, 16);
 
             // Reset button
             _resetButton = new SimpleButton
             {
                 Text = "Reset Password",
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 44,
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
                 Appearance =
@@ -283,13 +312,13 @@ namespace MMNextPOS.WinForms
                 }
             };
             _resetButton.Click += OnResetClick;
-            _mainPanel.Controls.Add(_resetButton);
+            layout.Controls.Add(_resetButton, 0, 17);
 
             // Cancel button
             _cancelButton = new SimpleButton
             {
                 Text = "Cancel",
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 40,
                 Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Appearance =
@@ -300,28 +329,32 @@ namespace MMNextPOS.WinForms
                 ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple
             };
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
-            _mainPanel.Controls.Add(_cancelButton);
+            layout.Controls.Add(_cancelButton, 0, 18);
 
             // Spacer
             var spacer7 = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 15,
+                Dock = DockStyle.Fill,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            _mainPanel.Controls.Add(spacer7);
+            layout.Controls.Add(spacer7, 0, 19);
 
             // Status label
             _statusLabel = new LabelControl
             {
                 Text = "",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 24,
+                Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = HorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
-            _mainPanel.Controls.Add(_statusLabel);
+            layout.Controls.Add(_statusLabel, 0, 20);
+
+            _mainPanel.Controls.Add(layout);
+
+            // Accept/Cancel button wiring
+            this.AcceptButton = _resetButton;
+            this.CancelButton = _cancelButton;
 
             // Load users on form load
             this.Load += async (s, e) => await LoadUsersAsync();
@@ -365,6 +398,8 @@ namespace MMNextPOS.WinForms
             _userLookup.Properties.DataSource = users;
             _userLookup.Properties.DisplayMember = "DisplayName";
             _userLookup.Properties.ValueMember = "Id";
+            _userLookup.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("Username", "Username"));
+            _userLookup.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("FullName", "Full Name"));
         }
 
         private void OnKeyDown(object? sender, KeyEventArgs e)

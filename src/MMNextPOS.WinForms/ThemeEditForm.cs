@@ -41,7 +41,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Theme" : "Edit Theme";
             Size = new Size(550, 550);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

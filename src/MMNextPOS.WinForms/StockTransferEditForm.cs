@@ -67,7 +67,7 @@ namespace MMNextPOS.WinForms
             Text = _isNew ? "New Stock Transfer" : "Edit Stock Transfer";
             Size = new Size(700, 600);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
 

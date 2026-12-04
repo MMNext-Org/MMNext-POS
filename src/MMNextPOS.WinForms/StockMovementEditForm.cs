@@ -69,7 +69,7 @@ namespace MMNextPOS.WinForms
             this.Text = _isNew ? "New Stock Movement" : "Edit Stock Movement";
             this.Size = new Size(700, 550);
             this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.KeyPreview = true;
