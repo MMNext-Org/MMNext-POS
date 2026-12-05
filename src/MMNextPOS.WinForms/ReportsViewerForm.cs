@@ -22,6 +22,7 @@ namespace MMNextPOS.WinForms
         private readonly IReportService _reportService;
         private readonly IServiceProvider _serviceProvider;
         private XtraReport _currentReport = null!;
+        private byte[] _currentReportBytes = Array.Empty<byte>();
 
         private ComboBoxEdit _reportSelector = null!;
         private DevExpress.XtraPrinting.Preview.DocumentViewer _documentViewer = null!;
@@ -154,10 +155,9 @@ namespace MMNextPOS.WinForms
 
                 var reportBytes = await _reportService.GenerateReportAsync(item.Menu.Code, parameters);
 
-                // Generate the report layout dynamically since embedded .repx resources
-                // are not yet deployed for all report types. Create a dynamic XtraReport
-                // with the report code as the title and the generated data.
-                using var stream = new MemoryStream(reportBytes);
+                // Keep the actual PDF bytes for export; build a dynamic XtraReport
+                // for preview since embedded .repx resources are not yet deployed.
+                _currentReportBytes = reportBytes;
                 _currentReport = new XtraReport
                 {
                     Name = item.Menu.Code,
@@ -301,9 +301,16 @@ namespace MMNextPOS.WinForms
             try
             {
                 if (format == "PDF")
-                    _currentReport.ExportToPdf(dialog.FileName);
+                {
+                    if (_currentReportBytes.Length > 0)
+                        File.WriteAllBytes(dialog.FileName, _currentReportBytes);
+                    else
+                        _currentReport.ExportToPdf(dialog.FileName);
+                }
                 else
+                {
                     _currentReport.ExportToXlsx(dialog.FileName);
+                }
 
                 XtraMessageBox.Show(this, $"Report exported to {dialog.FileName}", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }

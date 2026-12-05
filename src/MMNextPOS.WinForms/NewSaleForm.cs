@@ -867,14 +867,37 @@ namespace MMNextPOS.WinForms
                 _holdButton.Enabled = false;
 
                 var draft = _currentDraft ?? new SaleTemp();
-
                 draft.CustomerId = Convert.ToInt32(_customerLookup.EditValue);
                 draft.CustomerName = _customerLookup.Text;
                 draft.SaleDate = DateTime.UtcNow;
-                draft.TotalAmount = _lineItems.Sum(l => l.LineTotal);
-                draft.DiscountAmount = 0;
-                draft.TaxAmount = 0;
-                draft.NetAmount = _lineItems.Sum(l => l.LineTotal);
+
+                // Convert UI view models to domain SaleDetail objects
+                var saleDetails = _lineItems.Select(lv => new SaleDetail
+                {
+                    ProductId = lv.ProductId,
+                    Quantity = lv.Quantity,
+                    UnitPrice = lv.UnitPrice,
+                    DiscountAmount = 0m,
+                    TaxAmount = 0m,
+                    Id = 0,
+                    SaleId = 0
+                }).ToList();
+
+                // Aggregate duplicate lines and round calculations
+                await _salesService.AggregateDuplicateLines(saleDetails);
+                await _salesService.RoundLines(saleDetails);
+
+                // Compute totals
+                decimal totalDiscount = saleDetails.Sum(d => d.DiscountAmount);
+                decimal totalTax = saleDetails.Sum(d => d.TaxAmount);
+                decimal totalLineTotal = saleDetails.Sum(d => d.LineTotal);
+                decimal netAmount = totalLineTotal - totalDiscount - totalTax;
+
+                // Set totals in draft
+                draft.TotalAmount = totalLineTotal;
+                draft.DiscountAmount = totalDiscount;
+                draft.TaxAmount = totalTax;
+                draft.NetAmount = netAmount;
                 draft.Status = "Draft";
                 draft.Notes = "Auto-saved draft";
 
@@ -944,22 +967,35 @@ namespace MMNextPOS.WinForms
                 report.ExportToPdf(stream);
                 var receiptBytes = stream.ToArray();
 
-                // Persist PDF to a temp file so it can be opened/printed externally.
-                string? pdfPath = null;
-                try
+                // Show SaveFileDialog to choose save location
+                using var saveDialog = new SaveFileDialog
                 {
-                    pdfPath = Path.Combine(Path.GetTempPath(), $"Receipt_Sale{_currentDraft.Id}.pdf");
-                    await File.WriteAllBytesAsync(pdfPath, receiptBytes, CancellationToken);
-                }
-                catch
+                    Filter = "PDF Files (*.pdf)|*.pdf",
+                    FileName = $"Receipt_Sale{_currentDraft.Id}.pdf",
+                    Title = "Save Receipt PDF"
+                };
+
+                if (saveDialog.ShowDialog(this) != DialogResult.OK)
                 {
-                    // Non-fatal: PDF file write failure does not block showing the text receipt.
+                    // User cancelled
+                    return;
                 }
 
-                // Show a readable text receipt (never dump raw PDF bytes as text).
+                string pdfPath = saveDialog.FileName;
+                try
+                {
+                    await File.WriteAllBytesAsync(pdfPath, receiptBytes, CancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    ShowError($"Failed to save receipt: {ex.Message}");
+                    return;
+                }
+
+                // Show success message
                 var receiptText = GenerateReceiptText();
                 var message = receiptText + Environment.NewLine + Environment.NewLine +
-                    (pdfPath != null ? $"PDF saved to: {pdfPath}" : "PDF generation succeeded but file could not be saved.");
+                              $"PDF saved to: {pdfPath}";
                 XtraMessageBox.Show(this, message, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)

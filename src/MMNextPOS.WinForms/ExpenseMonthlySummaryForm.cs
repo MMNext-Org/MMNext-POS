@@ -43,9 +43,10 @@ namespace MMNextPOS.WinForms
             Text = "Expense Monthly Summary";
             Size = new Size(800, 600);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = true;
+            MinimumSize = new Size(600, 400);
 
             var mainLayout = new TableLayoutPanel
             {

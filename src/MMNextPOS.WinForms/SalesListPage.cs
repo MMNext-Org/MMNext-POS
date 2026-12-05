@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,6 +14,7 @@ using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -24,6 +26,7 @@ namespace MMNextPOS.WinForms
         private readonly ISaleTempService _saleTempService;
         private SimpleButton _resumeDraftButton = null!;
         private SimpleButton _voidSaleButton = null!;
+        private SimpleButton _printReceiptButton = null!;
 
         public SalesListPage(
             ISalesService service,
@@ -66,6 +69,19 @@ namespace MMNextPOS.WinForms
             var toolbar = Controls.OfType<PanelControl>().FirstOrDefault(p => p.Dock == DockStyle.Top);
             toolbar?.Controls.Add(_resumeDraftButton);
             toolbar?.Controls.Add(_voidSaleButton);
+            // Add Print Receipt button
+            _printReceiptButton = new SimpleButton
+            {
+                Text = "Print Receipt",
+                Location = new Point(1030, 10),
+                Width = 110,
+                Height = 30
+            };
+            _printReceiptButton.Click += async (s, e) => await OnPrintReceiptAsync();
+            _printReceiptButton.ToolTip = "Print receipt for the selected sale";
+            _printReceiptButton.Enabled = false; // disabled until a sale is selected
+            toolbar?.Controls.Add(_printReceiptButton);
+            _gridView.SelectionChanged += PrintReceiptButton_SelectionChanged;
         }
 
         protected override void ConfigureColumns(GridView view)
@@ -327,6 +343,65 @@ namespace MMNextPOS.WinForms
         private DevExpress.Utils.Svg.SvgImage? GetResumeDraftIcon()
         {
             return null;
+        }
+
+        private async Task OnPrintReceiptAsync()
+        {
+            // Validate that a sale is selected
+            if (_gridView.FocusedRowHandle < 0)
+            {
+                ShowInfo("Please select a sale to print.");
+                return;
+            }
+
+            // Retrieve the selected sale
+            var sale = _gridView.GetRow(_gridView.FocusedRowHandle) as Sale;
+            if (sale == null)
+            {
+                ShowError("Failed to retrieve selected sale.");
+                return;
+            }
+
+            try
+            {
+                // Get sale details to compute total (optional but helpful)
+                var details = await _service.GetSaleDetailsAsync(sale.Id, CancellationToken);
+
+                // Generate receipt PDF using the WinForms report service
+                var reportService = _serviceProvider.GetRequiredService<WinFormsReportService>();
+                byte[] pdfBytes = await reportService.GenerateSaleReceiptAsync(sale.Id, CancellationToken);
+
+                // Show SaveFileDialog for user to choose save location
+                using var saveDialog = new SaveFileDialog
+                {
+                    Filter = "PDF Files (*.pdf)|*.pdf",
+                    FileName = $"Receipt_Sale{sale.Id}.pdf",
+                    Title = "Save Receipt PDF"
+                };
+
+                if (saveDialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    // User cancelled
+                    return;
+                }
+
+                // Save PDF to the selected location
+                await File.WriteAllBytesAsync(saveDialog.FileName, pdfBytes, CancellationToken);
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Failed to print receipt: {ex.Message}");
+            }
+            finally
+            {
+                // Re‑enable the button after the operation completes (whether success or failure)
+                _printReceiptButton.Enabled = true;
+            }
+        }
+
+        private void PrintReceiptButton_SelectionChanged(object? sender, EventArgs e)
+        {
+            _printReceiptButton.Enabled = _gridView.FocusedRowHandle >= 0;
         }
     }
 

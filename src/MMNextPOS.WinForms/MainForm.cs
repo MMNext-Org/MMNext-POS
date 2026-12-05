@@ -434,6 +434,7 @@ namespace MMNextPOS.WinForms
                 var salesPage = new NavigationPage { Caption = "Sales" };
                 _salesListPage.AppendToolbarButton("New Sale", (s, e) => OpenNewSaleDialog());
                 _salesListPage.AppendToolbarButton("Hold Sale", (s, e) => OpenHoldSaleDialog());
+                _salesListPage.AppendToolbarButton("Live Sale", (s, e) => OpenLiveSaleDialog());
 
                 salesPage.Controls.Add(_salesListPage);
                 _navigationPane.Pages.Add(salesPage);
@@ -628,6 +629,16 @@ namespace MMNextPOS.WinForms
         private void OpenHoldSaleDialog()
         {
             using var dialog = _serviceProvider.GetService<SalesHoldForm>();
+            if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                // Refresh sales list if needed
+                _salesListPage.LoadAsync().ConfigureAwait(false);
+            }
+        }
+
+        private void OpenLiveSaleDialog()
+        {
+            using var dialog = _serviceProvider.GetService<LiveSaleForm>();
             if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
             {
                 // Refresh sales list if needed

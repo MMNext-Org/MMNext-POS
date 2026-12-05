@@ -20,11 +20,12 @@ namespace MMNextPOS.WinForms.Reports
         protected ReportParameterForm(string title)
         {
             Text = title;
-            Size = new Size(450, 400);
+            Size = new Size(520, 500);
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
+            MinimumSize = new Size(450, 400);
             ShowIcon = false;
             ShowInTaskbar = false;
             KeyPreview = true;
@@ -300,7 +301,7 @@ namespace MMNextPOS.WinForms.Reports
                     XtraMessageBox.Show(this, "Please select an entity.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 }
-                _parameters["EntityId"] = (int)_entityLookup.EditValue;
+                _parameters["EntityId"] = Convert.ToInt32(_entityLookup.EditValue);
             }
 
             return true;

@@ -47,9 +47,9 @@ namespace MMNextPOS.WinForms
             this.MinimumSize = new System.Drawing.Size(460, 560);
             this.MaximumSize = new System.Drawing.Size(460, 560);
             this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
+            this.FormBorderStyle = FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
+            this.MinimizeBox = true;
             this.ShowIcon = false;
             this.ShowInTaskbar = false;
             this.KeyPreview = true;

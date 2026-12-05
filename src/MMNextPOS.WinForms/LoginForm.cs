@@ -155,13 +155,12 @@ namespace MMNextPOS.WinForms
         {
             // Form setup
             this.Text = "MMNext POS - Login";
-            this.Size = new System.Drawing.Size(420, 520);
-            this.MinimumSize = new System.Drawing.Size(420, 520);
-            this.MaximumSize = new System.Drawing.Size(420, 520);
+            this.Size = new System.Drawing.Size(480, 620);
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
+            this.MinimumSize = new System.Drawing.Size(420, 520);
             this.ShowIcon = true;
             this.ShowInTaskbar = true;
             this.KeyPreview = true;

@@ -187,6 +187,10 @@ namespace MMNextPOS.WinForms
                     // so every AsyncFormBase-derived form localizes automatically.
                     FormLocalizer.Initialize(serviceProvider.GetRequiredService<ITranslationService>());
 
+                    // Wire the active theme into the DevExpress look-and-feel so
+                    // ThemeService.ApplyThemeAsync actually changes the shell appearance.
+                    serviceProvider.GetRequiredService<IThemeService>().ThemeApplied += ThemeApplier.Apply;
+
                     // Ensure DB schema exists before launching UI
                     var dbInit = serviceProvider.GetRequiredService<DatabaseInitializer>();
                     await dbInit.InitializeAsync();

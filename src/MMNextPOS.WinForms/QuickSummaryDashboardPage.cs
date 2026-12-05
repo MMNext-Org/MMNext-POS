@@ -249,7 +249,6 @@ namespace MMNextPOS.WinForms
             _recentSalesView = new GridView();
             _recentSalesGrid = CreateGrid(_recentSalesView);
             _recentSalesGrid.Location = new Point(4, 28);
-            _recentSalesGrid.Size = new Size(recentPanel.Width - 10, recentPanel.Height - 36);
             recentPanel.Controls.Add(_recentSalesGrid);
             _recentSalesGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             row.Controls.Add(recentPanel, 0, 0);

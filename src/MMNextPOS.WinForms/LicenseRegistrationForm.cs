@@ -89,9 +89,9 @@ namespace MMNextPOS.WinForms
             Size = new Size(640, 700);
             MinimumSize = new Size(640, 700);
             StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = true;
             KeyPreview = true;
 
             var mainLayout = new TableLayoutPanel

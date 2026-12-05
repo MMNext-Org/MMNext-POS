@@ -12,6 +12,9 @@ namespace MMNextPOS.Application.Services
         private readonly IThemeRepository _repo;
         private Theme? _currentTheme;
 
+        /// <inheritdoc />
+        public event Action<Theme>? ThemeApplied;
+
         public ThemeService(IThemeRepository repo)
         {
             _repo = repo ?? throw new ArgumentNullException(nameof(repo));
@@ -85,8 +88,9 @@ namespace MMNextPOS.Application.Services
 
         public Task ApplyThemeAsync(Theme theme)
         {
-            // This is implemented in the WinForms-specific ThemeApplier
             _currentTheme = theme;
+            // Notify WinForms listeners so the DevExpress look-and-feel is updated.
+            ThemeApplied?.Invoke(theme);
             return Task.CompletedTask;
         }
 

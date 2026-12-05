@@ -10,6 +10,13 @@ namespace MMNextPOS.Application.Services
     /// </summary>
     public interface IThemeService
     {
+        /// <summary>
+        /// Raised when a theme has been applied. WinForms listeners (e.g. the
+        /// WinForms-specific ThemeApplier) subscribe to push the theme palette
+        /// into the DevExpress look-and-feel.
+        /// </summary>
+        event Action<Theme>? ThemeApplied;
+
         Task<Theme?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<Theme?> GetByCodeAsync(string code, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<Theme>> GetAllAsync(CancellationToken cancellationToken = default);
