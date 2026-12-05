@@ -14,6 +14,7 @@ using Moq;
 using Xunit;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure;
 using MMNextPOS.Infrastructure.Repositories;
 using MMNextPOS.WinForms;
 using MMNextPOS.WinForms.Services;
@@ -44,7 +45,11 @@ namespace MMNextPOS.WinForms.Tests
             var services = new ServiceCollection();
 
             // Core session / navigation
-            services.AddSingleton(Mock.Of<IUserSession>());
+            var userSessionMock = new Mock<IUserSession>();
+            userSessionMock.SetupGet(s => s.IsAuthenticated).Returns(true);
+            userSessionMock.SetupGet(s => s.CurrentUser).Returns(new User { Username = "admin", FullName = "Admin User" });
+            userSessionMock.SetupGet(s => s.Roles).Returns(new List<Role> { new Role { Name = "Admin" } });
+            services.AddSingleton(userSessionMock.Object);
             services.AddSingleton(Mock.Of<IMainNavigationService>());
 
             // Application services (mocked)
@@ -77,6 +82,18 @@ namespace MMNextPOS.WinForms.Tests
             services.AddSingleton(Mock.Of<IThemeService>());
             services.AddSingleton(Mock.Of<ILanguageService>());
             services.AddSingleton(Mock.Of<ITranslationService>());
+            services.AddSingleton(Mock.Of<IDashboardService>());
+            services.AddSingleton(Mock.Of<IPrinterSettingService>());
+            services.AddSingleton(Mock.Of<ISerialNumberService>());
+            services.AddSingleton(Mock.Of<ISalePriceHistoryService>());
+            services.AddSingleton(Mock.Of<IRemoteWarehouseService>());
+            services.AddSingleton(Mock.Of<IStarStockTransferReceivedService>());
+            services.AddSingleton(Mock.Of<IStarSalePriceTransferService>());
+            services.AddSingleton(Mock.Of<IBackupService>());
+                        services.AddSingleton(Mock.Of<IMigrationService>());
+            services.AddSingleton(Mock.Of<IMigrationRunner>());
+            services.AddSingleton(Mock.Of<IConnectionTestService>());
+                        services.AddSingleton(Mock.Of<ISuperAdminService>());
 
             // Repositories
             services.AddSingleton(Mock.Of<IStockTransferRepository>());
@@ -638,7 +655,7 @@ namespace MMNextPOS.WinForms.Tests
             });
         }
 
-        [Fact(Skip = "MainForm hangs headlessly: DevExpress handle creation across 30+ child pages deadlocks on STA thread without a display. Requires a real desktop or X11.")]
+        [Fact]
         public void MainForm_ConstructionDoesNotThrow()
         {
             RunSta(() =>

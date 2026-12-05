@@ -431,13 +431,11 @@ namespace MMNextPOS.WinForms
             // Sales - visible to Admin, Manager, Cashier
             if (isAdmin || isManager || isCashier)
             {
-                var salesPage = new NavigationPage { Caption = "Sales" };
                 _salesListPage.AppendToolbarButton("New Sale", (s, e) => OpenNewSaleDialog());
                 _salesListPage.AppendToolbarButton("Hold Sale", (s, e) => OpenHoldSaleDialog());
                 _salesListPage.AppendToolbarButton("Live Sale", (s, e) => OpenLiveSaleDialog());
 
-                salesPage.Controls.Add(_salesListPage);
-                _navigationPane.Pages.Add(salesPage);
+                AddNavigationPage("Sales", _salesListPage);
             }
 
             // Outstanding - visible to Admin, Manager

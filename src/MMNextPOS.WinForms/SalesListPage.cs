@@ -43,44 +43,18 @@ namespace MMNextPOS.WinForms
         {
             base.InitializeComponent();
 
-            // Add Resume Draft button to toolbar
-            _resumeDraftButton = new SimpleButton
-            {
-                Text = "Resume Draft",
-                Location = new Point(800, 10),
-                Width = 110,
-                Height = 30
-            };
-            _resumeDraftButton.Click += async (s, e) => await OnResumeDraftAsync();
+            // Add custom toolbar buttons using AppendToolbarButton (base class method)
+            // This properly adds buttons to the FlowLayoutPanel inside the toolbar
+            _resumeDraftButton = AppendToolbarButton("Resume Draft", async (s, e) => await OnResumeDraftAsync(), 110);
             _resumeDraftButton.ToolTip = "Resume a saved draft";
 
-            // Add Void Sale button to toolbar
-            _voidSaleButton = new SimpleButton
-            {
-                Text = "Void Sale",
-                Location = new Point(920, 10),
-                Width = 100,
-                Height = 30
-            };
-            _voidSaleButton.Click += async (s, e) => await OnVoidSaleAsync();
+            _voidSaleButton = AppendToolbarButton("Void Sale", async (s, e) => await OnVoidSaleAsync(), 100);
             _voidSaleButton.ToolTip = "Void a completed sale";
 
-            // Add buttons to toolbar
-            var toolbar = Controls.OfType<PanelControl>().FirstOrDefault(p => p.Dock == DockStyle.Top);
-            toolbar?.Controls.Add(_resumeDraftButton);
-            toolbar?.Controls.Add(_voidSaleButton);
-            // Add Print Receipt button
-            _printReceiptButton = new SimpleButton
-            {
-                Text = "Print Receipt",
-                Location = new Point(1030, 10),
-                Width = 110,
-                Height = 30
-            };
-            _printReceiptButton.Click += async (s, e) => await OnPrintReceiptAsync();
+            _printReceiptButton = AppendToolbarButton("Print Receipt", async (s, e) => await OnPrintReceiptAsync(), 110);
             _printReceiptButton.ToolTip = "Print receipt for the selected sale";
             _printReceiptButton.Enabled = false; // disabled until a sale is selected
-            toolbar?.Controls.Add(_printReceiptButton);
+
             _gridView.SelectionChanged += PrintReceiptButton_SelectionChanged;
         }
 
@@ -367,8 +341,8 @@ namespace MMNextPOS.WinForms
                 // Get sale details to compute total (optional but helpful)
                 var details = await _service.GetSaleDetailsAsync(sale.Id, CancellationToken);
 
-                // Generate receipt PDF using the WinForms report service
-                var reportService = _serviceProvider.GetRequiredService<WinFormsReportService>();
+                // Generate receipt PDF using the report service
+                var reportService = _serviceProvider.GetRequiredService<IReportService>();
                 byte[] pdfBytes = await reportService.GenerateSaleReceiptAsync(sale.Id, CancellationToken);
 
                 // Show SaveFileDialog for user to choose save location

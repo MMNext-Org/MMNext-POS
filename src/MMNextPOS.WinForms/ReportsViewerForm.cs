@@ -80,10 +80,10 @@ namespace MMNextPOS.WinForms
             _printButton.Click += (s, e) => PrintReport();
 
             _exportPdfButton = new SimpleButton { Text = "Export PDF", Location = new Point(590, 15), Width = 100, Height = 30 };
-            _exportPdfButton.Click += (s, e) => ExportReport("PDF");
+            _exportPdfButton.Click += (s, e) => ExportPdfReport();
 
             _exportExcelButton = new SimpleButton { Text = "Export Excel", Location = new Point(700, 15), Width = 100, Height = 30 };
-            _exportExcelButton.Click += (s, e) => ExportReport("Excel");
+            _exportExcelButton.Click += (s, e) => ExportExcelReport();
 
             _toolbarPanel.Controls.Add(reportLabel);
             _toolbarPanel.Controls.Add(_reportSelector);
@@ -286,32 +286,50 @@ namespace MMNextPOS.WinForms
             _currentReport.PrintDialog();
         }
 
-        private void ExportReport(string format)
+        private void ExportPdfReport()
         {
             if (_currentReport == null) return;
 
             using var dialog = new SaveFileDialog
             {
-                Filter = format == "PDF" ? "PDF Files (*.pdf)|*.pdf" : "Excel Files (*.xlsx)|*.xlsx",
-                FileName = $"{_currentReport.DisplayName}_{DateTime.Now:yyyyMMdd}.{format.ToLower()}"
+                Filter = "PDF Files (*.pdf)|*.pdf",
+                FileName = $"{_currentReport.DisplayName}_{DateTime.Now:yyyyMMdd}.pdf"
             };
 
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
             try
             {
-                if (format == "PDF")
-                {
-                    if (_currentReportBytes.Length > 0)
-                        File.WriteAllBytes(dialog.FileName, _currentReportBytes);
-                    else
-                        _currentReport.ExportToPdf(dialog.FileName);
-                }
+                // Prefer the raw report bytes produced by the service (exact service output),
+                // falling back to rendering the dynamic XtraReport to PDF when bytes are empty.
+                if (_currentReportBytes.Length > 0)
+                    File.WriteAllBytes(dialog.FileName, _currentReportBytes);
                 else
-                {
-                    _currentReport.ExportToXlsx(dialog.FileName);
-                }
+                    _currentReport.ExportToPdf(dialog.FileName);
 
+                XtraMessageBox.Show(this, $"Report exported to {dialog.FileName}", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show(this, $"Export failed: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ExportExcelReport()
+        {
+            if (_currentReport == null) return;
+
+            using var dialog = new SaveFileDialog
+            {
+                Filter = "Excel Files (*.xlsx)|*.xlsx",
+                FileName = $"{_currentReport.DisplayName}_{DateTime.Now:yyyyMMdd}.xlsx"
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+            try
+            {
+                _currentReport.ExportToXlsx(dialog.FileName);
                 XtraMessageBox.Show(this, $"Report exported to {dialog.FileName}", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)

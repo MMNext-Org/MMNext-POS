@@ -933,9 +933,27 @@ namespace MMNextPOS.WinForms
 
         private async Task PrintReceiptAsync()
         {
-            if (_currentDraft == null && _lineItems.Any())
+            int saleIdToPrint = 0;
+
+            // Priority 1: Use the last completed sale ID if available
+            if (_lastCompletedSaleId > 0)
             {
-                // Create a temporary draft for printing
+                saleIdToPrint = _lastCompletedSaleId;
+            }
+            // Priority 2: Use the current draft if exists
+            else if (_currentDraft != null)
+            {
+                saleIdToPrint = _currentDraft.Id;
+            }
+            // Priority 3: If there are line items but no draft/saved sale, create a temporary draft for printing
+            else if (_lineItems.Any())
+            {
+                if (_customerLookup.EditValue == null)
+                {
+                    ShowInfo("Please select a customer before printing.");
+                    return;
+                }
+
                 var draft = new SaleTemp
                 {
                     CustomerId = Convert.ToInt32(_customerLookup.EditValue),
@@ -946,9 +964,10 @@ namespace MMNextPOS.WinForms
                     Status = "Print"
                 };
                 _currentDraft = await _saleTempService.AddAsync(draft, CancellationToken);
+                saleIdToPrint = _currentDraft.Id;
             }
 
-            if (_currentDraft == null)
+            if (saleIdToPrint == 0)
             {
                 ShowInfo("No sale to print.");
                 return;
@@ -962,7 +981,7 @@ namespace MMNextPOS.WinForms
 
                 // Generate receipt PDF using report service with Myanmar Unicode support
                 var report = new SaleReceiptReport(_salesService, _productService, _customerService, _translationService);
-                await report.PopulateAsync(_currentDraft.Id, CancellationToken);
+                await report.PopulateAsync(saleIdToPrint, CancellationToken);
                 using var stream = new MemoryStream();
                 report.ExportToPdf(stream);
                 var receiptBytes = stream.ToArray();
@@ -971,7 +990,7 @@ namespace MMNextPOS.WinForms
                 using var saveDialog = new SaveFileDialog
                 {
                     Filter = "PDF Files (*.pdf)|*.pdf",
-                    FileName = $"Receipt_Sale{_currentDraft.Id}.pdf",
+                    FileName = $"Receipt_Sale{saleIdToPrint}.pdf",
                     Title = "Save Receipt PDF"
                 };
 
@@ -996,7 +1015,7 @@ namespace MMNextPOS.WinForms
                 var receiptText = GenerateReceiptText();
                 var message = receiptText + Environment.NewLine + Environment.NewLine +
                               $"PDF saved to: {pdfPath}";
-                XtraMessageBox.Show(this, message, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                XtraMessageBox.Show(this, message, $"Receipt - Sale #{saleIdToPrint}", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
