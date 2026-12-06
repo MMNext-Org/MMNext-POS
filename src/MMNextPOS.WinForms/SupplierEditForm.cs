@@ -290,7 +290,7 @@ namespace MMNextPOS.WinForms
 
             _tabControl.TabPages.Add(_historyTab);
 
-            Controls.Add(_tabControl);
+            ContentPanel.Controls.Add(_tabControl);
         }
 
         protected override bool ValidateForm()

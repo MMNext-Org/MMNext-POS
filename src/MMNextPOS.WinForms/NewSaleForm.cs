@@ -133,14 +133,16 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 5,
+                RowCount = 7,
                 Padding = new Padding(10)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Header
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Grid
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Total
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));  // Payment
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Header
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // Grid
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Line buttons (Add/Remove)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));   // Payment
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // Progress bar
 
             // Header panel (Customer + Product search)
             var headerPanel = new PanelControl
@@ -287,18 +289,16 @@ namespace MMNextPOS.WinForms
 
             _detailsGrid.DataSource = _lineItems;
 
-            // Buttons for adding/removing lines
-            var lineButtonsPanel = new PanelControl
+            // Buttons for adding/removing lines (placed in mainLayout row 2)
+            var lineButtonsPanel = new Panel
             {
-                Dock = DockStyle.Bottom,
-                Height = 40,
-                BorderStyle = BorderStyles.NoBorder
+                Dock = DockStyle.Fill
             };
 
             _addLineButton = new SimpleButton
             {
                 Text = "Add Product",
-                Location = new Point(10, 5),
+                Location = new Point(10, 10),
                 Width = 120,
                 Height = 30
             };
@@ -308,7 +308,7 @@ namespace MMNextPOS.WinForms
             _removeLineButton = new SimpleButton
             {
                 Text = "Remove Line",
-                Location = new Point(140, 5),
+                Location = new Point(140, 10),
                 Width = 120,
                 Height = 30
             };
@@ -449,22 +449,23 @@ namespace MMNextPOS.WinForms
             buttonPanel.Controls.Add(_printButton);
             buttonPanel.Controls.Add(_cancelButton);
 
-            // Progress indicator
+            // Progress indicator - placed in its own row in mainLayout
             _progressBar = new ProgressBarControl
             {
-                Dock = DockStyle.Fill
+                Dock = DockStyle.Bottom,
+                Height = 24
             };
-            buttonPanel.Controls.Add(_progressBar);
 
             // Assemble
             mainLayout.Controls.Add(headerPanel, 0, 0);
             mainLayout.Controls.Add(_detailsGrid, 0, 1);
-            mainLayout.Controls.Add(totalPanel, 0, 2);
-            mainLayout.Controls.Add(paymentPanel, 0, 3);
-            mainLayout.Controls.Add(buttonPanel, 0, 4);
+            mainLayout.Controls.Add(lineButtonsPanel, 0, 2);
+            mainLayout.Controls.Add(totalPanel, 0, 3);
+            mainLayout.Controls.Add(paymentPanel, 0, 4);
+            mainLayout.Controls.Add(buttonPanel, 0, 5);
+            mainLayout.Controls.Add(_progressBar, 0, 6);
 
             this.Controls.Add(mainLayout);
-            this.Controls.Add(lineButtonsPanel);
         }
 
         private async Task LoadReferenceDataAsync()

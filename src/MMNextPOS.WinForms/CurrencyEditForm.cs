@@ -91,7 +91,7 @@ namespace MMNextPOS.WinForms
             _isDefaultCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isDefaultCheck, 1, 5);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

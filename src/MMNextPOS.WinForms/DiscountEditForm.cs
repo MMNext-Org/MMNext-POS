@@ -109,7 +109,7 @@ namespace MMNextPOS.WinForms
             _displayOrderEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 9999 } };
             mainLayout.Controls.Add(_displayOrderEdit, 1, 6);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

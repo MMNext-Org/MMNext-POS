@@ -205,7 +205,7 @@ namespace MMNextPOS.WinForms
             _tabControl.TabPages.Add(_historyTab);
 
             // Tab control already added to Controls
-            Controls.Add(_tabControl);
+            ContentPanel.Controls.Add(_tabControl);
         }
 
         protected override bool ValidateForm()

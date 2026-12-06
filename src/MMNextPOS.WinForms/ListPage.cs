@@ -154,6 +154,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 WrapContents = true,
                 AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
                 Padding = new Padding(10, 8, 10, 8)
             };
@@ -168,9 +169,10 @@ namespace MMNextPOS.WinForms
 
             var toolbar = new PanelControl
             {
-                Dock = DockStyle.Top,
-                Height = 50,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                Dock = DockStyle.Fill,
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
             };
             _toolbar = toolbar;
             toolbar.Controls.Add(toolbarFlow);
@@ -284,7 +286,7 @@ namespace MMNextPOS.WinForms
                 RowCount = 4,
                 Padding = new Padding(10)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Toolbar - auto height for wrapping buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0)); // Advanced filter panel (dynamic height)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
@@ -572,6 +574,16 @@ namespace MMNextPOS.WinForms
             _statusFilter.SelectedIndex = 0;
 
             _ = LoadAsync();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _searchDebounceTimer?.Stop();
+                _searchDebounceTimer?.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }

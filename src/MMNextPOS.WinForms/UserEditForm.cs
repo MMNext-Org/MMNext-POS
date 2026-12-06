@@ -135,7 +135,7 @@ namespace MMNextPOS.WinForms
             };
             mainLayout.Controls.Add(_companyLookup, 1, 8);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

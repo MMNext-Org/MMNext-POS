@@ -32,6 +32,7 @@ namespace MMNextPOS.WinForms
         private CheckEdit _isActiveCheck = null!;
         private MemoEdit _notesEdit = null!;
         private LabelControl _availableStockLabel = null!;
+        private GridControl _detailGrid = null!;
 
         // Data
         private Product _product = null!;
@@ -72,14 +73,15 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 12,
+                RowCount = 11,
                 Padding = new Padding(20)
             };
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            for (int i = 0; i < 11; i++)
+            for (int i = 0; i < 10; i++)
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
+            // Last row fills remaining space for detail grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             // Product
@@ -185,22 +187,9 @@ namespace MMNextPOS.WinForms
             _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
             mainLayout.Controls.Add(_notesEdit, 1, 8);
 
-            // Detail lines grid - product lines for this entry
+            // Detail lines grid - product lines for this entry (fills remaining space)
             mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 9);
-            var detailLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 5,
-                RowCount = 1,
-                Padding = new Padding(5)
-            };
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
-
-            var detailView = new GridView(new GridControl { Dock = DockStyle.Fill }) { OptionsView = { ShowGroupPanel = false } };
+            var detailView = new GridView { OptionsView = { ShowGroupPanel = false } };
             detailView.Columns.AddRange(new[]
             {
                 new GridColumn { FieldName = "ProductName", Caption = "Product", Width = 150 },
@@ -209,25 +198,21 @@ namespace MMNextPOS.WinForms
                 new GridColumn { FieldName = "LineTotal", Caption = "Total", Width = 100, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
                 new GridColumn { FieldName = "Actions", Caption = "", Width = 80 }
             });
-            var detailGrid = new GridControl { Dock = DockStyle.Fill };
-            detailView.GridControl = detailGrid;
-            detailGrid.MainView = detailView;
-            detailGrid.ViewCollection.Add(detailView);
-            mainLayout.Controls.Add(detailGrid, 1, 9);
+            _detailGrid = new GridControl { Dock = DockStyle.Fill };
+            detailView.GridControl = _detailGrid;
+            _detailGrid.MainView = detailView;
+            _detailGrid.ViewCollection.Add(detailView);
+            mainLayout.Controls.Add(_detailGrid, 1, 9);
 
-            // Buttons
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            _okButton = new SimpleButton { Text = "Save", Dock = DockStyle.Right, Width = 100 };
+            // Use base class button panel - customize button text and handlers
+            _okButton.Text = "Save";
             _okButton.Click += async (s, e) => { if (ValidateForm()) await SaveEntryAsync(); };
-            _cancelButton = new SimpleButton { Text = "Cancel", Dock = DockStyle.Left, Width = 100 };
+            _cancelButton.Text = "Cancel";
             _cancelButton.Click += (s, e) => DialogResult = DialogResult.Cancel;
-            mainLayout.Controls.Add(_okButton, 1, 11);
-            mainLayout.Controls.Add(_cancelButton, 0, 11);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
 
             _okButton.Enabled = _isNew;
-            _cancelButton.Click += (s, e) => DialogResult = DialogResult.Cancel;
         }
 
         private async Task UpdateAvailableStockAsync()

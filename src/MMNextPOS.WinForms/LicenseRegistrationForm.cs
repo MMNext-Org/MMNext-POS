@@ -98,14 +98,20 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 12,
+                RowCount = 14, // Add 2 rows for title and subtitle
                 Padding = new Padding(20)
             };
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
+            // Row 0: Title (spans both columns)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+            // Row 1: Subtitle (spans both columns)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+            // Rows 2-12: Form fields (11 rows)
             for (int i = 0; i < 11; i++)
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            // Row 13: Flexible spacer
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             // Title banner (spans both columns)
@@ -113,32 +119,26 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Activate MMNext POS",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 32,
+                Dock = DockStyle.Fill,
                 Font = new Font("Segoe UI", 14F, FontStyle.Bold, GraphicsUnit.Point)
             };
             _subtitleLabel = new LabelControl
             {
                 Text = "Enter your license key and company details. This device will be bound to the license.",
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Top,
-                Height = 24,
+                Dock = DockStyle.Fill,
                 Appearance = { ForeColor = Color.DimGray },
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point)
             };
-            var headerPanel = new PanelControl
-            {
-                Dock = DockStyle.Top,
-                Height = 64,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
-            };
-            headerPanel.Controls.Add(_titleLabel);
-            headerPanel.Controls.Add(_subtitleLabel);
-            this.Controls.Add(headerPanel);
+            mainLayout.Controls.Add(_titleLabel, 0, 0);
+            mainLayout.SetColumnSpan(_titleLabel, 2);
+            mainLayout.Controls.Add(_subtitleLabel, 0, 1);
+            mainLayout.SetColumnSpan(_subtitleLabel, 2);
+
             this.Controls.Add(mainLayout);
 
             // License Key
-            mainLayout.Controls.Add(CreateLabel("License Key *:"), 0, 0);
+            mainLayout.Controls.Add(CreateLabel("License Key *:"), 0, 2);
             _licenseKeyEdit = new TextEdit
             {
                 Dock = DockStyle.Fill,
@@ -150,70 +150,70 @@ namespace MMNextPOS.WinForms
                 Font = new Font("Consolas", 10F, FontStyle.Regular, GraphicsUnit.Point)
             };
             _licenseKeyEdit.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_licenseKeyEdit, 1, 0);
+            mainLayout.Controls.Add(_licenseKeyEdit, 1, 2);
 
             // Company
-            mainLayout.Controls.Add(CreateLabel("Company Name *:"), 0, 1);
+            mainLayout.Controls.Add(CreateLabel("Company Name *:"), 0, 3);
             _companyEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             _companyEdit.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_companyEdit, 1, 1);
+            mainLayout.Controls.Add(_companyEdit, 1, 3);
 
             // Contact
-            mainLayout.Controls.Add(CreateLabel("Contact Person:"), 0, 2);
+            mainLayout.Controls.Add(CreateLabel("Contact Person:"), 0, 4);
             _contactEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
-            mainLayout.Controls.Add(_contactEdit, 1, 2);
+            mainLayout.Controls.Add(_contactEdit, 1, 4);
 
             // Email
-            mainLayout.Controls.Add(CreateLabel("Email:"), 0, 3);
+            mainLayout.Controls.Add(CreateLabel("Email:"), 0, 5);
             _emailEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
-            mainLayout.Controls.Add(_emailEdit, 1, 3);
+            mainLayout.Controls.Add(_emailEdit, 1, 5);
 
             // Phone
-            mainLayout.Controls.Add(CreateLabel("Phone:"), 0, 4);
+            mainLayout.Controls.Add(CreateLabel("Phone:"), 0, 6);
             _phoneEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
-            mainLayout.Controls.Add(_phoneEdit, 1, 4);
+            mainLayout.Controls.Add(_phoneEdit, 1, 6);
 
             // Address
-            mainLayout.Controls.Add(CreateLabel("Address:"), 0, 5);
+            mainLayout.Controls.Add(CreateLabel("Address:"), 0, 7);
             _addressEdit = new MemoEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MaxLength = 300 }
             };
-            mainLayout.Controls.Add(_addressEdit, 1, 5);
+            mainLayout.Controls.Add(_addressEdit, 1, 7);
 
             // Max Users
-            mainLayout.Controls.Add(CreateLabel("Max Users *:"), 0, 6);
+            mainLayout.Controls.Add(CreateLabel("Max Users *:"), 0, 8);
             _maxUsersEdit = new SpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 500, Increment = 1 }
             };
             _maxUsersEdit.Value = 5;
-            mainLayout.Controls.Add(_maxUsersEdit, 1, 6);
+            mainLayout.Controls.Add(_maxUsersEdit, 1, 8);
 
             // Max Devices
-            mainLayout.Controls.Add(CreateLabel("Max Devices *:"), 0, 7);
+            mainLayout.Controls.Add(CreateLabel("Max Devices *:"), 0, 9);
             _maxDevicesEdit = new SpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 50, Increment = 1 }
             };
             _maxDevicesEdit.Value = 1;
-            mainLayout.Controls.Add(_maxDevicesEdit, 1, 7);
+            mainLayout.Controls.Add(_maxDevicesEdit, 1, 9);
 
             // Subscription Days
-            mainLayout.Controls.Add(CreateLabel("Subscription Days *:"), 0, 8);
+            mainLayout.Controls.Add(CreateLabel("Subscription Days *:"), 0, 10);
             _subscriptionDaysEdit = new SpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 3650, Increment = 30 }
             };
             _subscriptionDaysEdit.Value = 365;
-            mainLayout.Controls.Add(_subscriptionDaysEdit, 1, 8);
+            mainLayout.Controls.Add(_subscriptionDaysEdit, 1, 10);
 
             // Device fingerprint (read-only) + copy button
-            mainLayout.Controls.Add(CreateLabel("Device Fingerprint:"), 0, 9);
+            mainLayout.Controls.Add(CreateLabel("Device Fingerprint:"), 0, 11);
             var fpPanel = new PanelControl
             {
                 Dock = DockStyle.Fill,
@@ -253,7 +253,7 @@ namespace MMNextPOS.WinForms
                 _fingerprintEdit.Width = fpPanel.Width - _copyFingerprintButton.Width - 8;
                 _copyFingerprintButton.Location = new Point(_fingerprintEdit.Width + 8, 6);
             };
-            mainLayout.Controls.Add(fpPanel, 1, 9);
+            mainLayout.Controls.Add(fpPanel, 1, 11);
 
             // Status label
             _statusLabel = new LabelControl
@@ -264,7 +264,7 @@ namespace MMNextPOS.WinForms
                 Appearance = { ForeColor = Color.Red },
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point)
             };
-            mainLayout.Controls.Add(_statusLabel, 0, 10);
+            mainLayout.Controls.Add(_statusLabel, 0, 12);
             mainLayout.SetColumnSpan(_statusLabel, 2);
 
             // Buttons (custom — we want to drive OK ourselves once activation

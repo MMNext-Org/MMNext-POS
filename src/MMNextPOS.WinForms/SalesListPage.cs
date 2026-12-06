@@ -188,7 +188,7 @@ namespace MMNextPOS.WinForms
                     return;
                 }
 
-                var reason = Microsoft.VisualBasic.Interaction.InputBox(
+                var reason = ShowInputBox(
                     "Enter reason for voiding this sale:",
                     "Void Sale",
                     "Customer request");

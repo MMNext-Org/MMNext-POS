@@ -130,6 +130,95 @@ namespace MMNextPOS.WinForms
             return result == DialogResult.Yes;
         }
 
+        /// <summary>
+        /// Show an input dialog and return the user's input, or null if cancelled.
+        /// </summary>
+        protected string? ShowInputBox(string prompt, string title, string defaultValue = "")
+        {
+            if (this.InvokeRequired)
+            {
+                return (string?)Invoke(new Func<string, string, string, string?>(ShowInputBox), prompt, title, defaultValue);
+            }
+
+            using var form = new XtraForm
+            {
+                Text = title,
+                Size = new Size(400, 180),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                ShowIcon = false,
+                ShowInTaskbar = false,
+                KeyPreview = true
+            };
+
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                Padding = new Padding(20)
+            };
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
+
+            var label = new LabelControl
+            {
+                Text = prompt,
+                Dock = DockStyle.Fill,
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Padding = new Padding(0, 10, 0, 10)
+            };
+            layout.Controls.Add(label, 0, 0);
+
+            var textEdit = new TextEdit
+            {
+                Dock = DockStyle.Fill,
+                Text = defaultValue,
+                Properties = { MaxLength = 500 }
+            };
+            layout.Controls.Add(textEdit, 0, 1);
+
+            var buttonPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.RightToLeft,
+                Padding = new Padding(0, 10, 0, 0)
+            };
+            var okButton = new SimpleButton
+            {
+                Text = "OK",
+                DialogResult = DialogResult.OK,
+                Width = 80,
+                Height = 35
+            };
+            var cancelButton = new SimpleButton
+            {
+                Text = "Cancel",
+                DialogResult = DialogResult.Cancel,
+                Width = 80,
+                Height = 35
+            };
+            buttonPanel.Controls.Add(cancelButton);
+            buttonPanel.Controls.Add(okButton);
+            layout.Controls.Add(buttonPanel, 0, 2);
+
+            form.Controls.Add(layout);
+            form.AcceptButton = okButton;
+            form.CancelButton = cancelButton;
+
+            textEdit.SelectAll();
+            textEdit.Focus();
+
+            if (form.ShowDialog(this) == DialogResult.OK)
+            {
+                return textEdit.Text;
+            }
+            return null;
+        }
+
         protected void ShowError(string message)
         {
             if (this.InvokeRequired)

@@ -128,7 +128,7 @@ namespace MMNextPOS.WinForms
             _searchMethodCombo.SelectedIndexChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_searchMethodCombo, 1, 12);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

@@ -95,7 +95,7 @@ namespace MMNextPOS.WinForms
             _statusCombo.Properties.Items.AddRange(new[] { "Active", "Completed", "Voided" });
             mainLayout.Controls.Add(_statusCombo, 1, 6);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

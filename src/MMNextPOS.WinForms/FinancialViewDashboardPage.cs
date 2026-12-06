@@ -79,10 +79,10 @@ namespace MMNextPOS.WinForms
                 Padding = new Padding(12)
             };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));   // toolbar
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 105));  // KPI tiles
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 230));  // monthly chart
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 55));    // monthly grid
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 45));    // receivables / payables
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // KPI tiles (auto-height)
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 40));    // monthly chart
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 35));    // monthly grid
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 25));    // receivables / payables
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             Controls.Add(root);
@@ -163,34 +163,42 @@ namespace MMNextPOS.WinForms
             var card = new PanelControl
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                Appearance = { BackColor = Color.White }
             };
-            card.Controls.Add(new PanelControl
+
+            var accentBar = new PanelControl
             {
-                Location = new Point(0, 0),
-                Size = new Size(6, 85),
+                Dock = DockStyle.Left,
+                Width = 6,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
                 Appearance = { BackColor = accent }
-            });
-            card.Controls.Add(new LabelControl
+            };
+            card.Controls.Add(accentBar);
+
+            var titleLabel = new LabelControl
             {
                 Text = title,
                 Font = new Font("Segoe UI", 10),
                 ForeColor = Color.Gray,
-                Location = new Point(16, 8),
-                Size = new Size(160, 18),
+                Dock = DockStyle.Top,
+                Height = 24,
+                Padding = new Padding(12, 8, 12, 0),
                 AutoSizeMode = LabelAutoSizeMode.None
-            });
+            };
+            card.Controls.Add(titleLabel);
+
             valueLabel = new LabelControl
             {
                 Text = "-",
                 Font = new Font("Segoe UI", 17, FontStyle.Bold),
                 ForeColor = accent,
-                Location = new Point(16, 30),
-                Size = new Size(170, 40),
+                Dock = DockStyle.Fill,
+                Padding = new Padding(12, 0, 12, 8),
                 AutoSizeMode = LabelAutoSizeMode.None
             };
             card.Controls.Add(valueLabel);
+
             return card;
         }
 
@@ -272,22 +280,24 @@ namespace MMNextPOS.WinForms
             var panel = new PanelControl
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-                Padding = new Padding(4)
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            panel.Controls.Add(new LabelControl
+
+            var titleLabel = new LabelControl
             {
                 Text = title,
                 Font = new Font("Segoe UI", 11, FontStyle.Bold),
-                Location = new Point(4, 2),
-                Size = new Size(300, 20),
+                Dock = DockStyle.Top,
+                Height = 24,
+                Padding = new Padding(4, 2, 4, 0),
                 AutoSizeMode = LabelAutoSizeMode.None
-            });
+            };
+            panel.Controls.Add(titleLabel);
+
             view = new GridView();
             grid = CreateGrid(view);
-            grid.Location = new Point(4, 26);
+            grid.Dock = DockStyle.Fill;
             panel.Controls.Add(grid);
-            grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             return panel;
         }
 
@@ -407,16 +417,16 @@ namespace MMNextPOS.WinForms
         private void BindDashboard(decimal revenue, decimal cogs, decimal expenseTotal, decimal receivables, decimal payables,
             System.Collections.IEnumerable monthlyRows, System.Collections.IEnumerable receivableRows, System.Collections.IEnumerable payableRows)
         {
-            _revenueValue.Text = $"K {revenue:N2}";
-            _cogsValue.Text = $"K {cogs:N2}";
-            _expenseValue.Text = $"K {expenseTotal:N2}";
+            _revenueValue.Text = revenue.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
+            _cogsValue.Text = cogs.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
+            _expenseValue.Text = expenseTotal.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
 
             var net = revenue - cogs - expenseTotal;
-            _netProfitValue.Text = $"K {net:N2}";
+            _netProfitValue.Text = net.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
             _netProfitValue.ForeColor = net >= 0 ? Color.FromArgb(40, 167, 69) : Color.FromArgb(220, 53, 69);
 
-            _receivableValue.Text = $"K {receivables:N2}";
-            _payableValue.Text = $"K {payables:N2}";
+            _receivableValue.Text = receivables.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
+            _payableValue.Text = payables.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
 
             DrawMonthlyChart(monthlyRows);
 
@@ -509,7 +519,7 @@ namespace MMNextPOS.WinForms
                 if (col.FieldName == "Income" || col.FieldName == "Purchase" || col.FieldName == "Expense" ||
                     col.FieldName == "Net" || col.FieldName == "Balance")
                 {
-                    col.DisplayFormat.FormatString = "N2";
+                    col.DisplayFormat.FormatString = "C2";
                     col.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
                 }
                 col.OptionsColumn.AllowEdit = false;

@@ -151,7 +151,7 @@ namespace MMNextPOS.WinForms
             buttonsRow.Controls.Add(_cancelButton, 2, 0);
             mainLayout.Controls.Add(buttonsRow, 1, 7);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
 
             if (_isNew) _transferDateEdit.DateTime = DateTime.UtcNow;
         }

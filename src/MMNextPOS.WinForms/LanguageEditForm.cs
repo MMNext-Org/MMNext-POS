@@ -102,7 +102,7 @@ namespace MMNextPOS.WinForms
             _isRTLCheck = new CheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_isRTLCheck, 1, 8);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

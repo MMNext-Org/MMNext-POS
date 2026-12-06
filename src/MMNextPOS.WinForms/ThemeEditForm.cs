@@ -121,7 +121,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(spacerRow, 0, 11);
             mainLayout.SetColumnSpan(spacerRow, 2);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

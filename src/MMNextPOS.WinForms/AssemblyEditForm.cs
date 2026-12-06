@@ -137,7 +137,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_detailsGrid, 0, 9);
             mainLayout.SetColumnSpan(_detailsGrid, 2);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         /// <summary>

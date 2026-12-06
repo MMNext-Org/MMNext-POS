@@ -33,7 +33,12 @@ namespace MMNextPOS.WinForms.Tests
     {
         private static void RunSta(Action action)
         {
-            var thread = new Thread(() => action());
+            var thread = new Thread(() =>
+            {
+                var context = new ApplicationContext();
+                action();
+                context.ExitThread();
+            });
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = false;
             thread.Start();
@@ -90,10 +95,10 @@ namespace MMNextPOS.WinForms.Tests
             services.AddSingleton(Mock.Of<IStarStockTransferReceivedService>());
             services.AddSingleton(Mock.Of<IStarSalePriceTransferService>());
             services.AddSingleton(Mock.Of<IBackupService>());
-                        services.AddSingleton(Mock.Of<IMigrationService>());
+            services.AddSingleton(Mock.Of<IMigrationService>());
             services.AddSingleton(Mock.Of<IMigrationRunner>());
             services.AddSingleton(Mock.Of<IConnectionTestService>());
-                        services.AddSingleton(Mock.Of<ISuperAdminService>());
+            services.AddSingleton(Mock.Of<ISuperAdminService>());
 
             // Repositories
             services.AddSingleton(Mock.Of<IStockTransferRepository>());

@@ -241,7 +241,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_okButton, 1, 13);
             mainLayout.Controls.Add(_cancelButton, 0, 13);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         private async Task UpdateAvailableStockAsync()

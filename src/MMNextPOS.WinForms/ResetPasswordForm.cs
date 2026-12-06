@@ -54,7 +54,6 @@ namespace MMNextPOS.WinForms
             this.Text = "Reset User Password";
             this.Size = new System.Drawing.Size(480, 640);
             this.MinimumSize = new System.Drawing.Size(480, 640);
-            this.MaximumSize = new System.Drawing.Size(480, 640);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = true;

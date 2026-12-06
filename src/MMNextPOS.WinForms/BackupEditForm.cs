@@ -154,7 +154,7 @@ namespace MMNextPOS.WinForms
             _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_isActiveCheck, 1, row++);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()

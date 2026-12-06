@@ -182,7 +182,7 @@ namespace MMNextPOS.WinForms
             };
             mainLayout.Controls.Add(_notesEdit, 1, 10);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
 
             _okButton.Enabled = _isNew;
             _okButton.Click += (s, e) => { if (ValidateForm()) DialogResult = DialogResult.OK; };

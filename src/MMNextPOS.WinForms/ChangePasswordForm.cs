@@ -45,7 +45,6 @@ namespace MMNextPOS.WinForms
             this.Text = "Change Password";
             this.Size = new System.Drawing.Size(460, 560);
             this.MinimumSize = new System.Drawing.Size(460, 560);
-            this.MaximumSize = new System.Drawing.Size(460, 560);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = true;

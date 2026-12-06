@@ -164,7 +164,7 @@ namespace MMNextPOS.WinForms
             _statusCombo2.SelectedIndex = 0;
             mainLayout.Controls.Add(_statusCombo2, 1, 10);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
 
             _okButton.Enabled = _isNew;
             _okButton.Click += (s, e) => { if (ValidateForm()) DialogResult = DialogResult.OK; };

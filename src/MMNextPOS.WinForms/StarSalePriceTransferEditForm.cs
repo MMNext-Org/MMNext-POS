@@ -89,7 +89,7 @@ namespace MMNextPOS.WinForms
             _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             layout.Controls.Add(_notesEdit, 1, 5);
 
-            Controls.Add(layout);
+            ContentPanel.Controls.Add(layout);
         }
 
         private ComboBoxEdit CreateComboBox(string[] items)

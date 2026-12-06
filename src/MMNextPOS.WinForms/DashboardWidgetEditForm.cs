@@ -112,11 +112,11 @@ namespace MMNextPOS.WinForms
             _isVisibleCheck = new CheckEdit { Dock = DockStyle.Fill };
             layout.Controls.Add(_isVisibleCheck, 1, 10);
 
-            Controls.Add(layout);
+            ContentPanel.Controls.Add(layout);
 
             // Enabled flag lives in the free space of the last cell area
             _isEnabledCheck = new CheckEdit { Text = "Enabled", Checked = true, Location = new Point(150, 440), Width = 100 };
-            Controls.Add(_isEnabledCheck);
+            ContentPanel.Controls.Add(_isEnabledCheck);
         }
 
         private ComboBoxEdit CreateComboBox(string[] items)

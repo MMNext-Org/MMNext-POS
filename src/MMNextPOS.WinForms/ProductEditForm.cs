@@ -136,27 +136,79 @@ namespace MMNextPOS.WinForms
             _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 11);
 
-            Controls.Add(mainLayout);
+            ContentPanel.Controls.Add(mainLayout);
         }
 
         protected override bool ValidateForm()
         {
+            ClearErrors();
             bool isValid = true;
 
-            if (string.IsNullOrWhiteSpace(_skuEdit.Text)) isValid = false;
-            if (string.IsNullOrWhiteSpace(_nameEdit.Text)) isValid = false;
+            if (string.IsNullOrWhiteSpace(_skuEdit.Text))
+            {
+                SetFieldError(_skuEdit, "SKU is required");
+                isValid = false;
+            }
+
+            if (string.IsNullOrWhiteSpace(_nameEdit.Text))
+            {
+                SetFieldError(_nameEdit, "Name is required");
+                isValid = false;
+            }
 
             if (!string.IsNullOrWhiteSpace(_priceEdit.Text))
             {
                 if (!decimal.TryParse(_priceEdit.Text, out var price) || price < 0m)
                 {
+                    SetFieldError(_priceEdit, "Price must be a non-negative number");
                     isValid = false;
                 }
             }
 
             if (_isNew && !string.IsNullOrWhiteSpace(_stockEdit.Text))
             {
-                if (!int.TryParse(_stockEdit.Text, out var stock) || stock < 0) isValid = false;
+                if (!int.TryParse(_stockEdit.Text, out var stock) || stock < 0)
+                {
+                    SetFieldError(_stockEdit, "Initial Stock must be a non-negative integer");
+                    isValid = false;
+                }
+            }
+
+            // Optional integer fields validation
+            if (!string.IsNullOrWhiteSpace(_minStockEdit.Text))
+            {
+                if (!int.TryParse(_minStockEdit.Text, out var minStock) || minStock < 0)
+                {
+                    SetFieldError(_minStockEdit, "Min Stock must be a non-negative integer");
+                    isValid = false;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_reorderPointEdit.Text))
+            {
+                if (!int.TryParse(_reorderPointEdit.Text, out var reorder) || reorder < 0)
+                {
+                    SetFieldError(_reorderPointEdit, "Reorder Point must be a non-negative integer");
+                    isValid = false;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_maxStockEdit.Text))
+            {
+                if (!int.TryParse(_maxStockEdit.Text, out var maxStock) || maxStock < 0)
+                {
+                    SetFieldError(_maxStockEdit, "Max Stock must be a non-negative integer");
+                    isValid = false;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_shelfLifeEdit.Text))
+            {
+                if (!int.TryParse(_shelfLifeEdit.Text, out var shelfLife) || shelfLife < 0)
+                {
+                    SetFieldError(_shelfLifeEdit, "Shelf Life must be a non-negative integer");
+                    isValid = false;
+                }
             }
 
             _okButton.Enabled = isValid;
@@ -194,13 +246,13 @@ namespace MMNextPOS.WinForms
                 ? int.Parse(_stockEdit.Text)
                 : product.StockQuantity;
             product.MinStockAlertLevel = string.IsNullOrWhiteSpace(_minStockEdit.Text)
-                ? null : int.Parse(_minStockEdit.Text);
+                        ? null : int.TryParse(_minStockEdit.Text, out var minStock) ? minStock : (int?)null;
             product.ReorderPoint = string.IsNullOrWhiteSpace(_reorderPointEdit.Text)
-                ? null : int.Parse(_reorderPointEdit.Text);
+                        ? null : int.TryParse(_reorderPointEdit.Text, out var reorder) ? reorder : (int?)null;
             product.MaxStockLevel = string.IsNullOrWhiteSpace(_maxStockEdit.Text)
-                ? null : int.Parse(_maxStockEdit.Text);
+                        ? null : int.TryParse(_maxStockEdit.Text, out var maxStock) ? maxStock : (int?)null;
             product.ShelfLifeDays = string.IsNullOrWhiteSpace(_shelfLifeEdit.Text)
-                ? null : int.Parse(_shelfLifeEdit.Text);
+                        ? null : int.TryParse(_shelfLifeEdit.Text, out var shelfLife) ? shelfLife : (int?)null;
             product.SerialTracked = _serialTrackedCheck.Checked;
             product.BatchTracked = _batchTrackedCheck.Checked;
             product.IsActive = _isActiveCheck.Checked;

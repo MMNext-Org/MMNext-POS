@@ -82,7 +82,7 @@ namespace MMNextPOS.WinForms
                 Padding = new Padding(12)
             };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));   // toolbar
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));  // KPI tiles
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // KPI tiles (auto-height)
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 55));    // recent sales / top products
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 45));    // low stock
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -154,30 +154,32 @@ namespace MMNextPOS.WinForms
 
             var accentBar = new PanelControl
             {
-                Location = new Point(0, 0),
-                Size = new Size(6, 100),
+                Dock = DockStyle.Left,
+                Width = 6,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
                 Appearance = { BackColor = accent }
             };
             card.Controls.Add(accentBar);
 
-            card.Controls.Add(new LabelControl
+            var titleLabel = new LabelControl
             {
                 Text = title,
                 Font = new Font("Segoe UI", 10),
                 ForeColor = Color.Gray,
-                Location = new Point(16, 12),
-                Size = new Size(180, 20),
+                Dock = DockStyle.Top,
+                Height = 24,
+                Padding = new Padding(12, 8, 12, 0),
                 AutoSizeMode = LabelAutoSizeMode.None
-            });
+            };
+            card.Controls.Add(titleLabel);
 
             valueLabel = new LabelControl
             {
                 Text = "-",
                 Font = new Font("Segoe UI", 20, FontStyle.Bold),
                 ForeColor = accent,
-                Location = new Point(16, 38),
-                Size = new Size(180, 45),
+                Dock = DockStyle.Fill,
+                Padding = new Padding(12, 0, 12, 8),
                 AutoSizeMode = LabelAutoSizeMode.None
             };
             card.Controls.Add(valueLabel);
@@ -235,44 +237,48 @@ namespace MMNextPOS.WinForms
             var recentPanel = new PanelControl
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-                Padding = new Padding(0, 0, 6, 0)
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            recentPanel.Controls.Add(new LabelControl
+
+            var recentTitle = new LabelControl
             {
                 Text = "Recent Sales",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                Location = new Point(4, 2),
-                Size = new Size(300, 22),
+                Dock = DockStyle.Top,
+                Height = 28,
+                Padding = new Padding(4, 2, 4, 0),
                 AutoSizeMode = LabelAutoSizeMode.None
-            });
+            };
+            recentPanel.Controls.Add(recentTitle);
+
             _recentSalesView = new GridView();
             _recentSalesGrid = CreateGrid(_recentSalesView);
-            _recentSalesGrid.Location = new Point(4, 28);
+            _recentSalesGrid.Dock = DockStyle.Fill;
             recentPanel.Controls.Add(_recentSalesGrid);
-            _recentSalesGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             row.Controls.Add(recentPanel, 0, 0);
 
             // Top products
             var topPanel = new PanelControl
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-                Padding = new Padding(6, 0, 0, 0)
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            topPanel.Controls.Add(new LabelControl
+
+            var topTitle = new LabelControl
             {
                 Text = "Top Selling Products",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                Location = new Point(10, 2),
-                Size = new Size(300, 22),
+                Dock = DockStyle.Top,
+                Height = 28,
+                Padding = new Padding(4, 2, 4, 0),
                 AutoSizeMode = LabelAutoSizeMode.None
-            });
+            };
+            topPanel.Controls.Add(topTitle);
+
             _topProductsView = new GridView();
             _topProductsGrid = CreateGrid(_topProductsView);
-            _topProductsGrid.Location = new Point(10, 28);
+            _topProductsGrid.Dock = DockStyle.Fill;
             topPanel.Controls.Add(_topProductsGrid);
-            _topProductsGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             row.Controls.Add(topPanel, 1, 0);
 
             root.Controls.Add(row, 0, 2);
@@ -283,22 +289,24 @@ namespace MMNextPOS.WinForms
             var panel = new PanelControl
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-                Padding = new Padding(0, 4, 0, 0)
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
-            panel.Controls.Add(new LabelControl
+
+            var lowStockTitle = new LabelControl
             {
                 Text = "Low Stock Items",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                Location = new Point(4, 2),
-                Size = new Size(300, 22),
+                Dock = DockStyle.Top,
+                Height = 28,
+                Padding = new Padding(4, 2, 4, 0),
                 AutoSizeMode = LabelAutoSizeMode.None
-            });
+            };
+            panel.Controls.Add(lowStockTitle);
+
             _lowStockView = new GridView();
             _lowStockGrid = CreateGrid(_lowStockView);
-            _lowStockGrid.Location = new Point(4, 28);
+            _lowStockGrid.Dock = DockStyle.Fill;
             panel.Controls.Add(_lowStockGrid);
-            _lowStockGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
 
             root.Controls.Add(panel, 0, 3);
         }
@@ -383,10 +391,10 @@ namespace MMNextPOS.WinForms
             System.Collections.IEnumerable recentSales, System.Collections.IEnumerable topProducts,
             System.Collections.IEnumerable lowStockRows)
         {
-            _todaySalesValue.Text = $"K {todayTotal:N2}";
+            _todaySalesValue.Text = todayTotal.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
             _productCountValue.Text = productCount.ToString("N0");
             _lowStockValue.Text = lowStockCount.ToString("N0");
-            _outstandingValue.Text = $"K {receivables:N2}";
+            _outstandingValue.Text = receivables.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
             _customerCountValue.Text = customerCount.ToString("N0");
             _supplierCountValue.Text = supplierCount.ToString("N0");
 
@@ -407,7 +415,7 @@ namespace MMNextPOS.WinForms
             {
                 if (col.FieldName.EndsWith("Amount") || col.FieldName == "Price" || col.FieldName == "Value")
                 {
-                    col.DisplayFormat.FormatString = "N2";
+                    col.DisplayFormat.FormatString = "C2";
                     col.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
                 }
                 col.OptionsColumn.AllowEdit = false;

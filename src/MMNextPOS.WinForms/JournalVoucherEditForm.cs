@@ -117,7 +117,7 @@ namespace MMNextPOS.WinForms
             buttonPanel.Controls.Add(removeLineBtn);
             layout.Controls.Add(buttonPanel, 1, 6);
 
-            Controls.Add(layout);
+            ContentPanel.Controls.Add(layout);
         }
 
         private void InitializeLinesGrid()
