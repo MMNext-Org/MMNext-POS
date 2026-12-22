@@ -100,7 +100,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Quick Summary Dashboard",
                 Font = new Font("Segoe UI", 16, FontStyle.Bold),
-                ForeColor = Color.FromArgb(0, 122, 204),
+                ForeColor = BrandTheme.Primary,
                 Location = new Point(0, 12),
                 Size = new Size(400, 28),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -142,7 +142,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
-                Appearance = { BackColor = Color.White }
+                Appearance = { BackColor = BrandTheme.Surface }
             };
 
             var accentBar = new NativePanel
@@ -158,7 +158,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = title,
                 Font = new Font("Segoe UI", 10),
-                ForeColor = Color.Gray,
+                ForeColor = BrandTheme.MutedText,
                 Dock = DockStyle.Top,
                 Height = 24,
                 Padding = new Padding(12, 8, 12, 0),
@@ -193,10 +193,10 @@ namespace MMNextPOS.WinForms
                 row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6f));
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            row.Controls.Add(_todaySalesCard = CreateKpiCard("Today's Sales", Color.FromArgb(0, 122, 204), out _todaySalesValue), 0, 0);
-            row.Controls.Add(_productCountCard = CreateKpiCard("Products", Color.FromArgb(40, 167, 69), out _productCountValue), 1, 0);
-            row.Controls.Add(_lowStockCard = CreateKpiCard("Low Stock", Color.FromArgb(255, 193, 7), out _lowStockValue), 2, 0);
-            row.Controls.Add(_outstandingCard = CreateKpiCard("Receivables", Color.FromArgb(220, 53, 69), out _outstandingValue), 3, 0);
+            row.Controls.Add(_todaySalesCard = CreateKpiCard("Today's Sales", BrandTheme.Primary, out _todaySalesValue), 0, 0);
+            row.Controls.Add(_productCountCard = CreateKpiCard("Products", BrandTheme.Accent, out _productCountValue), 1, 0);
+            row.Controls.Add(_lowStockCard = CreateKpiCard("Low Stock", BrandTheme.Warning, out _lowStockValue), 2, 0);
+            row.Controls.Add(_outstandingCard = CreateKpiCard("Receivables", BrandTheme.Danger, out _outstandingValue), 3, 0);
             row.Controls.Add(_customerCountCard = CreateKpiCard("Customers", Color.FromArgb(111, 66, 193), out _customerCountValue), 4, 0);
             row.Controls.Add(_supplierCountCard = CreateKpiCard("Suppliers", Color.FromArgb(23, 162, 184), out _supplierCountValue), 5, 0);
 

@@ -229,9 +229,13 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
                 IntegralHeight = false,
-                Font = new System.Drawing.Font("Segoe UI", 10F),
-                ItemHeight = 28
+                Font = BrandTheme.BodyFont,
+                ItemHeight = BrandTheme.NavItemHeight,
+                BackColor = BrandTheme.PrimaryDark,
+                ForeColor = BrandTheme.SidebarText,
+                DrawMode = DrawMode.OwnerDrawFixed
             };
+            _navigationList.DrawItem += DrawNavigationItem;
             _navigationList.SelectedIndexChanged += (s, e) => ShowNavigationPage(_navigationList.SelectedIndex);
 
             // User info panel at top of navigation
@@ -240,7 +244,8 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 100,
                 BorderStyle = BorderStyle.None,
-                Padding = new Padding(10, 5, 10, 5)
+                Padding = new Padding(10, 5, 10, 5),
+                Appearance = { BackColor = BrandTheme.PrimaryDark }
             };
 
             var userInfoLayout = new TableLayoutPanel
@@ -262,7 +267,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Text = "Loading...",
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = System.Drawing.Color.FromArgb(80, 80, 80) },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = BrandTheme.SidebarText },
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             userInfoLayout.Controls.Add(_userInfoLabel, 0, 0);
@@ -275,7 +280,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = 30,
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { BackColor = System.Drawing.Color.FromArgb(0, 122, 204), ForeColor = System.Drawing.Color.White },
+                Appearance = { BackColor = BrandTheme.Primary, ForeColor = System.Drawing.Color.White },
                 ButtonStyle = NativeBorderStyle.Simple
             };
             changePasswordButton.Click += OnChangePasswordClick;
@@ -288,7 +293,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = 30,
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { BackColor = System.Drawing.Color.FromArgb(200, 80, 80), ForeColor = System.Drawing.Color.White },
+                Appearance = { BackColor = BrandTheme.Danger, ForeColor = System.Drawing.Color.White },
                 ButtonStyle = NativeBorderStyle.Simple
             };
             logoutButton.Click += OnLogoutClick;
@@ -314,7 +319,8 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Left,
                 Width = 300,
                 MinimumSize = new System.Drawing.Size(300, 0),
-                BorderStyle = BorderStyle.None
+                BorderStyle = BorderStyle.None,
+                Appearance = { BackColor = BrandTheme.PrimaryDark }
             };
             _sidebarPanel.Controls.Add(userInfoPanel);
             _sidebarPanel.Controls.Add(_navigationList);
@@ -322,10 +328,34 @@ namespace MMNextPOS.WinForms
             // Main content container
             _mainContainer = new Panel
             {
-                Dock = DockStyle.Fill
+                Dock = DockStyle.Fill,
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(BrandTheme.Spacing)
             };
+            this.BackColor = BrandTheme.Cream;
             this.Controls.Add(_mainContainer);
             this.Controls.Add(_sidebarPanel);
+        }
+
+        private void DrawNavigationItem(object? sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0) return;
+            var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+            using var back = new System.Drawing.SolidBrush(
+                selected ? BrandTheme.SidebarSelected : BrandTheme.PrimaryDark);
+            e.Graphics.FillRectangle(back, e.Bounds);
+            if (selected)
+            {
+                using var accent = new System.Drawing.SolidBrush(BrandTheme.Accent);
+                e.Graphics.FillRectangle(accent,
+                    new System.Drawing.Rectangle(e.Bounds.X, e.Bounds.Y, 4, e.Bounds.Height));
+            }
+            var text = _navigationList.Items[e.Index]?.ToString() ?? string.Empty;
+            var textBounds = new System.Drawing.Rectangle(
+                e.Bounds.X + 16, e.Bounds.Y, e.Bounds.Width - 16, e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, text, BrandTheme.BodyFont, textBounds,
+                BrandTheme.SidebarText,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
         private void InitializeListPages()

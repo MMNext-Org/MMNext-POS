@@ -30,6 +30,7 @@ namespace MMNextPOS.Application.Services
         private readonly IPaymentService _paymentService;
         private readonly ITaxRateService _taxRateService;
         private readonly ISalePrintService _salePrintService;
+        private readonly ISyncOutboxService? _outbox;
 
         public SalesService(
             ISaleRepository saleRepo,
@@ -45,7 +46,8 @@ namespace MMNextPOS.Application.Services
             ISalesReturnDetailRepository salesReturnDetailRepo,
             IReturnNumberGenerator returnNumberGenerator,
             IPaymentService paymentService,
-            ITaxRateService taxRateService, ISalePrintService salePrintService)
+            ITaxRateService taxRateService, ISalePrintService salePrintService,
+            ISyncOutboxService? outbox = null)
         {
             _saleRepo = saleRepo ?? throw new ArgumentNullException(nameof(saleRepo));
             _saleDetailRepo = saleDetailRepo ?? throw new ArgumentNullException(nameof(saleDetailRepo));
@@ -62,6 +64,11 @@ namespace MMNextPOS.Application.Services
             _paymentService = paymentService ?? throw new ArgumentNullException(nameof(paymentService));
             _taxRateService = taxRateService ?? throw new ArgumentNullException(nameof(taxRateService));
             _salePrintService = salePrintService ?? throw new ArgumentNullException(nameof(salePrintService));
+            // Optional so existing constructions/tests keep working; DI supplies it.
+            // When present, sync events enqueue in the SAME transaction as the
+            // business write (shared UnitOfWork connection), so an event can
+            // never be lost or orphaned. See docs/OFFLINE-SYNC-DESIGN.md.
+            _outbox = outbox;
         }
 
         /// <inheritdoc />
@@ -216,7 +223,7 @@ namespace MMNextPOS.Application.Services
                 var createdSale = await _saleRepo.CreateSaleWithDetailsAsync(sale, rounded, cancellationToken).ConfigureAwait(false);
 
                 // 7) Stock movement header + one detail per sale line.
-                await _stockMovementService.AddSaleMovementAsync(createdSale, (IReadOnlyList<SaleDetail>)rounded, createdByUserId: null, cancellationToken).ConfigureAwait(false);
+                var saleMovement = await _stockMovementService.AddSaleMovementAsync(createdSale, (IReadOnlyList<SaleDetail>)rounded, createdByUserId: null, cancellationToken).ConfigureAwait(false);
 
                 // 8) Auto-generated invoice number + Invoice row, linked back to the sale.
                 //    AmountDue is only the unpaid portion; a paid cash sale has zero due.
@@ -302,6 +309,14 @@ namespace MMNextPOS.Application.Services
                         Description = $"Payment for sale {invoiceNo}"
                     };
                     await _paymentService.AddAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
+                }
+
+                // Offline-sync outbox, INSIDE the transaction: sale + stock
+                // movement events commit or roll back with the sale itself.
+                if (_outbox != null)
+                {
+                    await _outbox.EnqueueSaleAsync(createdSale, cancellationToken).ConfigureAwait(false);
+                    await _outbox.EnqueueStockMovementAsync(saleMovement, cancellationToken).ConfigureAwait(false);
                 }
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -606,7 +621,7 @@ namespace MMNextPOS.Application.Services
                     }
 
                     // Create stock movement for the return
-                    await _stockMovementService.AddReturnMovementAsync(
+                    var returnMovement = await _stockMovementService.AddReturnMovementAsync(
                         returnId: createdReturn.Id,
                         productId: originalDetail.ProductId,
                         quantity: quantity,
@@ -615,6 +630,9 @@ namespace MMNextPOS.Application.Services
                         createdByUserId: returnRequest.CreatedByUserId,
                         reason: reason ?? returnRequest.Reason ?? "Customer return",
                         cancellationToken: cancellationToken).ConfigureAwait(false);
+
+                    if (_outbox != null)
+                        await _outbox.EnqueueStockMovementAsync(returnMovement, cancellationToken).ConfigureAwait(false);
                 }
 
                 // 7) Update the return header with total amount
@@ -657,6 +675,13 @@ namespace MMNextPOS.Application.Services
                     userName: null,
                     description: $"Return {createdReturn.ReturnNo} processed: {validatedLines.Count} lines, total {totalReturnAmount:C2}",
                     cancellationToken: cancellationToken).ConfigureAwait(false);
+
+                // Offline-sync outbox, INSIDE the transaction (see CreateSale).
+                if (_outbox != null)
+                {
+                    createdReturn.TotalAmount = totalReturnAmount;
+                    await _outbox.EnqueueSaleReturnAsync(createdReturn, cancellationToken).ConfigureAwait(false);
+                }
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return createdReturn;

@@ -24,6 +24,8 @@ namespace MMNextPOS.WinForms
         {
             // Ensure the form uses the standard wait cursor handling.
             this.UseWaitCursor = false;
+            this.BackColor = BrandTheme.Cream;
+            this.Font = BrandTheme.BodyFont;
         }
 
         private bool _hasLocalized = false;
@@ -85,6 +87,8 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        private ProgressBar? _loadingBar;
+
         protected void SetWaitCursor(bool wait)
         {
             if (this.InvokeRequired)
@@ -93,6 +97,29 @@ namespace MMNextPOS.WinForms
                 return;
             }
             this.UseWaitCursor = wait;
+            SetLoadingIndicator(wait);
+        }
+
+        /// <summary>Thin brand-green marquee bar at the top while async work runs.</summary>
+        private void SetLoadingIndicator(bool visible)
+        {
+            if (visible && _loadingBar == null)
+            {
+                _loadingBar = new ProgressBar
+                {
+                    Dock = DockStyle.Top,
+                    Height = 4,
+                    Style = ProgressBarStyle.Marquee,
+                    MarqueeAnimationSpeed = 30,
+                    ForeColor = BrandTheme.Primary
+                };
+                Controls.Add(_loadingBar);
+            }
+            if (_loadingBar != null)
+            {
+                _loadingBar.Visible = visible;
+                if (visible) _loadingBar.BringToFront();
+            }
         }
 
         /// <summary>

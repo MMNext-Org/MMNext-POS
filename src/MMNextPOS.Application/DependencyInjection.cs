@@ -129,6 +129,8 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IDemandForecastService, Services.DemandForecastService>();
             services.AddScoped<Services.ISalePlanService, Services.SalePlanService>();
             services.AddScoped<Services.IAnomalyDetectionService, Services.AnomalyDetectionService>();
+            services.AddScoped<Services.ICustomerSegmentationService, Services.CustomerSegmentationService>();
+            services.AddScoped<Services.IBurmeseAssistantService, Services.BurmeseAssistantService>();
             services.AddScoped<ITenantActivationCodeRepository, TenantActivationCodeRepository>();
             services.AddScoped<ISyncOutboxRepository, SyncOutboxRepository>();
             services.AddScoped<Services.ITenantProvisioningService, Services.TenantProvisioningService>();

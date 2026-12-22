@@ -28,7 +28,7 @@ namespace MMNextPOS.WinForms
         /// <summary>Creates a read-only, single full-row-select list grid.</summary>
         public static DataGridView CreateListGrid()
         {
-            return new DataGridView
+            var grid = new DataGridView
             {
                 Dock = DockStyle.Fill,
                 AutoGenerateColumns = false,
@@ -37,12 +37,10 @@ namespace MMNextPOS.WinForms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
-                AllowUserToResizeColumns = true,
-                AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(242, 242, 242)
-                }
+                AllowUserToResizeColumns = true
             };
+            BrandTheme.StyleGrid(grid);
+            return grid;
         }
 
         /// <summary>

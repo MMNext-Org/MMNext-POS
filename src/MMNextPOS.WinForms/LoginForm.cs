@@ -152,6 +152,7 @@ namespace MMNextPOS.WinForms
         {
             // Form setup
             this.Text = "MMNext POS - Login";
+            this.BackColor = BrandTheme.Cream;
             this.Size = new System.Drawing.Size(480, 620);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.FormBorderStyle = FormBorderStyle.Sizable;
@@ -191,7 +192,7 @@ namespace MMNextPOS.WinForms
                 Text = "Please sign in to continue",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.MutedText },
                 Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_subtitleLabel, 0, row++);
@@ -330,7 +331,7 @@ namespace MMNextPOS.WinForms
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
                 Appearance =
                 {
-                    BackColor = System.Drawing.Color.FromArgb(0, 122, 204),
+                    BackColor = BrandTheme.Primary,
                     ForeColor = System.Drawing.Color.White
                 }
             };
@@ -382,7 +383,7 @@ namespace MMNextPOS.WinForms
                 Text = "Version 1.0.0",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.MutedText },
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_versionLabel, 0, row++);

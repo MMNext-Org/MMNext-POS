@@ -30,6 +30,7 @@ namespace MMNextPOS.WinForms
         // configure it via ConfigureColumns(DataGridView) and read the selection
         // via SelectedEntity instead of GridView.FocusedRowHandle/GetRow().
         protected DataGridView _grid = null!;
+        private NativeLabel _emptyStateLabel = null!;
         protected NativeTextEdit _searchBox = null!;
         protected NativeButton _refreshButton = null!;
         protected NativeButton _newButton = null!;
@@ -260,6 +261,19 @@ namespace MMNextPOS.WinForms
                 if (e.RowIndex >= 0) await OnEditAsync();
             };
 
+            // Empty state overlay, shown when a load returns no rows.
+            _emptyStateLabel = new NativeLabel
+            {
+                Text = "No records yet.\nUse New to add the first one, or clear the filters.",
+                Font = BrandTheme.BodyFont,
+                ForeColor = BrandTheme.MutedText,
+                Dock = DockStyle.Fill,
+                Visible = false,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center, VAlignment = NativeVertAlignment.Center } }
+            };
+            _grid.Controls.Add(_emptyStateLabel);
+
             // Status bar
             _statusLabel = new NativeLabel
             {
@@ -348,6 +362,7 @@ namespace MMNextPOS.WinForms
                 NativeGridHelper.FinalizeColumns<T>(_grid);
                 NativeGridHelper.BestFitColumns(_grid);
                 UpdateStatusBar(bindingList.Count);
+                _emptyStateLabel.Visible = bindingList.Count == 0;
             }
             catch (Exception ex)
             {
