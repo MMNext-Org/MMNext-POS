@@ -122,6 +122,7 @@ namespace MMNextPOS.WinForms
 
         private ReportsViewerForm _reportsViewerForm = null!;
         private AssistantChatPage _assistantChatPage = null!;
+        private ThemePickerPage _themePickerPage = null!;
         private readonly IBurmeseAssistantService _burmeseAssistantService;
 
         // Navigation (native: sidebar list + content panel, was
@@ -419,6 +420,8 @@ namespace MMNextPOS.WinForms
             // Reports
             _reportsViewerForm = new ReportsViewerForm(_reportService, _serviceProvider);
             _assistantChatPage = new AssistantChatPage(_burmeseAssistantService);
+            _themePickerPage = new ThemePickerPage(
+                _serviceProvider.GetService<ISystemSettingService>());
 
             // System administration (resolved from DI; services not needed elsewhere here)
             _backupsListPage = _serviceProvider.GetRequiredService<BackupsListPage>();
@@ -573,6 +576,9 @@ namespace MMNextPOS.WinForms
             {
                 AddNavigationPage("Remote Warehouses", _remoteWarehousesListPage);
             }
+
+            // Appearance (theme picker) - every role, personal preference.
+            AddNavigationPage("Appearance", _themePickerPage);
 
             // Select first page by default
             if (_navigationList.Items.Count > 0)

@@ -4,29 +4,28 @@ using System.Windows.Forms;
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// MMNext brand theme constants (green "N" logo with light-green check
-    /// on cream). Single source for shell/dashboard/login/grid colors,
-    /// fonts and spacing so the UI stays consistent. Native WinForms only;
-    /// no logic lives here. User-selected Theme palettes (ThemeApplier)
-    /// still override form background/text when applied.
+    /// Brand theme facade: colors come from the active ThemeManager
+    /// palette (default MMNext Green = green "N" logo, light-green check,
+    /// cream tile), so switching theme recolors everything painted from
+    /// here. Fonts/spacing stay constant. Native WinForms only.
     /// </summary>
     public static class BrandTheme
     {
         // Brand greens (logo) + cream (logo tile).
-        public static readonly Color Primary = Color.FromArgb(27, 122, 67);       // deep green
-        public static readonly Color PrimaryDark = Color.FromArgb(18, 63, 38);   // sidebar
-        public static readonly Color PrimaryHover = Color.FromArgb(34, 148, 82);
-        public static readonly Color Accent = Color.FromArgb(126, 200, 80);      // light-green check
-        public static readonly Color Cream = Color.FromArgb(250, 247, 238);      // app background
-        public static readonly Color CreamAlt = Color.FromArgb(243, 238, 222);   // alternating row
-        public static readonly Color Surface = Color.White;                       // cards
-        public static readonly Color Text = Color.FromArgb(33, 37, 33);
-        public static readonly Color MutedText = Color.FromArgb(107, 114, 107);
-        public static readonly Color Border = Color.FromArgb(220, 226, 214);
-        public static readonly Color Danger = Color.FromArgb(192, 57, 43);
-        public static readonly Color Warning = Color.FromArgb(217, 164, 32);
-        public static readonly Color SidebarText = Color.FromArgb(232, 242, 233);
-        public static readonly Color SidebarSelected = Color.FromArgb(27, 122, 67);
+        public static Color Primary => ThemeManager.Current.Primary;
+        public static Color PrimaryDark => ThemeManager.Current.PrimaryDark;
+        public static Color PrimaryHover => ThemeManager.Current.PrimaryHover;
+        public static Color Accent => ThemeManager.Current.Accent;
+        public static Color Cream => ThemeManager.Current.Background;
+        public static Color CreamAlt => ThemeManager.Current.BackgroundAlt;
+        public static Color Surface => ThemeManager.Current.Surface;
+        public static Color Text => ThemeManager.Current.Text;
+        public static Color MutedText => ThemeManager.Current.MutedText;
+        public static Color Border => ThemeManager.Current.Border;
+        public static Color Danger => ThemeManager.Current.Danger;
+        public static Color Warning => ThemeManager.Current.Warning;
+        public static Color SidebarText => ThemeManager.Current.SidebarText;
+        public static Color SidebarSelected => ThemeManager.Current.SidebarSelected;
 
         public const string FontFamily = "Segoe UI";
         public static Font TitleFont => new(FontFamily, 16F, FontStyle.Bold);
@@ -54,7 +53,7 @@ namespace MMNextPOS.WinForms
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Primary,
+                BackColor = ThemeManager.Current.GridHeader,
                 ForeColor = Color.White,
                 Font = new Font(FontFamily, 10F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
@@ -64,15 +63,15 @@ namespace MMNextPOS.WinForms
             {
                 BackColor = Surface,
                 ForeColor = Text,
-                SelectionBackColor = Color.FromArgb(214, 238, 220),
+                SelectionBackColor = ThemeManager.Current.Selection,
                 SelectionForeColor = Text,
                 Padding = new Padding(6, 0, 6, 0)
             };
             grid.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Cream,
+                BackColor = ThemeManager.Current.GridAltRow,
                 ForeColor = Text,
-                SelectionBackColor = Color.FromArgb(214, 238, 220),
+                SelectionBackColor = ThemeManager.Current.Selection,
                 SelectionForeColor = Text
             };
         }

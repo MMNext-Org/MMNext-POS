@@ -65,6 +65,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<OutstandingForm>();
                     services.AddTransient<ReportsViewerForm>(); // Reports viewer
                     services.AddTransient<AssistantChatPage>(); // Burmese AI assistant chat
+                    services.AddTransient<ThemePickerPage>(); // Theme picker (5 palettes)
                     services.AddTransient<ChangePasswordForm>();
                     services.AddTransient<ResetPasswordForm>();
                     services.AddTransient<LicenseRegistrationForm>(); // License activation
@@ -217,6 +218,10 @@ namespace MMNextPOS.WinForms
                     Log.Information(syncOptions.IsConfigured
                         ? "Cloud sync loop started (endpoint configured)."
                         : "Cloud sync loop idle (no Sync endpoint configured); outbox queues locally.");
+
+                    // Restore the user's theme choice before the login form
+                    // so the whole app (login included) starts themed.
+                    ThemeManager.LoadPersisted();
 
                     // Initialise WinForms application styles (required before any form is shown).
                     System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
