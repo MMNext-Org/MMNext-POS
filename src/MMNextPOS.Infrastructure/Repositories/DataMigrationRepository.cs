@@ -18,21 +18,21 @@ namespace MMNextPOS.Infrastructure.Repositories
         public async Task<IReadOnlyList<DataMigration>> GetPendingMigrationsAsync(CancellationToken cancellationToken = default)
         {
             const string sql = "SELECT * FROM DataMigrations WHERE Status = 'Pending' AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY CreatedAt";
-            var result = await Connection.QueryAsync<DataMigration>(sql, transaction: Transaction).ConfigureAwait(false);
+            var result = await Connection.QueryAsync<DataMigration>(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 
         public async Task<IReadOnlyList<DataMigration>> GetRunningMigrationsAsync(CancellationToken cancellationToken = default)
         {
             const string sql = "SELECT * FROM DataMigrations WHERE Status = 'Running' AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY StartedAt";
-            var result = await Connection.QueryAsync<DataMigration>(sql, transaction: Transaction).ConfigureAwait(false);
+            var result = await Connection.QueryAsync<DataMigration>(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 
         public async Task<IReadOnlyList<DataMigration>> GetScheduledMigrationsAsync(CancellationToken cancellationToken = default)
         {
             const string sql = "SELECT * FROM DataMigrations WHERE IsScheduled = 1 AND Status = 'Pending' AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY ScheduledAt";
-            var result = await Connection.QueryAsync<DataMigration>(sql, transaction: Transaction).ConfigureAwait(false);
+            var result = await Connection.QueryAsync<DataMigration>(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 

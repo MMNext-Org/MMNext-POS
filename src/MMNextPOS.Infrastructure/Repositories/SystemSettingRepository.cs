@@ -31,7 +31,7 @@ namespace MMNextPOS.Infrastructure.Repositories
         public async Task<IReadOnlyList<SystemSetting>> GetSystemSettingsAsync(CancellationToken cancellationToken = default)
         {
             const string sql = "SELECT * FROM SystemSettings WHERE IsSystem = 1 AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY Category, `Key`";
-            var result = await Connection.QueryAsync<SystemSetting>(sql, transaction: Transaction).ConfigureAwait(false);
+            var result = await Connection.QueryAsync<SystemSetting>(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
     }

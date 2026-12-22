@@ -469,8 +469,8 @@ namespace MMNextPOS.WinForms
                 }
 
                 // Resolve the user's roles and populate the session.
-                var roles = await _userService.GetUserRolesAsync(user.Id, CancellationToken);
                 _userSession.CurrentUser = user;
+                var roles = await _userService.GetUserRolesAsync(user.Id, CancellationToken);
                 _userSession.Roles = roles;
 
                 this.DialogResult = DialogResult.OK;

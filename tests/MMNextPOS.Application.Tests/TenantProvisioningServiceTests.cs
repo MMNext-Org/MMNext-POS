@@ -183,7 +183,12 @@ namespace MMNextPOS.Application.Tests
         private sealed class FakeTaxRepo : FakeRepo<Tax>, ITaxRepository { }
         private sealed class FakeLocationRepo : FakeRepo<Location>, ILocationRepository { }
         private sealed class FakeRoleRepo : FakeRepo<Role>, IRoleRepository { }
-        private sealed class FakeUserRepo : FakeRepo<User>, IUserRepository { }
+        private sealed class FakeUserRepo : FakeRepo<User>, IUserRepository
+        {
+            public Task<User?> GetByUsernameAcrossTenantsAsync(string username, CancellationToken cancellationToken = default)
+                => Task.FromResult(Items.FirstOrDefault(u =>
+                    string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase)));
+        }
         private sealed class FakeUserRoleRepo : FakeRepo<UserRole>, IUserRoleRepository { }
 
         private sealed class FakeActivationCodeRepo : FakeRepo<TenantActivationCode>, ITenantActivationCodeRepository

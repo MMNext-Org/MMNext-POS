@@ -16,7 +16,7 @@ namespace MMNextPOS.Infrastructure.Repositories
         {
             const string sql = @"SELECT * FROM LicenseInfos WHERE IsActivated = 1 AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY ActivatedDate DESC LIMIT 1";
             var result = await Connection.QueryFirstOrDefaultAsync<LicenseInfo>(
-                new CommandDefinition(sql, null, Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+                new CommandDefinition(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
             return result;
         }
 

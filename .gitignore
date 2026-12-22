@@ -52,3 +52,18 @@ DevExpress_License.txt
 build_*.txt
 winforms_build.txt
 *_output.txt
+
+# Secrets / local config / backups (QA 2026-12)
+.env.*
+!.env.example
+appsettings.Production.json
+appsettings.Local.json
+secrets.json
+credentials.json
+*.pfx
+*.pem
+*.key
+*.sql.bak
+backup*.sql
+*.db
+*.sqlite

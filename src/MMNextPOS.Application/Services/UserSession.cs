@@ -18,7 +18,7 @@ namespace MMNextPOS.Application.Services
             {
                 _currentUser = value;
                 // Tenant follows the logged-in user's company; default tenant otherwise.
-                TenantContext.CurrentTenantIdValue = value?.CompanyId ?? TenantConstants.DefaultTenantId;
+                TenantContext.CurrentTenantIdValue = value?.TenantId ?? TenantConstants.DefaultTenantId;
             }
         }
 

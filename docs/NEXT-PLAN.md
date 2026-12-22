@@ -193,11 +193,89 @@ Risks: aggregate correctness vs POS reports — reconcile totals in tests
 with the same fixture data on both sides.
 Verify: dashboard totals equal POS report totals for a seeded dataset.
 
+## Phase F — External device integration (Leo, 2026-12-22)
+
+### Current state (audited 2026-12-22)
+
+Already present:
+- `PrinterSetting` model + CRUD UI (Printers page): printer name, document
+  type routing (Receipt/Invoice/Voucher/Label/Report), paper size
+  (80mm/58mm/A4/A5), paper width, copies, characters-per-line,
+  `OpenCashDrawer`, `AutoCut`, default flag.
+- Native print engine (`Reports/Engine/`): GDI+ `PrintDocument`,
+  preview/print dialogs, thermal voucher/receipt templates, Code128
+  barcode labels, dependency-free PDF export.
+- Barcode scanner as keyboard wedge: NewSale/LiveSale search box +
+  Enter → `GetByBarcodeAsync` exact match, duplicate scan increments qty.
+
+Gaps:
+- Print path does **not** consume `PrinterSetting` yet: no automatic
+  routing to the configured printer, `OpenCashDrawer`/`AutoCut` flags are
+  stored but never sent to hardware.
+- No raw ESC/POS output (USB/LAN/Bluetooth thermal), no serial/USB-HID
+  scanner mode, no QR scanner handling beyond wedge text, no cash-drawer
+  kick command, no customer display, no weighing-scale serial reader.
+- No device settings UI beyond printer CRUD: no test print, no device
+  discovery/status, no per-device connection settings.
+
+### Design
+
+1. **Device abstraction** (`Application/Devices/`): `IReceiptPrinter`,
+   `ILabelPrinter`, `ICashDrawer`, `IBarcodeScanner`, `ICustomerDisplay`,
+   `IWeighingScale` — each with a no-op/null implementation so the POS
+   runs with zero devices attached. Transport seam: Windows spooler
+   (GDI+, existing), raw ESC/POS over USB (WinUSB/spooler raw), LAN
+   (TCP 9100), Bluetooth SPP (virtual COM). One ESC/POS command builder
+   (init, text with Myanmar raster fallback, barcode/QR, cut, drawer
+   kick `ESC p`) shared by all transports; unit-test the byte stream.
+2. **Printers**: thermal receipt 80mm/58mm (ESC/POS or spooler),
+   A4/A5 invoice/voucher (spooler, existing engine), barcode label
+   printer (label sheet + ESC/POS/TSPL later if a shop needs it).
+   Receipt flow: sale saved → route by `PrinterSetting.DocumentType` →
+   print copies → auto-cut → drawer kick if enabled. Print failure never
+   rolls back a sale; queue + reprint button instead.
+3. **Scanners**: keyboard wedge (existing, keep), serial/USB-HID mode
+   with prefix/suffix config, QR scanner (same text path; QR payloads
+   for payment/member codes parsed by prefix). Global scan capture on
+   sale screens so focus loss does not eat scans.
+4. **Cash drawer**: printer kick (RJ11 via thermal printer) first;
+   direct USB/serial drawer later. Kick only on cash sale / manual
+   button with permission + audit log entry.
+5. **Customer display**: second-screen window (amount/change, Myanmar)
+   first — free and hardware-agnostic; VFD pole display (serial ESC/POS
+   display commands) as an option.
+6. **Weighing scale**: serial reader (common protocols: continuous
+   weight string), stable-weight detection, weight → qty for weighed
+   products with price-per-kg. Manual weight entry always available.
+7. **Device settings UI**: Devices page — per device type: connection
+   (spooler printer picker from installed printers / LAN IP:port / COM
+   port + baud / Bluetooth), paper size, characters-per-line, auto-cut
+   on/off, drawer kick on/off, copies, **Test print / Test scan / Test
+   drawer** buttons, status indicator. Settings stored per device
+   (local, not synced — hardware differs per branch), tenant-scoped
+   defaults via `PrinterSetting`.
+
+Risks: Myanmar text on thermal printers (most ESC/POS fonts lack
+Myanmar shaping → render receipt lines as raster image when Myanmar is
+present, text mode otherwise); cheap LAN/Bluetooth printers dropping
+connections (retry + spool queue); scale protocol variety (start with
+the two most common, config-driven parser).
+Verify: ESC/POS byte-stream unit tests; test print on real 80mm + 58mm
+hardware with Myanmar receipt; drawer kicks only on cash; scan-to-cart
+with wedge + serial scanner; scale weight lands in qty; POS fully
+usable with all devices unplugged.
+
+Order: F1 print routing consuming `PrinterSetting` + test print →
+F2 ESC/POS thermal + drawer kick → F3 scanner modes → F4 customer
+display window → F5 scale. Each step its own PR; hardware verification
+by Leo on real devices before calling it done.
+
 ---
 
 ## Order of execution
 
 A (merge/test) → B1–B3 scaffold (design + D1 + ingest API, local only) →
-C5 per-location stock → B4–B6 wiring → C1–C4 → D → E.
+C5 per-location stock → F1–F2 devices (print routing, thermal, drawer) →
+B4–B6 wiring → C1–C4 → D → E → F3–F5.
 Each phase lands as its own PR with tests; nothing deploys or merges
 without Leo's go-ahead where noted.

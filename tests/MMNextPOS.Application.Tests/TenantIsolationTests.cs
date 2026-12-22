@@ -29,10 +29,10 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
-        public void UserSession_LoginSetsTenantFromCompany_LogoutResets()
+        public void UserSession_LoginSetsTenantFromUserTenantId_LogoutResets()
         {
             var session = new UserSession();
-            session.CurrentUser = new User { Id = 7, CompanyId = 42 };
+            session.CurrentUser = new User { Id = 7, TenantId = 42, CompanyId = 99 };
             Assert.Equal(42, TenantContext.CurrentTenantIdValue);
 
             session.Clear();
@@ -40,7 +40,7 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
-        public void UserSession_UserWithoutCompany_UsesDefaultTenant()
+        public void UserSession_DefaultTenantUser_UsesDefaultTenant()
         {
             var session = new UserSession();
             session.CurrentUser = new User { Id = 7, CompanyId = null };

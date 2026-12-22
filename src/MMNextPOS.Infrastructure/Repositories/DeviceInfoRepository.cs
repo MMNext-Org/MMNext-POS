@@ -25,7 +25,7 @@ namespace MMNextPOS.Infrastructure.Repositories
         {
             const string sql = "SELECT COUNT(*) FROM DeviceInfos WHERE IsActive = 1 AND IsDeleted = 0 AND TenantId = @TenantId";
             return await Connection.ExecuteScalarAsync<int>(
-                new CommandDefinition(sql, null, Transaction, cancellationToken: cancellationToken))
+                new CommandDefinition(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction, cancellationToken: cancellationToken))
                 .ConfigureAwait(false);
         }
     }

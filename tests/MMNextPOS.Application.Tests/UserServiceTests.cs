@@ -38,8 +38,8 @@ namespace MMNextPOS.Application.Tests
         {
             // Arrange
             var user = CreateUser("admin", "Admin@123");
-            _userRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                         .ReturnsAsync(new List<User> { user });
+            _userRepoMock.Setup(r => r.GetByUsernameAcrossTenantsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(user);
 
             var service = CreateService();
 
@@ -57,8 +57,8 @@ namespace MMNextPOS.Application.Tests
         {
             // Arrange
             var user = CreateUser("Admin", "password123");
-            _userRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                         .ReturnsAsync(new List<User> { user });
+            _userRepoMock.Setup(r => r.GetByUsernameAcrossTenantsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(user);
 
             var service = CreateService();
 
@@ -75,8 +75,8 @@ namespace MMNextPOS.Application.Tests
         {
             // Arrange
             var user = CreateUser("admin", "correct-password");
-            _userRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                         .ReturnsAsync(new List<User> { user });
+            _userRepoMock.Setup(r => r.GetByUsernameAcrossTenantsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(user);
 
             var service = CreateService();
 
@@ -93,8 +93,8 @@ namespace MMNextPOS.Application.Tests
         {
             // Arrange
             var user = CreateUser("admin", "Admin@123", isActive: false);
-            _userRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                         .ReturnsAsync(new List<User> { user });
+            _userRepoMock.Setup(r => r.GetByUsernameAcrossTenantsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(user);
 
             var service = CreateService();
 
@@ -109,8 +109,8 @@ namespace MMNextPOS.Application.Tests
         public async Task AuthenticateAsync_UnknownUser_ReturnsNull()
         {
             // Arrange
-            _userRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-                         .ReturnsAsync(new List<User>());
+            _userRepoMock.Setup(r => r.GetByUsernameAcrossTenantsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync((User?)null);
 
             var service = CreateService();
 
@@ -132,7 +132,7 @@ namespace MMNextPOS.Application.Tests
 
             // Assert
             Assert.Null(result);
-            _userRepoMock.Verify(r => r.GetAllAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _userRepoMock.Verify(r => r.GetByUsernameAcrossTenantsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

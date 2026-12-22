@@ -49,9 +49,10 @@ namespace MMNextPOS.Application.Services
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
                 return null;
 
-            var users = await _repo.GetAllAsync(cancellationToken);
-            var user = users.FirstOrDefault(u =>
-                string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase));
+            // Pre-tenant lookup: the tenant-filtered GetAllAsync can only
+            // see the default tenant, so provisioned tenant admins could
+            // never log in (QA C2).
+            var user = await _repo.GetByUsernameAcrossTenantsAsync(username, cancellationToken);
 
             if (user == null || !user.IsActive)
                 return null;
@@ -70,6 +71,9 @@ namespace MMNextPOS.Application.Services
 
             if (!passwordValid)
                 return null;
+
+            // Tenant context follows the authenticated user from here on.
+            TenantContext.CurrentTenantIdValue = user.TenantId;
 
             // Update last login timestamp
             user.LastLoginAt = DateTime.UtcNow;

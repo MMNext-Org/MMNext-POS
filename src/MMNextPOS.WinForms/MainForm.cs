@@ -525,7 +525,9 @@ namespace MMNextPOS.WinForms
                 AddNavigationPage("Backups", _backupsListPage);
                 AddNavigationPage("Data Migrations", _migrationsListPage);
                 AddNavigationPage("DB Connection Test", _connectionTestPage);
-                AddNavigationPage("Super Admin", _superAdminForm);
+                // Platform-operator page: only the default tenant's admin.
+                if (_userSession.CurrentUser?.TenantId == TenantConstants.DefaultTenantId)
+                    AddNavigationPage("Super Admin", _superAdminForm);
             }
 
             // ============ REPORTS ============

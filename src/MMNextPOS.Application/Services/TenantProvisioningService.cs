@@ -109,6 +109,7 @@ namespace MMNextPOS.Application.Services
         public async Task<TenantProvisioningResult> ProvisionAsync(
             TenantProvisioningRequest request, CancellationToken cancellationToken = default)
         {
+            EnsurePlatformTenant();
             ArgumentNullException.ThrowIfNull(request);
             var companyCode = Require(request.CompanyCode, nameof(request.CompanyCode)).ToUpperInvariant();
             var companyName = Require(request.CompanyName, nameof(request.CompanyName));
@@ -243,11 +244,27 @@ namespace MMNextPOS.Application.Services
 
         public Task<IReadOnlyList<Company>> ListTenantsAsync(
             CancellationToken cancellationToken = default)
-            => _companies.GetAllTenantsAsync(cancellationToken);
+        {
+            EnsurePlatformTenant();
+            return _companies.GetAllTenantsAsync(cancellationToken);
+        }
+
+        /// <summary>
+        /// Cross-tenant operations are platform-operator only: the caller
+        /// must be in the default (platform) tenant. A provisioned tenant's
+        /// own Admin must never list/provision other tenants (QA C1).
+        /// </summary>
+        private static void EnsurePlatformTenant()
+        {
+            if (TenantContext.CurrentTenantIdValue != TenantConstants.DefaultTenantId)
+                throw new UnauthorizedAccessException(
+                    "Super-admin operations are only available to the platform tenant.");
+        }
 
         public async Task<TenantActivationCodeIssue> IssueActivationCodeAsync(
             int tenantId, CancellationToken cancellationToken = default)
         {
+            EnsurePlatformTenant();
             var tenants = await _companies.GetAllTenantsAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (tenants.All(t => t.Id != tenantId))
