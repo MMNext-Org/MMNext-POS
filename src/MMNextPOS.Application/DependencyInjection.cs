@@ -223,6 +223,30 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.ISuperAdminService, Services.SuperAdminService>();
             services.AddScoped<Services.ITurnstileVerificationService, Services.CloudflareTurnstileVerificationService>();
 
+            // DI audit fix: services/repositories with implementations that were
+            // consumed (constructor injection / GetRequiredService) but never
+            // registered, causing startup "No service for type ..." crashes
+            // (first hit: IReportMenusService in ReportMenuInitializer).
+            services.AddScoped<IDeviceInfoRepository, DeviceInfoRepository>();
+            services.AddScoped<IExpenseRepository, ExpenseRepository>();
+            services.AddScoped<IExpenseTypeRepository, ExpenseTypeRepository>();
+            services.AddScoped<ILinkedStockRepository, LinkedStockRepository>();
+            services.AddScoped<IRegistrationRepository, RegistrationRepository>();
+            services.AddScoped<ISalePriceHistoryRepository, SalePriceHistoryRepository>();
+            services.AddScoped<Services.IReportMenusService, Services.ReportMenusService>();
+            services.AddScoped<Services.IMainNavigationService, Services.MainNavigationService>();
+            services.AddScoped<Services.IExpenseService, Services.ExpenseService>();
+            services.AddScoped<Services.IExpenseTypeService, Services.ExpenseTypeService>();
+            services.AddScoped<Services.IExpenseSummaryService, Services.ExpenseSummaryService>();
+            services.AddScoped<Services.IAppInfoService, Services.AppInfoService>();
+            services.AddScoped<Services.IDeviceRequestService, Services.DeviceRequestService>();
+            services.AddScoped<Services.IMobileClientService, Services.MobileClientService>();
+            services.AddScoped<Services.IPcClientService, Services.PcClientService>();
+            services.AddScoped<Services.IPCUpdateService, Services.PCUpdateService>();
+            services.AddScoped<Services.IIssueHeaderService, Services.IssueHeaderService>();
+            services.AddScoped<Services.IPurchaseReportService, Services.PurchaseReportService>();
+            services.AddScoped<Services.ISalesReportService, Services.SalesReportService>();
+
             return services;
         }
     }
