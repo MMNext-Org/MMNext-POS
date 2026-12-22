@@ -1,5 +1,10 @@
 # DevExpress Editors → Native WinForms Migration
 
+**Status: complete (2026-12).** All editors, grids, shell, chart and
+reports run on native controls; the DevExpress package reference and
+local NuGet feed were removed and DX1001 no longer occurs. The mapping
+below is kept as the record of how each control was replaced.
+
 Goal: completely free UI — no DevExpress license. This chunk covers
 `DevExpress.XtraEditors` only (grid/report/bar chunks are separate).
 Wrapper controls live in `src/MMNextPOS.WinForms/NativeEditors.cs`

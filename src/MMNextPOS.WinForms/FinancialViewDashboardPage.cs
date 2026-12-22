@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -24,18 +23,18 @@ namespace MMNextPOS.WinForms
         private readonly ICustomerService _customerService;
         private readonly ISupplierService _supplierService;
 
-        private SimpleButton _refreshButton = null!;
-        private DateEdit _fromDateEdit = null!;
-        private DateEdit _toDateEdit = null!;
+        private NativeButton _refreshButton = null!;
+        private NativeDateEdit _fromDateEdit = null!;
+        private NativeDateEdit _toDateEdit = null!;
 
-        private LabelControl _revenueValue = null!;
-        private LabelControl _cogsValue = null!;
-        private LabelControl _expenseValue = null!;
-        private LabelControl _netProfitValue = null!;
-        private LabelControl _receivableValue = null!;
-        private LabelControl _payableValue = null!;
+        private NativeLabel _revenueValue = null!;
+        private NativeLabel _cogsValue = null!;
+        private NativeLabel _expenseValue = null!;
+        private NativeLabel _netProfitValue = null!;
+        private NativeLabel _receivableValue = null!;
+        private NativeLabel _payableValue = null!;
 
-        private PanelControl _monthlyChartPanel = null!;
+        private NativePanel _monthlyChartPanel = null!;
         private DataGridView _monthlyGrid = null!;
         private DataGridView _receivablesGrid = null!;
         private DataGridView _payablesGrid = null!;
@@ -90,57 +89,57 @@ namespace MMNextPOS.WinForms
 
         private void BuildToolbar(TableLayoutPanel root)
         {
-            var panel = new PanelControl
+            var panel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            panel.Controls.Add(new LabelControl
+            panel.Controls.Add(new NativeLabel
             {
                 Text = "Financial View Dashboard",
                 Font = new Font("Segoe UI", 16, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0, 122, 204),
                 Location = new Point(0, 12),
                 Size = new Size(420, 28),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             });
 
-            panel.Controls.Add(new LabelControl
+            panel.Controls.Add(new NativeLabel
             {
                 Text = "From:",
                 Location = new Point(430, 15),
                 Size = new Size(38, 22),
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } }
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             });
-            _fromDateEdit = new DateEdit
+            _fromDateEdit = new NativeDateEdit
             {
                 Location = new Point(473, 12),
                 Width = 130,
-                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = DevExpress.Utils.FormatType.DateTime } }
+                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _fromDateEdit.EditValue = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-11);
             panel.Controls.Add(_fromDateEdit);
 
-            panel.Controls.Add(new LabelControl
+            panel.Controls.Add(new NativeLabel
             {
                 Text = "To:",
                 Location = new Point(610, 15),
                 Size = new Size(28, 22),
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } }
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             });
-            _toDateEdit = new DateEdit
+            _toDateEdit = new NativeDateEdit
             {
                 Location = new Point(643, 12),
                 Width = 130,
-                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = DevExpress.Utils.FormatType.DateTime } }
+                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _toDateEdit.EditValue = DateTime.Today;
             panel.Controls.Add(_toDateEdit);
 
-            _refreshButton = new SimpleButton
+            _refreshButton = new NativeButton
             {
                 Text = "Refresh",
                 Location = new Point(785, 10),
@@ -152,25 +151,25 @@ namespace MMNextPOS.WinForms
             root.Controls.Add(panel, 0, 0);
         }
 
-        private PanelControl CreateKpiCard(string title, Color accent, out LabelControl valueLabel)
+        private NativePanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel)
         {
-            var card = new PanelControl
+            var card = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 Appearance = { BackColor = Color.White }
             };
 
-            var accentBar = new PanelControl
+            var accentBar = new NativePanel
             {
                 Dock = DockStyle.Left,
                 Width = 6,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 Appearance = { BackColor = accent }
             };
             card.Controls.Add(accentBar);
 
-            var titleLabel = new LabelControl
+            var titleLabel = new NativeLabel
             {
                 Text = title,
                 Font = new Font("Segoe UI", 10),
@@ -178,18 +177,18 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 24,
                 Padding = new Padding(12, 8, 12, 0),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             card.Controls.Add(titleLabel);
 
-            valueLabel = new LabelControl
+            valueLabel = new NativeLabel
             {
                 Text = "-",
                 Font = new Font("Segoe UI", 17, FontStyle.Bold),
                 ForeColor = accent,
                 Dock = DockStyle.Fill,
                 Padding = new Padding(12, 0, 12, 8),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             card.Controls.Add(valueLabel);
 
@@ -221,21 +220,21 @@ namespace MMNextPOS.WinForms
 
         private void BuildChartRow(TableLayoutPanel root)
         {
-            _monthlyChartPanel = new PanelControl
+            _monthlyChartPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 Padding = new Padding(0, 4, 0, 4)
             };
-            _monthlyChartPanel.Controls.Add(new LabelControl
+            _monthlyChartPanel.Controls.Add(new NativeLabel
             {
                 Text = "Monthly Income vs Expense",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
                 Location = new Point(4, 2),
                 Size = new Size(400, 22),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             });
-            _monthlyChartPanel.Controls.Add(new LabelControl
+            _monthlyChartPanel.Controls.Add(new NativeLabel
             {
                 Name = "chartLegendIncome",
                 Text = "■ Income",
@@ -243,9 +242,9 @@ namespace MMNextPOS.WinForms
                 ForeColor = Color.FromArgb(0, 122, 204),
                 Location = new Point(430, 4),
                 Size = new Size(70, 18),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             });
-            _monthlyChartPanel.Controls.Add(new LabelControl
+            _monthlyChartPanel.Controls.Add(new NativeLabel
             {
                 Name = "chartLegendExpense",
                 Text = "■ Expense",
@@ -253,7 +252,7 @@ namespace MMNextPOS.WinForms
                 ForeColor = Color.FromArgb(220, 53, 69),
                 Location = new Point(505, 4),
                 Size = new Size(70, 18),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             });
 
             root.Controls.Add(_monthlyChartPanel, 0, 2);
@@ -261,22 +260,22 @@ namespace MMNextPOS.WinForms
 
         private static DataGridView CreateGrid() => NativeGridHelper.CreateListGrid();
 
-        private PanelControl CreateGridPanel(string title, out DataGridView grid)
+        private NativePanel CreateGridPanel(string title, out DataGridView grid)
         {
-            var panel = new PanelControl
+            var panel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            var titleLabel = new LabelControl
+            var titleLabel = new NativeLabel
             {
                 Text = title,
                 Font = new Font("Segoe UI", 11, FontStyle.Bold),
                 Dock = DockStyle.Top,
                 Height = 24,
                 Padding = new Padding(4, 2, 4, 0),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             panel.Controls.Add(titleLabel);
 
@@ -430,11 +429,11 @@ namespace MMNextPOS.WinForms
             var rows = monthlyRows.Cast<dynamic>().ToList();
             if (rows.Count == 0)
             {
-                _monthlyChartPanel.Controls.Add(new LabelControl
+                _monthlyChartPanel.Controls.Add(new NativeLabel
                 {
                     Text = "No financial data in the selected range.",
                     Location = new Point(20, 40),
-                    AutoSizeMode = LabelAutoSizeMode.None,
+                    AutoSizeMode = NativeLabelAutoSizeMode.None,
                     Size = new Size(400, 20)
                 });
                 _monthlyChartPanel.ResumeLayout();
@@ -461,32 +460,32 @@ namespace MMNextPOS.WinForms
                 float x = 12f + (i * (groupWidth + groupGap));
 
                 float incomeHeight = (float)(income / max) * chartHeight;
-                var incomeBar = new PanelControl
+                var incomeBar = new NativePanel
                 {
                     Location = new Point((int)x, (int)(chartTop + (chartHeight - incomeHeight))),
                     Size = new Size((int)barWidth, Math.Max(2, (int)incomeHeight)),
-                    BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                    BorderStyle = BorderStyle.None,
                     Appearance = { BackColor = Color.FromArgb(0, 122, 204) }
                 };
                 _monthlyChartPanel.Controls.Add(incomeBar);
 
                 float expenseHeight = (float)(expense / max) * chartHeight;
-                var expenseBar = new PanelControl
+                var expenseBar = new NativePanel
                 {
                     Location = new Point((int)(x + barWidth + barGap), (int)(chartTop + (chartHeight - expenseHeight))),
                     Size = new Size((int)barWidth, Math.Max(2, (int)expenseHeight)),
-                    BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                    BorderStyle = BorderStyle.None,
                     Appearance = { BackColor = Color.FromArgb(220, 53, 69) }
                 };
                 _monthlyChartPanel.Controls.Add(expenseBar);
 
-                _monthlyChartPanel.Controls.Add(new LabelControl
+                _monthlyChartPanel.Controls.Add(new NativeLabel
                 {
                     Text = rows[i].Month,
                     Location = new Point((int)x - 6, (int)(chartTop + chartHeight + 4)),
                     Size = new Size((int)groupWidth + 12, 16),
-                    AutoSizeMode = LabelAutoSizeMode.None,
-                    Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Center } }
+                    AutoSizeMode = NativeLabelAutoSizeMode.None,
+                    Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center } }
                 });
             }
 

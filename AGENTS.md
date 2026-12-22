@@ -1,6 +1,6 @@
 # AGENTS.md — MMNext POS
 
-.NET 8 WinForms POS (DevExpress), Domain → Infrastructure → Application → WinForms. MySQL via Dapper; xUnit + Testcontainers. Single solution: `MMNextPOS.slnx`.
+.NET 8 WinForms POS (native WinForms controls, no DevExpress), Domain → Infrastructure → Application → WinForms. MySQL via Dapper; xUnit + Testcontainers. Single solution: `MMNextPOS.slnx`.
 
 ## Developer commands (repo root) — order matters
 
@@ -20,8 +20,7 @@ CI order is restore → build → `format --verify-no-changes` → test. The for
 - .NET 8 SDK only. `net8.0` everywhere; WinForms is `net8.0-windows`. `Nullable=enable`, `ImplicitUsings=enable`, `TreatWarningsAsErrors=true`.
 - **Toolchain gap on this machine:** only .NET 10 and .NET 11 RC runtimes/SDKs are installed — no .NET 8 runtime. Builds compile (target net8.0) but `dotnet test` fails with "You must install or update .NET to run this application" (missing `Microsoft.NETCore.App 8.0.0`). Install the .NET 8 runtime before running tests locally.
 - `.editorconfig` sets `end_of_line = crlf`. An edit leaving bare LF in a `.cs` file fails the format gate with `ENDOFLINE`. Run `dotnet format MMNextPOS.slnx` to auto-fix, then re-verify. Markdown is LF and not covered by the gate.
-- `DX1000` (DevExpress eval-license warning) is exempt (`<WarningsNotAsErrors>DX1000</WarningsNotAsErrors>`); not a build failure. CI writes `%APPDATA%\DevExpress\DevExpress_License.txt` = `evaluation` and passes `-p:DevExpressLicenseKey=evaluation`.
-- DevExpress license: `DevExpress_License.txt` is gitignored and must never be committed (it was removed from tracking in 2026-12; rotate any key that was ever tracked). A clean checkout needs a local license file or `%APPDATA%\DevExpress\DevExpress_License.txt`, otherwise the WinForms build fails with `DX1001`. Long-term plan is migrating the WinForms layer off DevExpress to free/native controls.
+- DevExpress migration is complete (2026-12): no DevExpress package, license file, or local NuGet feed is needed to build. `DevExpress_License.txt` stays gitignored and must never be committed (rotate any key that was ever tracked). Native replacements live in `NativeEditors.cs` / `NativeGridHelper.cs` / `Reports/Engine/`.
 - Finished plans/prompts/sprint docs live in `docs/archive/`; current docs in `docs/` (parity matrix in `docs/parity/`). Build/test log dumps (`build_*.txt`, `*_output.txt`) are gitignored — never commit them.
 
 ## Architecture rules

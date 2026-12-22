@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -21,9 +20,9 @@ namespace MMNextPOS.WinForms
     public partial class SalesListPage : ListPage<Sale, ISalesService>
     {
         private readonly ISaleTempService _saleTempService;
-        private SimpleButton _resumeDraftButton = null!;
-        private SimpleButton _voidSaleButton = null!;
-        private SimpleButton _printReceiptButton = null!;
+        private NativeButton _resumeDraftButton = null!;
+        private NativeButton _voidSaleButton = null!;
+        private NativeButton _printReceiptButton = null!;
 
         public SalesListPage(
             ISalesService service,
@@ -72,14 +71,14 @@ namespace MMNextPOS.WinForms
         {
             var sales = await _service.GetAllAsync();
 
-            // Apply date from filter. _filterDateFrom is null when the DateEdit shows
+            // Apply date from filter. _filterDateFrom is null when the NativeDateEdit shows
             // NullDate (DateTime.MinValue / no date picked), so no filter is applied.
             if (_filterDateFrom.HasValue)
             {
                 sales = sales.Where(s => s.SaleDate >= _filterDateFrom.Value).ToList();
             }
 
-            // Apply date to filter. _filterDateTo is null when the DateEdit shows
+            // Apply date to filter. _filterDateTo is null when the NativeDateEdit shows
             // NullDate (DateTime.MinValue / no date picked), so no filter is applied.
             if (_filterDateTo.HasValue)
             {
@@ -305,7 +304,7 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private DevExpress.Utils.Svg.SvgImage? GetResumeDraftIcon()
+        private System.Drawing.Image? GetResumeDraftIcon()
         {
             return null;
         }
@@ -367,13 +366,13 @@ namespace MMNextPOS.WinForms
     /// <summary>
     /// Dialog for selecting a draft to resume.
     /// </summary>
-    public class DraftSelectorForm : XtraForm
+    public class DraftSelectorForm : Form
     {
         public SaleTemp? SelectedDraft { get; private set; }
 
         private readonly DataGridView _grid = NativeGridHelper.CreateListGrid();
-        private readonly SimpleButton _okButton = new();
-        private readonly SimpleButton _cancelButton = new();
+        private readonly NativeButton _okButton = new();
+        private readonly NativeButton _cancelButton = new();
 
         public DraftSelectorForm(IEnumerable<SaleTemp> drafts)
         {
@@ -404,7 +403,7 @@ namespace MMNextPOS.WinForms
             _grid.DataSource = new SortableBindingList<SaleTemp>(drafts);
             _grid.DoubleClick += (s, e) => { if (_grid.CurrentRow != null) AcceptSelection(); };
 
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             _okButton.Text = "Resume";
             _okButton.Location = new Point(10, 10);
             _okButton.Width = 100;

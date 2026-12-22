@@ -3,10 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Base;
 using MMNextPOS.Application.Services;
 
 namespace MMNextPOS.WinForms.Services
@@ -17,7 +13,7 @@ namespace MMNextPOS.WinForms.Services
     /// active language is Myanmar. Original English text and fonts are remembered
     /// per-control so a form can be restored when switching back to English.
     ///
-    /// Also localizes grid column captions (DevExpress and native DataGridView)
+    /// Also localizes DataGridView column captions
     /// and editor NullText prompts.
     ///
     /// Call <see cref="Initialize"/> once at startup (Program.cs) with the DI-resolved
@@ -36,10 +32,7 @@ namespace MMNextPOS.WinForms.Services
         // ConditionalWeakTable – remembers originals without leaking disposed controls.
         private static readonly ConditionalWeakTable<Control, ControlState> _state = new();
 
-        // Grid columns are Components, not Controls, so they need their own store.
-        private static readonly ConditionalWeakTable<GridColumn, ControlState> _columnState = new();
-
-        // Native DataGridView columns (ListPage + migrated grids) likewise.
+        // DataGridView columns are Components, not Controls, so they need their own store.
         private static readonly ConditionalWeakTable<DataGridViewColumn, ControlState> _nativeColumnState = new();
 
         // Small font cache so repeated localization runs don't allocate a new Font per control.
@@ -81,10 +74,6 @@ namespace MMNextPOS.WinForms.Services
             foreach (Control child in parent.Controls)
             {
                 LocalizeControl(child, myanmar, isForm: false);
-                if (child is GridControl grid)
-                {
-                    LocalizeGridColumns(grid, myanmar);
-                }
                 if (child is DataGridView nativeGrid)
                 {
                     LocalizeNativeGridColumns(nativeGrid, myanmar);
@@ -92,28 +81,6 @@ namespace MMNextPOS.WinForms.Services
                 if (child.HasChildren)
                 {
                     WalkControls(child, myanmar);
-                }
-            }
-        }
-
-        private static void LocalizeGridColumns(GridControl grid, bool myanmar)
-        {
-            foreach (ColumnView view in grid.Views)
-            {
-                foreach (GridColumn column in view.Columns)
-                {
-                    if (myanmar)
-                    {
-                        var state = _columnState.GetValue(column, c => new ControlState { Text = c.Caption });
-                        if (TryTranslate(state.Text, out var translated))
-                        {
-                            column.Caption = translated;
-                        }
-                    }
-                    else if (_columnState.TryGetValue(column, out var state))
-                    {
-                        column.Caption = state.Text;
-                    }
                 }
             }
         }
@@ -144,10 +111,7 @@ namespace MMNextPOS.WinForms.Services
                 var state = _state.GetValue(control, c =>
                 {
                     var s = new ControlState { Text = c.Text, Font = c.Font };
-                    if (c is BaseEdit edit && edit.Properties != null)
-                    {
-                        s.NullText = edit.Properties.NullText;
-                    }
+                    s.NullText = GetNullText(c);
                     return s;
                 });
 
@@ -156,11 +120,10 @@ namespace MMNextPOS.WinForms.Services
                     control.Text = translated;
                 }
 
-                if (control is BaseEdit baseEdit && baseEdit.Properties != null &&
-                    !string.IsNullOrEmpty(state.NullText) &&
+                if (!string.IsNullOrEmpty(state.NullText) &&
                     TryTranslate(state.NullText!, out var translatedPrompt))
                 {
-                    baseEdit.Properties.NullText = translatedPrompt;
+                    SetNullText(control, translatedPrompt);
                 }
 
                 if (state.Font != null && !isForm)
@@ -171,14 +134,37 @@ namespace MMNextPOS.WinForms.Services
             else if (_state.TryGetValue(control, out var state))
             {
                 control.Text = state.Text;
-                if (control is BaseEdit baseEdit && baseEdit.Properties != null && state.NullText != null)
+                if (state.NullText != null)
                 {
-                    baseEdit.Properties.NullText = state.NullText;
+                    SetNullText(control, state.NullText);
                 }
                 if (state.Font != null)
                 {
                     control.Font = state.Font;
                 }
+            }
+        }
+
+        /// <summary>Placeholder (NullText) of a native editor, if it has one.</summary>
+        private static string? GetNullText(Control control) => control switch
+        {
+            NativeTextEdit edit => edit.Properties.NullText,
+            NativeMemoEdit edit => edit.Properties.NullText,
+            NativeLookUpEdit edit => edit.Properties.NullText,
+            NativeComboBoxEdit edit => edit.Properties.NullText,
+            NativeDateEdit edit => edit.Properties.NullText,
+            _ => null
+        };
+
+        private static void SetNullText(Control control, string? value)
+        {
+            switch (control)
+            {
+                case NativeTextEdit edit: edit.Properties.NullText = value; break;
+                case NativeMemoEdit edit: edit.Properties.NullText = value; break;
+                case NativeLookUpEdit edit: edit.Properties.NullText = value; break;
+                case NativeComboBoxEdit edit: edit.Properties.NullText = value; break;
+                case NativeDateEdit edit: edit.Properties.NullText = value; break;
             }
         }
 

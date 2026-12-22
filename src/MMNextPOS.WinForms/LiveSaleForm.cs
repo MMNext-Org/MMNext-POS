@@ -7,12 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraEditors.Repository;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
@@ -35,15 +29,14 @@ namespace MMNextPOS.WinForms
         private readonly ICompanyService _companyService;
 
         // UI Controls
-        private LookUpEdit _customerLookup = null!;
-        private DevExpress.XtraGrid.GridControl _detailsGrid = null!;
-        private GridView _detailsView = null!;
-        private LabelControl _totalLabel = null!;
+        private NativeLookUpEdit _customerLookup = null!;
+        private DataGridView _detailsGrid = null!;
+        private NativeLabel _totalLabel = null!;
         private BindingList<SaleDetailViewModel> _lineItems = new();
-        private DevExpress.XtraEditors.ComboBoxEdit _paymentMethodCombo = null!;
-        private SimpleButton _printButton = null!;
-        private LookUpEdit _productLookup = null!;
-        private ProgressBarControl _progressBar = null!;
+        private NativeComboBoxEdit _paymentMethodCombo = null!;
+        private NativeButton _printButton = null!;
+        private NativeLookUpEdit _productLookup = null!;
+        private NativeProgressBar _progressBar = null!;
 
         // Cache for products
         private List<Product> _allProducts = new();
@@ -113,10 +106,10 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
 
             // Header panel (Customer + Payment method + Product search)
-            var headerPanel = new PanelControl
+            var headerPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
             var headerLayout = new TableLayoutPanel
@@ -133,14 +126,14 @@ namespace MMNextPOS.WinForms
             headerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));         // Row 0
             headerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));         // Row 1
 
-            var customerLabel = new LabelControl
+            var customerLabel = new NativeLabel
             {
                 Text = "Customer:",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near } }
             };
-            _customerLookup = new LookUpEdit
+            _customerLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -148,35 +141,35 @@ namespace MMNextPOS.WinForms
                     DisplayMember = "Name",
                     ValueMember = "Id",
                     NullText = "Select customer...",
-                    SearchMode = SearchMode.AutoFilter,
+                    SearchMode = NativeSearchMode.AutoFilter,
                     AutoSearchColumnIndex = 0
                 }
             };
-            _customerLookup.Properties.Columns.Add(new LookUpColumnInfo("Name", "Name"));
-            _customerLookup.Properties.Columns.Add(new LookUpColumnInfo("Phone", "Phone"));
+            _customerLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Name", "Name"));
+            _customerLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Phone", "Phone"));
 
-            var paymentLabel = new LabelControl
+            var paymentLabel = new NativeLabel
             {
                 Text = "Payment:",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near } }
             };
-            _paymentMethodCombo = new DevExpress.XtraEditors.ComboBoxEdit
+            _paymentMethodCombo = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
             };
             _paymentMethodCombo.Properties.Items.AddRange(new[] { "Cash", "Card", "Store Credit", "Gift Card" });
             _paymentMethodCombo.Text = "Cash";
 
-            var productLabel = new LabelControl
+            var productLabel = new NativeLabel
             {
                 Text = "Product:",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near } }
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near } }
             };
-            _productLookup = new LookUpEdit
+            _productLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -184,12 +177,12 @@ namespace MMNextPOS.WinForms
                     DisplayMember = "Name",
                     ValueMember = "Id",
                     NullText = "Type product...",
-                    SearchMode = SearchMode.AutoFilter,
+                    SearchMode = NativeSearchMode.AutoFilter,
                     AutoSearchColumnIndex = 0
                 }
             };
-            _productLookup.Properties.Columns.Add(new LookUpColumnInfo("Name", "Product"));
-            _productLookup.Properties.Columns.Add(new LookUpColumnInfo("Sku", "SKU"));
+            _productLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Name", "Product"));
+            _productLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Sku", "SKU"));
             _productLookup.TextChanged += (s, e) =>
             {
                 if (_suppressSearch) return;
@@ -206,95 +199,35 @@ namespace MMNextPOS.WinForms
 
             headerPanel.Controls.Add(headerLayout);
 
-            // Details Grid
-            _detailsGrid = new DevExpress.XtraGrid.GridControl
+            // Details Grid (native DataGridView; Qty/Unit Price editable,
+            // everything else read-only, as with the old spin editors)
+            _detailsGrid = NativeGridHelper.CreateListGrid();
+            _detailsGrid.Columns.AddRange(new DataGridViewColumn[]
             {
-                Dock = DockStyle.Fill
-            };
-
-            _detailsView = new GridView(_detailsGrid)
-            {
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _detailsGrid
-            };
-
-            _detailsGrid.MainView = _detailsView;
-            _detailsGrid.ViewCollection.Add(_detailsView);
-
-            // Configure columns - read-only display
-            _detailsView.Columns.Clear();
-            _detailsView.Columns.AddRange(new[]
-            {
-                new DevExpress.XtraGrid.Columns.GridColumn
-                {
-                    FieldName = "ProductName",
-                    Caption = "Product",
-                    Width = 250,
-                    Visible = true,
-                    OptionsColumn = { ReadOnly = true }
-                },
-                new DevExpress.XtraGrid.Columns.GridColumn
-                {
-                    FieldName = "Sku",
-                    Caption = "SKU",
-                    Width = 100,
-                    Visible = true,
-                    OptionsColumn = { ReadOnly = true }
-                },
-                new DevExpress.XtraGrid.Columns.GridColumn
-                {
-                    FieldName = "Quantity",
-                    Caption = "Qty",
-                    Width = 70,
-                    Visible = true,
-                    OptionsColumn = { ReadOnly = true }
-                },
-                new DevExpress.XtraGrid.Columns.GridColumn
-                {
-                    FieldName = "UnitPrice",
-                    Caption = "Unit Price",
-                    Width = 100,
-                    Visible = true,
-                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric },
-                    OptionsColumn = { ReadOnly = true }
-                },
-                new DevExpress.XtraGrid.Columns.GridColumn
-                {
-                    FieldName = "LineTotal",
-                    Caption = "Line Total",
-                    Width = 120,
-                    Visible = true,
-                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric },
-                    OptionsColumn = { ReadOnly = true }
-                },
-                new DevExpress.XtraGrid.Columns.GridColumn
-                {
-                    FieldName = "AvailableStock",
-                    Caption = "Stock",
-                    Width = 70,
-                    Visible = true,
-                    OptionsColumn = { ReadOnly = true }
-                }
+                NativeGridHelper.TextColumn("ProductName", "Product", 250),
+                NativeGridHelper.TextColumn("Sku", "SKU", 100),
+                NativeGridHelper.TextColumn("Quantity", "Qty", 70),
+                NativeGridHelper.TextColumn("UnitPrice", "Unit Price", 100, "c2"),
+                NativeGridHelper.TextColumn("LineTotal", "Line Total", 120, "c2"),
+                NativeGridHelper.TextColumn("AvailableStock", "Stock", 70)
             });
-
-            _detailsView.CellValueChanged += DetailsView_CellValueChanged;
+            _detailsGrid.CellValueChanged += DetailsView_CellValueChanged;
             _detailsGrid.DataSource = _lineItems;
 
             // Progress bar row
-            _progressBar = new ProgressBarControl
+            _progressBar = new NativeProgressBar
             {
                 Dock = DockStyle.Fill
             };
 
             // Buttons panel
-            var buttonPanel = new PanelControl
+            var buttonPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            _printButton = new SimpleButton
+            _printButton = new NativeButton
             {
                 Text = "Print Receipt",
                 Width = 120,
@@ -303,7 +236,7 @@ namespace MMNextPOS.WinForms
             };
             _printButton.Click += async (s, e) => await PrintReceiptAsync();
 
-            var closeButton = new SimpleButton
+            var closeButton = new NativeButton
             {
                 Text = "Close",
                 Width = 100,
@@ -329,12 +262,12 @@ namespace MMNextPOS.WinForms
             // Assemble
             mainLayout.Controls.Add(headerPanel, 0, 0);
             mainLayout.Controls.Add(_detailsGrid, 0, 1);
-            mainLayout.Controls.Add(_totalLabel = new LabelControl
+            mainLayout.Controls.Add(_totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
                 Appearance = { Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Location = new Point(10, 10),
                 Size = new Size(300, 30)
             }, 0, 2);
@@ -423,7 +356,7 @@ namespace MMNextPOS.WinForms
             return Task.CompletedTask;
         }
 
-        private void DetailsView_CellValueChanged(object sender, DevExpress.XtraGrid.Views.Base.CellValueChangedEventArgs e)
+        private void DetailsView_CellValueChanged(object? sender, DataGridViewCellEventArgs e)
         {
             // Read-only form - no cell value changes allowed
             // Events handled by the original sale form
@@ -457,7 +390,7 @@ namespace MMNextPOS.WinForms
                 var receiptBytes = stream.ToArray();
                 // Show receipt in a message box (simplified for read-only form)
                 var receiptText = await GenerateReceiptTextAsync(_currentDraft.Id);
-                XtraMessageBox.Show(this, receiptText, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, receiptText, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -686,7 +619,7 @@ namespace MMNextPOS.WinForms
             if (existing != null)
             {
                 existing.Quantity++;
-                _detailsView.RefreshData();
+                _detailsGrid.Refresh();
                 UpdateTotal();
                 return;
             }

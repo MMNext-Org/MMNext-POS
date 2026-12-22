@@ -63,7 +63,7 @@ Agent သည် API key၊ connection string password၊ user data၊ database d
 
 ## အခြေခံ project context
 
-MMNextPOS သည် .NET 8 WinForms + DevExpress၊ Domain/Infrastructure/Application/Presentation layered architecture၊ Dapper/MySQL၊ xUnit နှင့် Testcontainers ကို အသုံးပြုထားပါတယ်။ Repository ရှိ `.github/AGENTS.md` နှင့် `.claude/AGENTS.md` ညွှန်ကြားချက်များကို agent profiles များက လိုက်နာရန် သတ်မှတ်ထားပါတယ်။
+MMNextPOS သည် .NET 8 WinForms (native controls, DevExpress မပါ)၊ Domain/Infrastructure/Application/Presentation layered architecture၊ Dapper/MySQL၊ xUnit နှင့် Testcontainers ကို အသုံးပြုထားပါတယ်။ Repository ရှိ `.github/AGENTS.md` နှင့် `.claude/AGENTS.md` ညွှန်ကြားချက်များကို agent profiles များက လိုက်နာရန် သတ်မှတ်ထားပါတယ်။
 
 ## တည်ဆောက်ခြင်း နှင့် လုပ်ဆောင်ခြင်း (Build & Run)
 

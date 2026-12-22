@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -17,13 +16,13 @@ namespace MMNextPOS.WinForms
         private readonly IExpenseService _expenseService;
         private readonly IServiceProvider _serviceProvider;
 
-        private LabelControl _lblPeriodFrom = null!;
-        private LabelControl _lblPeriodTo = null!;
-        private DateEdit _dateFromEdit = null!;
-        private DateEdit _dateToEdit = null!;
-        private SimpleButton _btnGenerate = null!;
+        private NativeLabel _lblPeriodFrom = null!;
+        private NativeLabel _lblPeriodTo = null!;
+        private NativeDateEdit _dateFromEdit = null!;
+        private NativeDateEdit _dateToEdit = null!;
+        private NativeButton _btnGenerate = null!;
         private DataGridView _grid = null!;
-        private LabelControl _lblTotal = null!;
+        private NativeLabel _lblTotal = null!;
 
         public ExpenseMonthlySummaryForm(IExpenseService expenseService, IServiceProvider serviceProvider)
         {
@@ -57,7 +56,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30)); // Total
 
             // Period selector
-            var periodPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var periodPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             var periodLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -70,10 +69,10 @@ namespace MMNextPOS.WinForms
             periodLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
             periodLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
 
-            _lblPeriodFrom = new LabelControl { Text = "From:", AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Fill };
-            _dateFromEdit = new DateEdit { Dock = DockStyle.Fill };
-            _lblPeriodTo = new LabelControl { Text = "To:", AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Fill };
-            _dateToEdit = new DateEdit { Dock = DockStyle.Fill };
+            _lblPeriodFrom = new NativeLabel { Text = "From:", AutoSizeMode = NativeLabelAutoSizeMode.None, Dock = DockStyle.Fill };
+            _dateFromEdit = new NativeDateEdit { Dock = DockStyle.Fill };
+            _lblPeriodTo = new NativeLabel { Text = "To:", AutoSizeMode = NativeLabelAutoSizeMode.None, Dock = DockStyle.Fill };
+            _dateToEdit = new NativeDateEdit { Dock = DockStyle.Fill };
 
             periodLayout.Controls.Add(_lblPeriodFrom, 0, 0);
             periodLayout.Controls.Add(_dateFromEdit, 1, 0);
@@ -83,7 +82,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(periodPanel, 0, 0);
 
             // Buttons
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             var buttonLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -95,9 +94,9 @@ namespace MMNextPOS.WinForms
             buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
             buttonLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
 
-            _btnGenerate = new SimpleButton { Text = "Generate", Dock = DockStyle.Fill };
+            _btnGenerate = new NativeButton { Text = "Generate", Dock = DockStyle.Fill };
             _btnGenerate.Click += async (s, e) => await RunAsync(_ => GenerateSummaryAsync(CancellationToken));
-            var btnClose = new SimpleButton { Text = "Close", Dock = DockStyle.Fill };
+            var btnClose = new NativeButton { Text = "Close", Dock = DockStyle.Fill };
             btnClose.Click += (s, e) => this.Close();
 
             buttonLayout.Controls.Add(_btnGenerate, 0, 0);
@@ -113,13 +112,13 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_grid, 0, 2);
 
             // Total
-            _lblTotal = new LabelControl
+            _lblTotal = new NativeLabel
             {
                 Dock = DockStyle.Fill,
                 Text = "Total: $0.00",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Font = new System.Drawing.Font("Segoe UI", 12, FontStyle.Bold),
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } }
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             };
             mainLayout.Controls.Add(_lblTotal, 0, 3);
 

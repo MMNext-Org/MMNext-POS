@@ -1638,9 +1638,6 @@ namespace MMNextPOS.WinForms
 
         public NativeAppearance Appearance { get; }
 
-        /// <summary>Accepted for PanelControl parity; native Panel auto-sizes via AutoSize.</summary>
-        public new NativeLabelAutoSizeMode AutoSizeMode { get; set; } = NativeLabelAutoSizeMode.Default;
-
         public string? ToolTip
         {
             get => _toolTip;

@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -22,10 +21,10 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public partial class ProductsListPage : ListPage<Product, IProductService>
     {
-        private SimpleButton _stockEntryButton = null!;
-        private SimpleButton _stockIssueButton = null!;
-        private SimpleButton _stockAdjustmentButton = null!;
-        private SimpleButton _stockMovementsButton = null!;
+        private NativeButton _stockEntryButton = null!;
+        private NativeButton _stockIssueButton = null!;
+        private NativeButton _stockAdjustmentButton = null!;
+        private NativeButton _stockMovementsButton = null!;
 
         public ProductsListPage(IProductService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)

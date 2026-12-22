@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -22,22 +21,22 @@ namespace MMNextPOS.WinForms
         private TabControl _tabs = null!;
 
         // Log tab
-        private DateEdit _logFromEdit = null!;
-        private DateEdit _logToEdit = null!;
-        private SimpleButton _logRefreshButton = null!;
+        private NativeDateEdit _logFromEdit = null!;
+        private NativeDateEdit _logToEdit = null!;
+        private NativeButton _logRefreshButton = null!;
         private DataGridView _logGrid = null!;
 
         // Security audit tab
-        private DateEdit _auditFromEdit = null!;
-        private DateEdit _auditToEdit = null!;
-        private SimpleButton _runAuditButton = null!;
+        private NativeDateEdit _auditFromEdit = null!;
+        private NativeDateEdit _auditToEdit = null!;
+        private NativeButton _runAuditButton = null!;
         private DataGridView _auditGrid = null!;
 
         // Maintenance tab
-        private SimpleButton _clearCacheButton = null!;
-        private SimpleButton _rebuildIndexesButton = null!;
-        private SimpleButton _vacuumButton = null!;
-        private LabelControl _maintenanceStatusLabel = null!;
+        private NativeButton _clearCacheButton = null!;
+        private NativeButton _rebuildIndexesButton = null!;
+        private NativeButton _vacuumButton = null!;
+        private NativeLabel _maintenanceStatusLabel = null!;
 
         public SuperAdminForm(ISuperAdminService service)
         {
@@ -67,19 +66,19 @@ namespace MMNextPOS.WinForms
         {
             var page = new TabPage("Administration Log");
 
-            var toolbar = new PanelControl
+            var toolbar = new NativePanel
             {
                 Dock = DockStyle.Top,
                 Height = 52,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
-            toolbar.Controls.Add(new LabelControl { Text = "From:", Location = new Point(10, 16) });
-            _logFromEdit = new DateEdit { Location = new Point(55, 13), Width = 120, Properties = { CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic, NullDate = DateTime.MinValue } };
+            toolbar.Controls.Add(new NativeLabel { Text = "From:", Location = new Point(10, 16) });
+            _logFromEdit = new NativeDateEdit { Location = new Point(55, 13), Width = 120, Properties = { CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue } };
             toolbar.Controls.Add(_logFromEdit);
-            toolbar.Controls.Add(new LabelControl { Text = "To:", Location = new Point(185, 16) });
-            _logToEdit = new DateEdit { Location = new Point(215, 13), Width = 120, Properties = { CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic, NullDate = DateTime.MinValue } };
+            toolbar.Controls.Add(new NativeLabel { Text = "To:", Location = new Point(185, 16) });
+            _logToEdit = new NativeDateEdit { Location = new Point(215, 13), Width = 120, Properties = { CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue } };
             toolbar.Controls.Add(_logToEdit);
-            _logRefreshButton = new SimpleButton { Text = "Refresh", Width = 90, Height = 30, Location = new Point(350, 11) };
+            _logRefreshButton = new NativeButton { Text = "Refresh", Width = 90, Height = 30, Location = new Point(350, 11) };
             _logRefreshButton.Click += async (s, e) => await LoadLogsAsync();
             toolbar.Controls.Add(_logRefreshButton);
 
@@ -115,19 +114,19 @@ namespace MMNextPOS.WinForms
         {
             var page = new TabPage("Security Audit");
 
-            var toolbar = new PanelControl
+            var toolbar = new NativePanel
             {
                 Dock = DockStyle.Top,
                 Height = 52,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
-            toolbar.Controls.Add(new LabelControl { Text = "From:", Location = new Point(10, 16) });
-            _auditFromEdit = new DateEdit { Location = new Point(55, 13), Width = 120, Properties = { CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic, NullDate = DateTime.MinValue } };
+            toolbar.Controls.Add(new NativeLabel { Text = "From:", Location = new Point(10, 16) });
+            _auditFromEdit = new NativeDateEdit { Location = new Point(55, 13), Width = 120, Properties = { CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue } };
             toolbar.Controls.Add(_auditFromEdit);
-            toolbar.Controls.Add(new LabelControl { Text = "To:", Location = new Point(185, 16) });
-            _auditToEdit = new DateEdit { Location = new Point(215, 13), Width = 120, Properties = { CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic, NullDate = DateTime.MinValue } };
+            toolbar.Controls.Add(new NativeLabel { Text = "To:", Location = new Point(185, 16) });
+            _auditToEdit = new NativeDateEdit { Location = new Point(215, 13), Width = 120, Properties = { CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue } };
             toolbar.Controls.Add(_auditToEdit);
-            _runAuditButton = new SimpleButton { Text = "Run Audit", Width = 100, Height = 30, Location = new Point(350, 11) };
+            _runAuditButton = new NativeButton { Text = "Run Audit", Width = 100, Height = 30, Location = new Point(350, 11) };
             _runAuditButton.Click += async (s, e) => await RunSecurityAuditAsync();
             toolbar.Controls.Add(_runAuditButton);
 
@@ -165,23 +164,23 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            _clearCacheButton = new SimpleButton { Text = "Clear Cache", Dock = DockStyle.Fill, Height = 36 };
+            _clearCacheButton = new NativeButton { Text = "Clear Cache", Dock = DockStyle.Fill, Height = 36 };
             _clearCacheButton.Click += async (s, e) => await RunMaintenanceAsync("Clear Cache", _service.ClearCacheAsync);
             layout.Controls.Add(_clearCacheButton, 0, 0);
 
-            _rebuildIndexesButton = new SimpleButton { Text = "Rebuild Indexes", Dock = DockStyle.Fill, Height = 36 };
+            _rebuildIndexesButton = new NativeButton { Text = "Rebuild Indexes", Dock = DockStyle.Fill, Height = 36 };
             _rebuildIndexesButton.Click += async (s, e) => await RunMaintenanceAsync("Rebuild Indexes", _service.RebuildIndexesAsync);
             layout.Controls.Add(_rebuildIndexesButton, 0, 1);
 
-            _vacuumButton = new SimpleButton { Text = "Vacuum Database", Dock = DockStyle.Fill, Height = 36 };
+            _vacuumButton = new NativeButton { Text = "Vacuum Database", Dock = DockStyle.Fill, Height = 36 };
             _vacuumButton.Click += async (s, e) => await RunMaintenanceAsync("Vacuum Database", _service.VacuumDatabaseAsync);
             layout.Controls.Add(_vacuumButton, 0, 2);
 
-            _maintenanceStatusLabel = new LabelControl
+            _maintenanceStatusLabel = new NativeLabel
             {
                 Text = "Ready.",
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             layout.Controls.Add(_maintenanceStatusLabel, 0, 4);
 

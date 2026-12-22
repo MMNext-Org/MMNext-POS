@@ -4,11 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
-using DevExpress.XtraReports.UI;
 
 namespace MMNextPOS.WinForms
 {
@@ -23,14 +21,14 @@ namespace MMNextPOS.WinForms
         private readonly ICustomerService _customerService;
 
         private DataGridView _grid = null!;
-        private ComboBoxEdit _typeFilter = null!;
-        private SimpleButton _refreshButton = null!;
-        private SimpleButton _newSupplierButton = null!;
-        private SimpleButton _newCustomerButton = null!;
-        private SimpleButton _editButton = null!;
-        private SimpleButton _deleteButton = null!;
-        private SimpleButton _ageingButton = null!;
-        private LabelControl _statusLabel = null!;
+        private NativeComboBoxEdit _typeFilter = null!;
+        private NativeButton _refreshButton = null!;
+        private NativeButton _newSupplierButton = null!;
+        private NativeButton _newCustomerButton = null!;
+        private NativeButton _editButton = null!;
+        private NativeButton _deleteButton = null!;
+        private NativeButton _ageingButton = null!;
+        private NativeLabel _statusLabel = null!;
 
         public OutstandingListPage(
             IOutstandingService outstandingService,
@@ -54,17 +52,17 @@ namespace MMNextPOS.WinForms
             this.StartPosition = FormStartPosition.CenterParent;
 
             // Toolbar controls
-            _typeFilter = new ComboBoxEdit
+            _typeFilter = new NativeComboBoxEdit
             {
                 Location = new Point(70, 12),
                 Width = 180,
-                Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             _typeFilter.Properties.Items.AddRange(new[] { "All", "Supplier Outstanding", "Customer Outstanding" });
             _typeFilter.SelectedIndex = 0;
             _typeFilter.EditValueChanged += async (s, e) => await LoadAsync();
 
-            _refreshButton = new SimpleButton
+            _refreshButton = new NativeButton
             {
                 Text = "Refresh",
                 Location = new Point(260, 10),
@@ -73,7 +71,7 @@ namespace MMNextPOS.WinForms
             };
             _refreshButton.Click += async (s, e) => await LoadAsync();
 
-            _newSupplierButton = new SimpleButton
+            _newSupplierButton = new NativeButton
             {
                 Text = "New Supplier Outstanding",
                 Location = new Point(370, 10),
@@ -82,7 +80,7 @@ namespace MMNextPOS.WinForms
             };
             _newSupplierButton.Click += async (s, e) => await OpenNewSupplierOutstandingAsync();
 
-            _newCustomerButton = new SimpleButton
+            _newCustomerButton = new NativeButton
             {
                 Text = "New Customer Outstanding",
                 Location = new Point(560, 10),
@@ -91,7 +89,7 @@ namespace MMNextPOS.WinForms
             };
             _newCustomerButton.Click += async (s, e) => await OpenNewCustomerOutstandingAsync();
 
-            _editButton = new SimpleButton
+            _editButton = new NativeButton
             {
                 Text = "Edit",
                 Location = new Point(750, 10),
@@ -101,7 +99,7 @@ namespace MMNextPOS.WinForms
             };
             _editButton.Click += async (s, e) => await OnEditAsync();
 
-            _deleteButton = new SimpleButton
+            _deleteButton = new NativeButton
             {
                 Text = "Delete",
                 Location = new Point(860, 10),
@@ -111,7 +109,7 @@ namespace MMNextPOS.WinForms
             };
             _deleteButton.Click += async (s, e) => await OnDeleteAsync();
 
-            _ageingButton = new SimpleButton
+            _ageingButton = new NativeButton
             {
                 Text = "AR Ageing",
                 Location = new Point(970, 10),
@@ -121,14 +119,14 @@ namespace MMNextPOS.WinForms
             _ageingButton.Click += async (s, e) => await OpenAgeingReportAsync();
 
             // Toolbar
-            var toolbar = new PanelControl
+            var toolbar = new NativePanel
             {
                 Dock = DockStyle.Top,
                 Height = 50,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            toolbar.Controls.Add(new LabelControl { Text = "Type:", Location = new Point(10, 15), AutoSizeMode = LabelAutoSizeMode.None, Size = new Size(60, 25) });
+            toolbar.Controls.Add(new NativeLabel { Text = "Type:", Location = new Point(10, 15), AutoSizeMode = NativeLabelAutoSizeMode.None, Size = new Size(60, 25) });
             toolbar.Controls.Add(_typeFilter);
             toolbar.Controls.Add(_refreshButton);
             toolbar.Controls.Add(_newSupplierButton);
@@ -145,12 +143,12 @@ namespace MMNextPOS.WinForms
             ConfigureColumns();
 
             // Status bar
-            _statusLabel = new LabelControl
+            _statusLabel = new NativeLabel
             {
                 Text = "Ready",
                 Dock = DockStyle.Bottom,
                 Height = 30,
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Padding = new Padding(10, 0, 0, 0)
             };
 

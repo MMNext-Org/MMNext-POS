@@ -103,6 +103,31 @@ namespace MMNextPOS.WinForms
         }
 
 
+        /// <summary>
+        /// Creates an editable detail grid (sale/stock lines): single-row
+        /// select, no add/delete rows, alternating rows. Columns added via
+        /// <see cref="TextColumn"/> are read-only unless
+        /// <see cref="MakeEditable"/> is applied. Parse errors in numeric
+        /// cells are swallowed (the cell reverts) instead of showing the
+        /// default DataGridView error dialog, matching the old spin-editor
+        /// behaviour of rejecting invalid input.
+        /// </summary>
+        public static DataGridView CreateEditableGrid()
+        {
+            var grid = CreateListGrid();
+            grid.ReadOnly = false;
+            grid.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
+            grid.DataError += (sender, e) => { e.ThrowException = false; };
+            return grid;
+        }
+
+        /// <summary>Marks a column editable (others stay read-only).</summary>
+        public static DataGridViewTextBoxColumn MakeEditable(DataGridViewTextBoxColumn column)
+        {
+            column.ReadOnly = false;
+            return column;
+        }
+
         /// <summary>Creates a sortable text column (Name = field name).</summary>
         public static DataGridViewTextBoxColumn TextColumn(string fieldName, string caption, int width, string? format = null)
         {
@@ -112,6 +137,7 @@ namespace MMNextPOS.WinForms
                 DataPropertyName = fieldName,
                 HeaderText = caption,
                 Width = width,
+                ReadOnly = true,
                 SortMode = DataGridViewColumnSortMode.Automatic
             };
             if (format != null) column.DefaultCellStyle.Format = format;

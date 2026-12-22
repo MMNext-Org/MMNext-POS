@@ -7,35 +7,37 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraPrinting;
-using DevExpress.XtraReports.UI;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
+using MMNextPOS.WinForms.Reports.Engine;
 
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// Reports viewer form with DevExpress XtraReport preview and print capabilities.
-    /// Inherits from AsyncFormBase for cancellation token support and localization.
+    /// Reports viewer form: template-engine reports preview in the native
+    /// print-preview dialog; unmapped reports show a parameter summary here
+    /// with print/PDF/CSV export. Inherits AsyncFormBase for cancellation
+    /// token support and localization.
     /// </summary>
     public partial class ReportsViewerForm : AsyncFormBase
     {
         private readonly IReportService _reportService;
         private readonly IServiceProvider _serviceProvider;
-        private XtraReport _currentReport = null!;
+        private IReportDocument? _currentDocument;
+        private string _currentReportName = string.Empty;
+        private Dictionary<string, object> _currentParameters = new();
         private byte[] _currentReportBytes = Array.Empty<byte>();
 
-        private ComboBoxEdit _reportSelector = null!;
-        private DevExpress.XtraPrinting.Preview.DocumentViewer _documentViewer = null!;
-        private SimpleButton _printButton = null!;
-        private SimpleButton _exportPdfButton = null!;
-        private SimpleButton _exportExcelButton = null!;
-        private SimpleButton _refreshButton = null!;
-        private PanelControl _toolbarPanel = null!;
-        private LabelControl _statusLabel = null!;
+        private NativeComboBoxEdit _reportSelector = null!;
+        private TextBox _previewBox = null!;
+        private NativeButton _printButton = null!;
+        private NativeButton _exportPdfButton = null!;
+        private NativeButton _exportExcelButton = null!;
+        private NativeButton _refreshButton = null!;
+        private NativePanel _toolbarPanel = null!;
+        private NativeLabel _statusLabel = null!;
 
         /// <summary>
         /// Maps report codes to their corresponding report types and required services for instantiation.
@@ -125,37 +127,37 @@ namespace MMNextPOS.WinForms
             Controls.Add(mainLayout);
 
             // Toolbar
-            _toolbarPanel = new PanelControl
+            _toolbarPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            var reportLabel = new LabelControl
+            var reportLabel = new NativeLabel
             {
                 Text = "Report:",
                 Location = new Point(10, 18),
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(60, 25)
             };
-            _reportSelector = new ComboBoxEdit
+            _reportSelector = new NativeComboBoxEdit
             {
                 Location = new Point(80, 15),
                 Width = 300,
-                Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             _reportSelector.SelectedIndexChanged += (s, e) => _ = LoadSelectedReportAsync();
 
-            _refreshButton = new SimpleButton { Text = "Refresh", Location = new Point(400, 15), Width = 80, Height = 30 };
+            _refreshButton = new NativeButton { Text = "Refresh", Location = new Point(400, 15), Width = 80, Height = 30 };
             _refreshButton.Click += async (s, e) => await LoadSelectedReportAsync();
 
-            _printButton = new SimpleButton { Text = "Print", Location = new Point(500, 15), Width = 80, Height = 30 };
+            _printButton = new NativeButton { Text = "Print", Location = new Point(500, 15), Width = 80, Height = 30 };
             _printButton.Click += (s, e) => PrintReport();
 
-            _exportPdfButton = new SimpleButton { Text = "Export PDF", Location = new Point(590, 15), Width = 100, Height = 30 };
+            _exportPdfButton = new NativeButton { Text = "Export PDF", Location = new Point(590, 15), Width = 100, Height = 30 };
             _exportPdfButton.Click += async (s, e) => await ExportPdfReportAsync();
 
-            _exportExcelButton = new SimpleButton { Text = "Export Excel", Location = new Point(700, 15), Width = 100, Height = 30 };
+            _exportExcelButton = new NativeButton { Text = "Export CSV", Location = new Point(700, 15), Width = 100, Height = 30 };
             _exportExcelButton.Click += async (s, e) => await ExportExcelReportAsync();
 
             _toolbarPanel.Controls.Add(reportLabel);
@@ -167,24 +169,31 @@ namespace MMNextPOS.WinForms
 
             mainLayout.Controls.Add(_toolbarPanel, 0, 0);
 
-            // Document Viewer
-            _documentViewer = new DevExpress.XtraPrinting.Preview.DocumentViewer
-            {
-                Dock = DockStyle.Fill
-            };
-            mainLayout.Controls.Add(_documentViewer, 0, 1);
-
-            // Status bar
-            var statusPanel = new PanelControl
+            // Native preview surface for unmapped (fallback) reports;
+            // template reports open the print-preview dialog instead.
+            _previewBox = new TextBox
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Both,
+                WordWrap = false,
+                Font = new Font("Consolas", 10),
+                Text = "Select a report. Template reports open in print preview."
             };
-            _statusLabel = new LabelControl
+            mainLayout.Controls.Add(_previewBox, 0, 1);
+
+            // Status bar
+            var statusPanel = new NativePanel
+            {
+                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyle.None
+            };
+            _statusLabel = new NativeLabel
             {
                 Text = "Ready",
                 Location = new Point(10, 10),
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(400, 25)
             };
             statusPanel.Controls.Add(_statusLabel);
@@ -266,8 +275,8 @@ namespace MMNextPOS.WinForms
                         return;
                     }
 
-                    // Template-engine reports preview natively instead of
-                    // through the XtraReport document viewer.
+                    // Template-engine reports preview in the native
+                    // print-preview dialog.
                     if (string.Equals(item.Menu.Code, "BARCODE_LABELS", StringComparison.OrdinalIgnoreCase))
                     {
                         var barcodeReport = new BarcodeLabelsReport(
@@ -287,10 +296,16 @@ namespace MMNextPOS.WinForms
 
                     if (report == null)
                     {
-                        // Fallback: generate via service and create dynamic preview
+                        // Fallback: generate via service and show the
+                        // parameter summary in the native preview surface.
                         var reportBytes = await _reportService.GenerateReportAsync(item.Menu.Code, parameters, ct);
                         _currentReportBytes = reportBytes;
-                        _currentReport = CreateFallbackReport(item.Menu.Name, parameters);
+                        _currentReportName = item.Menu.Name;
+                        _currentParameters = parameters;
+                        _currentDocument = CreateFallbackDocument(item.Menu.Name, parameters);
+                        ShowFallbackPreview(item.Menu.Name, parameters);
+                        SetStatus("Ready");
+                        return;
                     }
                     else if (report is TableReportBase tableReport)
                     {
@@ -310,27 +325,12 @@ namespace MMNextPOS.WinForms
                     }
                     else
                     {
-                        _currentReport = (XtraReport)report;
-                        // Generate PDF bytes for export
-                        using var stream = new MemoryStream();
-                        _currentReport.ExportToPdf(stream);
-                        _currentReportBytes = stream.ToArray();
-                    }
-
-                    _currentReport.CreateDocument();
-
-                    if (InvokeRequired)
-                    {
-                        BeginInvoke(new Action(() =>
-                        {
-                            _documentViewer.DocumentSource = _currentReport;
-                            SetStatus("Ready");
-                        }));
-                    }
-                    else
-                    {
-                        _documentViewer.DocumentSource = _currentReport;
+                        // Every mapped report is a template report today;
+                        // anything else is unsupported rather than silently
+                        // mis-rendered.
+                        ShowError($"Report type {report.GetType().Name} is not supported by the native viewer.");
                         SetStatus("Ready");
+                        return;
                     }
                 }
                 catch (OperationCanceledException)
@@ -396,72 +396,45 @@ namespace MMNextPOS.WinForms
         }
 
         /// <summary>
-        /// Creates a fallback dynamic report when the actual report class is not available.
+        /// Fallback document for unmapped reports: a parameter summary table
+        /// on the template engine (same shape the service generates as PDF).
         /// </summary>
-        private XtraReport CreateFallbackReport(string reportName, Dictionary<string, object> parameters)
+        private static IReportDocument CreateFallbackDocument(string reportName, Dictionary<string, object> parameters)
         {
-            var report = new XtraReport
-            {
-                Name = reportName,
-                DisplayName = reportName
-            };
-
-            // Add a header band with report title
-            var headerBand = new ReportHeaderBand { HeightF = 80f };
-            var titleLabel = new XRLabel
-            {
-                Text = reportName,
-                Font = new System.Drawing.Font("Segoe UI", 18, System.Drawing.FontStyle.Bold),
-                LocationF = new System.Drawing.PointF(0, 10),
-                SizeF = new System.Drawing.SizeF(727, 40),
-                TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleCenter
-            };
-            headerBand.Controls.Add(titleLabel);
-
-            var dateLabel = new XRLabel
-            {
-                Text = $"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
-                Font = new System.Drawing.Font("Segoe UI", 10),
-                LocationF = new System.Drawing.PointF(0, 50),
-                SizeF = new System.Drawing.SizeF(727, 20),
-                TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleCenter
-            };
-            headerBand.Controls.Add(dateLabel);
-
-            report.Bands.Add(headerBand);
-
-            // Add a detail band with parameters
-            var detailBand = new DetailBand { HeightF = 25f * (parameters.Count + 1) };
-            int yPos = 0;
-            foreach (var param in parameters)
-            {
-                var paramLabel = new XRLabel
+            var template = new TableTemplate(
+                reportName,
+                new[]
                 {
-                    Text = $"{param.Key}: {param.Value?.ToString() ?? "N/A"}",
-                    Font = new System.Drawing.Font("Segoe UI", 10),
-                    LocationF = new System.Drawing.PointF(50, yPos),
-                    SizeF = new System.Drawing.SizeF(600, 22),
-                    TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft
-                };
-                detailBand.Controls.Add(paramLabel);
-                yPos += 25;
-            }
-            report.Bands.Add(detailBand);
+                    new TableColumn("Parameter", 1.2f, ReportTextAlign.Left),
+                    new TableColumn("Value", 2.2f, ReportTextAlign.Left)
+                });
+            var rows = parameters
+                .Select(param => new TableRow(new string?[] { param.Key, param.Value?.ToString() ?? "N/A" }))
+                .ToList();
+            return new TableReportDocument(
+                template,
+                new[] { $"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}" },
+                rows,
+                null,
+                new[] { $"Total parameters: {parameters.Count}" });
+        }
 
-            // Add a footer with total
-            var footerBand = new ReportFooterBand { HeightF = 50f };
-            var totalLabel = new XRLabel
+        private void ShowFallbackPreview(string reportName, Dictionary<string, object> parameters)
+        {
+            var lines = new List<string>
             {
-                Text = $"Total parameters: {parameters.Count}",
-                Font = new System.Drawing.Font("Segoe UI", 10, System.Drawing.FontStyle.Bold),
-                LocationF = new System.Drawing.PointF(0, 0),
-                SizeF = new System.Drawing.SizeF(727, 30),
-                TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleCenter
+                reportName,
+                $"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
+                string.Empty
             };
-            footerBand.Controls.Add(totalLabel);
-            report.Bands.Add(footerBand);
-
-            return report;
+            lines.AddRange(parameters.Select(param => $"{param.Key}: {param.Value?.ToString() ?? "N/A"}"));
+            lines.Add(string.Empty);
+            lines.Add($"Total parameters: {parameters.Count}");
+            var text = string.Join(Environment.NewLine, lines);
+            if (InvokeRequired)
+                BeginInvoke(new Action(() => _previewBox.Text = text));
+            else
+                _previewBox.Text = text;
         }
 
         private async Task<Dictionary<string, object>?> GetReportParametersAsync(string reportCode)
@@ -512,18 +485,22 @@ namespace MMNextPOS.WinForms
 
         private void PrintReport()
         {
-            if (_currentReport == null) return;
-            _currentReport.PrintDialog();
+            if (_currentDocument == null)
+            {
+                ShowInfo("Select a report first. Template reports print from their preview dialog.");
+                return;
+            }
+            ReportPrintHost.Print(this, _currentDocument);
         }
 
         private async Task ExportPdfReportAsync()
         {
-            if (_currentReport == null) return;
+            if (_currentDocument == null) { ShowInfo("Select a report first."); return; }
 
             using var dialog = new SaveFileDialog
             {
                 Filter = "PDF Files (*.pdf)|*.pdf",
-                FileName = $"{_currentReport.DisplayName}_{DateTime.Now:yyyyMMdd}.pdf"
+                FileName = $"{_currentReportName}_{DateTime.Now:yyyyMMdd}.pdf"
             };
 
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -532,12 +509,12 @@ namespace MMNextPOS.WinForms
             {
                 await RunAsync(ct =>
     {
-        // Prefer the raw report bytes produced by the service (exact service output),
-        // falling back to rendering the dynamic XtraReport to PDF when bytes are empty.
+        // Prefer the raw report bytes produced by the service (exact
+        // service output); otherwise render the fallback document.
         if (_currentReportBytes.Length > 0)
             File.WriteAllBytes(dialog.FileName, _currentReportBytes);
         else
-            _currentReport.ExportToPdf(dialog.FileName);
+            File.WriteAllBytes(dialog.FileName, ReportPdf.ToPdfBytes(_currentDocument));
         return Task.CompletedTask;
     });
 
@@ -555,12 +532,14 @@ namespace MMNextPOS.WinForms
 
         private async Task ExportExcelReportAsync()
         {
-            if (_currentReport == null) return;
+            // CSV (opens in Excel) replaces the old XtraReport XLSX export;
+            // there is no free XLSX writer in the native stack.
+            if (_currentDocument == null) { ShowInfo("Select a report first."); return; }
 
             using var dialog = new SaveFileDialog
             {
-                Filter = "Excel Files (*.xlsx)|*.xlsx",
-                FileName = $"{_currentReport.DisplayName}_{DateTime.Now:yyyyMMdd}.xlsx"
+                Filter = "CSV Files (*.csv)|*.csv",
+                FileName = $"{_currentReportName}_{DateTime.Now:yyyyMMdd}.csv"
             };
 
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -568,10 +547,13 @@ namespace MMNextPOS.WinForms
             try
             {
                 await RunAsync(ct =>
-    {
-        _currentReport.ExportToXlsx(dialog.FileName);
-        return Task.CompletedTask;
-    });
+                {
+                    var lines = new List<string> { "Parameter,Value" };
+                    lines.AddRange(_currentParameters.Select(param =>
+                        $"\"{param.Key.Replace("\"", "\"\"")}\",\"{(param.Value?.ToString() ?? "N/A").Replace("\"", "\"\"")}\""));
+                    File.WriteAllLines(dialog.FileName, lines);
+                    return Task.CompletedTask;
+                });
 
                 ShowInfo($"Report exported to {dialog.FileName}");
             }

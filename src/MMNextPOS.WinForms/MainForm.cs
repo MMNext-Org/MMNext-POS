@@ -2,9 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
-using DevExpress.XtraBars.FluentDesignSystem;
-using DevExpress.XtraBars.Navigation;
-using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -14,8 +11,8 @@ using MMNextPOS.WinForms.Services;
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// Main application shell using DevExpress FluentDesignForm.
-    /// Provides a modern navigation sidebar and content area using ListPage base classes.
+    /// Main application shell (native WinForms).
+    /// Provides a navigation sidebar and content area using ListPage base classes.
     /// </summary>
     public partial class MainForm : AsyncFormBase
     {
@@ -60,7 +57,7 @@ namespace MMNextPOS.WinForms
         private readonly IReportService _reportService;
 
         // UI language toggle (EN / မြန်မာ)
-        private SimpleButton _languageButton = null!;
+        private NativeButton _languageButton = null!;
 
         // Concrete list page instances
         private ProductsListPage _productsListPage = null!;
@@ -125,11 +122,13 @@ namespace MMNextPOS.WinForms
 
         private ReportsViewerForm _reportsViewerForm = null!;
 
-        // Navigation
-        private FluentDesignFormContainer _mainContainer = null!;
-        private NavigationPane _navigationPane = null!;
-        private PanelControl _sidebarPanel = null!;
-        private LabelControl _userInfoLabel = null!;
+        // Navigation (native: sidebar list + content panel, was
+        // DevExpress FluentDesignFormContainer/NavigationPane)
+        private Panel _mainContainer = null!;
+        private ListBox _navigationList = null!;
+        private readonly List<(string Caption, Control Content)> _navigationPages = new();
+        private NativePanel _sidebarPanel = null!;
+        private NativeLabel _userInfoLabel = null!;
 
         public MainForm(
                     IServiceProvider serviceProvider,
@@ -225,15 +224,22 @@ namespace MMNextPOS.WinForms
             this.StartPosition = FormStartPosition.CenterScreen;
 
             // Create navigation elements
-            _navigationPane = new NavigationPane();
-            _navigationPane.Dock = DockStyle.Fill;
+            _navigationList = new ListBox
+            {
+                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyle.None,
+                IntegralHeight = false,
+                Font = new System.Drawing.Font("Segoe UI", 10F),
+                ItemHeight = 28
+            };
+            _navigationList.SelectedIndexChanged += (s, e) => ShowNavigationPage(_navigationList.SelectedIndex);
 
             // User info panel at top of navigation
-            var userInfoPanel = new PanelControl
+            var userInfoPanel = new NativePanel
             {
                 Dock = DockStyle.Top,
                 Height = 100,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 Padding = new Padding(10, 5, 10, 5)
             };
 
@@ -251,45 +257,45 @@ namespace MMNextPOS.WinForms
             userInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
             userInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
 
-            _userInfoLabel = new LabelControl
+            _userInfoLabel = new NativeLabel
             {
                 Dock = DockStyle.Fill,
                 Text = "Loading...",
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Near }, ForeColor = System.Drawing.Color.FromArgb(80, 80, 80) },
-                AutoSizeMode = LabelAutoSizeMode.None
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = System.Drawing.Color.FromArgb(80, 80, 80) },
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             userInfoLayout.Controls.Add(_userInfoLabel, 0, 0);
             userInfoLayout.SetColumnSpan(_userInfoLabel, 3);
 
             // Change Password button
-            var changePasswordButton = new SimpleButton
+            var changePasswordButton = new NativeButton
             {
                 Text = "Change Password",
                 Dock = DockStyle.Fill,
                 Height = 30,
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Appearance = { BackColor = System.Drawing.Color.FromArgb(0, 122, 204), ForeColor = System.Drawing.Color.White },
-                ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple
+                ButtonStyle = NativeBorderStyle.Simple
             };
             changePasswordButton.Click += OnChangePasswordClick;
             userInfoLayout.Controls.Add(changePasswordButton, 0, 1);
 
             // Logout button
-            var logoutButton = new SimpleButton
+            var logoutButton = new NativeButton
             {
                 Text = "Logout",
                 Dock = DockStyle.Fill,
                 Height = 30,
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Appearance = { BackColor = System.Drawing.Color.FromArgb(200, 80, 80), ForeColor = System.Drawing.Color.White },
-                ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple
+                ButtonStyle = NativeBorderStyle.Simple
             };
             logoutButton.Click += OnLogoutClick;
             userInfoLayout.Controls.Add(logoutButton, 1, 1);
 
             // UI language toggle (EN / မြန်မာ)
-            _languageButton = new SimpleButton
+            _languageButton = new NativeButton
             {
                 Text = _translationService.CurrentLanguage == LanguageType.Myanmar ? "မြ" : "EN",
                 Dock = DockStyle.Fill,
@@ -303,19 +309,18 @@ namespace MMNextPOS.WinForms
             userInfoPanel.Controls.Add(userInfoLayout);
 
             // Sidebar: user info on top, navigation pane filling the rest.
-            _sidebarPanel = new PanelControl
+            _sidebarPanel = new NativePanel
             {
                 Dock = DockStyle.Left,
                 Width = 300,
                 MinimumSize = new System.Drawing.Size(300, 0),
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
-            _navigationPane.Dock = DockStyle.Fill;
             _sidebarPanel.Controls.Add(userInfoPanel);
-            _sidebarPanel.Controls.Add(_navigationPane);
+            _sidebarPanel.Controls.Add(_navigationList);
 
             // Main content container
-            _mainContainer = new FluentDesignFormContainer
+            _mainContainer = new Panel
             {
                 Dock = DockStyle.Fill
             };
@@ -534,17 +539,16 @@ namespace MMNextPOS.WinForms
             }
 
             // Select first page by default
-            if (_navigationPane.Pages.Count > 0)
+            if (_navigationList.Items.Count > 0)
             {
-                _navigationPane.SelectedPageIndex = 0;
+                _navigationList.SelectedIndex = 0;
             }
         }
 
         private void AddNavigationPage(string caption, Control content)
         {
-            var page = new NavigationPage { Caption = caption };
             // Embedded child pages must be TopLevel = false, borderless, and fill the
-            // NavigationPage container; otherwise they float as top-level windows.
+            // content container; otherwise they float as top-level windows.
             if (content is Form form)
             {
                 // EmbedInContainer is defined on AsyncFormBase; plain Forms need the
@@ -559,8 +563,23 @@ namespace MMNextPOS.WinForms
                 }
                 FormLocalizer.Localize(form);
             }
-            page.Controls.Add(content);
-            _navigationPane.Pages.Add(page);
+            content.Dock = DockStyle.Fill;
+            content.Visible = false;
+            _mainContainer.Controls.Add(content);
+            _navigationPages.Add((caption, content));
+            _navigationList.Items.Add(caption);
+        }
+
+        private void ShowNavigationPage(int index)
+        {
+            for (int i = 0; i < _navigationPages.Count; i++)
+            {
+                _navigationPages[i].Content.Visible = i == index;
+            }
+            if (index >= 0 && index < _navigationPages.Count)
+            {
+                _navigationPages[index].Content.BringToFront();
+            }
         }
 
         private void UpdateUserInfo()
@@ -753,7 +772,7 @@ namespace MMNextPOS.WinForms
                 _connectionTestPage?.Dispose();
 
                 // Dispose navigation
-                _navigationPane?.Dispose();
+                _navigationList?.Dispose();
                 _mainContainer?.Dispose();
                 _sidebarPanel?.Dispose();
                 _userInfoLabel?.Dispose();
@@ -791,7 +810,7 @@ namespace MMNextPOS.WinForms
                 _migrationsListPage = null!;
                 _superAdminForm = null!;
                 _connectionTestPage = null!;
-                _navigationPane = null!;
+                _navigationList = null!;
                 _mainContainer = null!;
                 _sidebarPanel = null!;
                 _quickSummaryDashboardPage = null!;
