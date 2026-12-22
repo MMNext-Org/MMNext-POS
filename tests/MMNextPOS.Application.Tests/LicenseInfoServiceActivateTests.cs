@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
@@ -13,6 +14,7 @@ namespace MMNextPOS.Application.Tests
     public class LicenseInfoServiceActivateTests
     {
         private readonly Mock<ILicenseInfoRepository> _licenseRepoMock = new();
+        private readonly Mock<IRegistrationRepository> _registrationRepoMock = new();
         private readonly Mock<IDeviceInfoRepository> _deviceRepoMock = new();
         private readonly Mock<IDeviceFingerprintService> _fingerprintMock = new();
         private readonly Mock<IUnitOfWork> _uowMock = new();
@@ -29,10 +31,15 @@ namespace MMNextPOS.Application.Tests
         public LicenseInfoServiceActivateTests()
         {
             _fingerprintMock.Setup(f => f.GetCurrent()).Returns(SampleFingerprint);
+            _registrationRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                                 .ReturnsAsync(new List<Registration>());
+            _registrationRepoMock.Setup(r => r.AddAsync(It.IsAny<Registration>(), It.IsAny<CancellationToken>()))
+                                 .ReturnsAsync((Registration r, CancellationToken _) => { r.Id = 77; return r; });
         }
 
         private LicenseInfoService CreateService() => new(
             _licenseRepoMock.Object,
+            _registrationRepoMock.Object,
             _deviceRepoMock.Object,
             _fingerprintMock.Object,
             _uowMock.Object,
@@ -69,7 +76,12 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal(SampleFingerprint.Hash, result.ActivatedDeviceId);
             Assert.True(result.ExpiryDate > DateTime.UtcNow);
 
-            _deviceRepoMock.Verify(r => r.AddAsync(It.IsAny<DeviceInfo>(), It.IsAny<CancellationToken>()), Times.Once);
+            _deviceRepoMock.Verify(r => r.AddAsync(
+                It.Is<DeviceInfo>(d => d.RegistrationId == 77),
+                It.IsAny<CancellationToken>()), Times.Once);
+            _registrationRepoMock.Verify(r => r.AddAsync(
+                It.Is<Registration>(r => r.LicenseKey == "MMNEXT-ABCD-1234-5678" && r.CompanyName == "Acme Co"),
+                It.IsAny<CancellationToken>()), Times.Once);
             _uowMock.Verify(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Once);
             _uowMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
             _auditMock.Verify(a => a.LogAsync(
@@ -102,6 +114,7 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal(99, result.Id);
             _deviceRepoMock.Verify(r => r.AddAsync(It.IsAny<DeviceInfo>(), It.IsAny<CancellationToken>()), Times.Never);
             _deviceRepoMock.Verify(r => r.UpdateAsync(existingDevice, It.IsAny<CancellationToken>()), Times.Once);
+            Assert.Equal(77, existingDevice.RegistrationId);
         }
 
         [Fact]
