@@ -38,12 +38,13 @@ namespace MMNextPOS.Infrastructure.Repositories
             // Insert sale details using the now-populated sale.Id.
             // All money fields must be persisted: line discount/tax/line total are part of the
             // transaction record and are required for receipts, reports, and tax audit.
-            const string detailSql = @"INSERT INTO SaleDetails (SaleId, ProductId, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal) VALUES (@SaleId, @ProductId, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal);
+            const string detailSql = @"INSERT INTO SaleDetails (TenantId, SaleId, ProductId, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal) VALUES (@TenantId, @SaleId, @ProductId, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal);
                                            SELECT LAST_INSERT_ID();";
 
             foreach (var detail in details)
             {
                 detail.SaleId = sale.Id;
+                detail.TenantId = TenantContext.CurrentTenantIdValue;
                 // Recompute defensively so a caller that bypasses RoundLines cannot persist
                 // a stale or zero line total.
                 detail.LineTotal = detail.CalculateLineTotal();
@@ -56,9 +57,10 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task AddDetailAsync(SaleDetail detail, CancellationToken cancellationToken = default)
         {
-            const string sql = @"INSERT INTO SaleDetails (SaleId, ProductId, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal) VALUES (@SaleId, @ProductId, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal);
+            const string sql = @"INSERT INTO SaleDetails (TenantId, SaleId, ProductId, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal) VALUES (@TenantId, @SaleId, @ProductId, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal);
                                  SELECT LAST_INSERT_ID();";
             detail.LineTotal = detail.CalculateLineTotal();
+            detail.TenantId = TenantContext.CurrentTenantIdValue;
             var id = await Connection.ExecuteScalarAsync<long>(sql, detail, Transaction).ConfigureAwait(false);
             detail.Id = (int)id;
         }
@@ -68,10 +70,10 @@ namespace MMNextPOS.Infrastructure.Repositories
             const string sql = @"SELECT s.*, c.Name AS CustomerName 
                                     FROM Sales s 
                                     LEFT JOIN Customers c ON s.CustomerId = c.Id 
-                                    WHERE s.IsDeleted = 0
+                                    WHERE s.IsDeleted = 0 AND s.TenantId = @TenantId
                                     ORDER BY s.SaleDate DESC 
                                     LIMIT @Count";
-            var result = await Connection.QueryAsync<Sale>(sql, new { Count = count }, Transaction).ConfigureAwait(false);
+            var result = await Connection.QueryAsync<Sale>(sql, new { Count = count, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 
@@ -80,10 +82,10 @@ namespace MMNextPOS.Infrastructure.Repositories
             var today = DateTime.UtcNow.Date;
             const string sql = @"SELECT COALESCE(SUM(s.TotalAmount), 0) 
                                             FROM Sales s 
-                                           WHERE s.IsDeleted = 0 
+                                           WHERE s.IsDeleted = 0 AND s.TenantId = @TenantId 
                                              AND s.SaleDate >= @TodayStart 
                                              AND s.SaleDate < @TodayEnd";
-            var result = await Connection.QuerySingleAsync<decimal>(sql, new { TodayStart = today, TodayEnd = today.AddDays(1) }, Transaction).ConfigureAwait(false);
+            var result = await Connection.QuerySingleAsync<decimal>(sql, new { TodayStart = today, TodayEnd = today.AddDays(1), TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result;
         }
 

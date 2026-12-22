@@ -254,7 +254,8 @@ LIMIT @Limit";
                 new { Version = "019", FileName = "019_SalesMoneyColumns.sql", Description = "Persist sale money breakdown (subtotal, discount, tax, net, paid, change, method) and sale detail discount/tax/line total" },
                 new { Version = "020", FileName = "020_PrinterSettings.sql", Description = "Add PrinterSettings table for per-document print routing (printer, paper size, characters per line, cash drawer, auto cut)" },
                 new { Version = "021", FileName = "018_AddVerificationCodesTable.sql", Description = "Add VerificationCodes table for storing password reset verification codes" },
-                new { Version = "022", FileName = "022_AddTenantId.sql", Description = "Tenant isolation Phase 1: add TenantId (default tenant 1) to all business tables" }
+                new { Version = "022", FileName = "022_AddTenantId.sql", Description = "Tenant isolation Phase 1: add TenantId (default tenant 1) to all business tables" },
+                new { Version = "023", FileName = "023_TenantCompositeUnique.sql", Description = "Tenant isolation Phase 2: composite UNIQUE(TenantId, code/name/number), per-tenant sequences" }
             };
 
             foreach (var known in knownMigrations)

@@ -25,3 +25,19 @@ Tenant = Company. `TenantId` equals `Company.Id` on every business row.
 - Unique constraints (SKU, invoice numbers, usernames) are still global;
   they need composite `(TenantId, ...)` uniqueness in Phase 2.
 - Tenant provisioning, billing, and offline sync are later SaaS phases.
+
+## Phase 2 (done)
+- Hand-written SQL audit: every repository/service query outside
+  `GenericRepository` now filters by `TenantId` (product search/barcode/
+  stock adjustments, sale totals, vouchers, receipts + detail inserts
+  stamp TenantId, settings, devices, licenses, super-admin logs,
+  verification codes). Reports/dashboard/sales flows go through
+  GenericRepository-backed services and were already filtered.
+  Invoice/return number sequences are per-tenant.
+- Migration `023_TenantCompositeUnique.sql`: global single-column
+  UNIQUE(code/name/number) replaced with UNIQUE(TenantId, col) on 36
+  table/column pairs; sequence PKs become (TenantId, Year, Prefix).
+  Kept global: Companies.Code, Users.Username/Email (pre-tenant login),
+  license/subscription keys, DataMigrations.Name.
+- Remaining before multi-tenant hosting: tenant provisioning/billing,
+  offline sync, and a live MySQL integration test of migrations 022/023.

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
+using MMNextPOS.Domain.Models;
 using MMNextPOS.Infrastructure;
 
 namespace MMNextPOS.Application.Services
@@ -35,13 +36,13 @@ namespace MMNextPOS.Application.Services
             // Two-step atomic reserve inside the caller's transaction.
             // Step 1: ensure the (Year, Prefix) row exists.
             const string ensureSql = @"
-INSERT INTO ReturnSequences (Year, Prefix, LastValue)
-VALUES (@Year, @Prefix, 0)
+INSERT INTO ReturnSequences (TenantId, Year, Prefix, LastValue)
+VALUES (@TenantId, @Year, @Prefix, 0)
 ON DUPLICATE KEY UPDATE Prefix = Prefix;";
 
             await _unitOfWork.Connection.ExecuteAsync(
                 new CommandDefinition(ensureSql,
-                    new { Year = year, Prefix = normalizedPrefix },
+                    new { TenantId = TenantContext.CurrentTenantIdValue, Year = year, Prefix = normalizedPrefix },
                     transaction: _unitOfWork.Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
 
@@ -50,9 +51,9 @@ ON DUPLICATE KEY UPDATE Prefix = Prefix;";
             const string incrementSql = @"
 UPDATE ReturnSequences
 SET LastValue = LastValue + 1
-WHERE Year = @Year AND Prefix = @Prefix;
+WHERE TenantId = @TenantId AND Year = @Year AND Prefix = @Prefix;
 
-SELECT LastValue FROM ReturnSequences WHERE Year = @Year AND Prefix = @Prefix;";
+SELECT LastValue FROM ReturnSequences WHERE TenantId = @TenantId AND Year = @Year AND Prefix = @Prefix;";
 
             // The UPDATE and SELECT are not atomic across two statements on their own,
             // but they are protected by the row-level lock MySQL takes for the UPDATE
@@ -61,14 +62,14 @@ SELECT LastValue FROM ReturnSequences WHERE Year = @Year AND Prefix = @Prefix;";
             // reads its own writes through the transaction).
             await _unitOfWork.Connection.ExecuteAsync(
                 new CommandDefinition(incrementSql,
-                    new { Year = year, Prefix = normalizedPrefix },
+                    new { TenantId = TenantContext.CurrentTenantIdValue, Year = year, Prefix = normalizedPrefix },
                     transaction: _unitOfWork.Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
 
             var newValue = await _unitOfWork.Connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(
-                    "SELECT LastValue FROM ReturnSequences WHERE Year = @Year AND Prefix = @Prefix",
-                    new { Year = year, Prefix = normalizedPrefix },
+                    "SELECT LastValue FROM ReturnSequences WHERE TenantId = @TenantId AND Year = @Year AND Prefix = @Prefix",
+                    new { TenantId = TenantContext.CurrentTenantIdValue, Year = year, Prefix = normalizedPrefix },
                     transaction: _unitOfWork.Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
 

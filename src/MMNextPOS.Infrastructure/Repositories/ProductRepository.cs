@@ -18,8 +18,8 @@ namespace MMNextPOS.Infrastructure.Repositories
         public async Task<IReadOnlyList<Product>> GetLowStockProductsAsync(CancellationToken cancellationToken = default, int? minStockAlertLevel = null)
         {
             var level = minStockAlertLevel ?? 5;  // Default value if not provided
-            const string sql = "SELECT * FROM Products WHERE IsDeleted = 0 AND IsActive = 1 AND StockQuantity <= @MinStockAlertLevel";
-            var result = await Connection.QueryAsync<Product>(sql, new { MinStockAlertLevel = level }, Transaction).ConfigureAwait(false);
+            const string sql = "SELECT * FROM Products WHERE IsDeleted = 0 AND IsActive = 1 AND TenantId = @TenantId AND StockQuantity <= @MinStockAlertLevel";
+            var result = await Connection.QueryAsync<Product>(sql, new { MinStockAlertLevel = level, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 
@@ -43,7 +43,7 @@ namespace MMNextPOS.Infrastructure.Repositories
                     AdjustedBy = @AdjustedBy,
                     AdjustmentReason = @AdjustmentReason,
                     IsActive = 1
-                WHERE Id = @ProductId";
+                WHERE Id = @ProductId AND TenantId = @TenantId";
 
             await Connection.ExecuteAsync(updateSql, new
             {
@@ -51,7 +51,8 @@ namespace MMNextPOS.Infrastructure.Repositories
                 LastAdjustment = DateTime.UtcNow,
                 AdjustedBy = adjustedBy,
                 AdjustmentReason = reason ?? "Stock adjustment",
-                ProductId = productId
+                ProductId = productId,
+                TenantId = TenantContext.CurrentTenantIdValue
             }, Transaction).ConfigureAwait(false);
         }
 
@@ -72,7 +73,7 @@ SET StockQuantity = StockQuantity - @Quantity,
     AdjustedBy = @AdjustedBy,
     AdjustmentReason = @AdjustmentReason,
     IsActive = 1
-WHERE Id = @ProductId AND StockQuantity >= @Quantity";
+WHERE Id = @ProductId AND TenantId = @TenantId AND StockQuantity >= @Quantity";
 
             var rows = await Connection.ExecuteAsync(
                 new CommandDefinition(sql,
@@ -82,7 +83,8 @@ WHERE Id = @ProductId AND StockQuantity >= @Quantity";
                         LastAdjustment = DateTime.UtcNow,
                         AdjustedBy = adjustedBy,
                         AdjustmentReason = reason ?? "Stock adjustment",
-                        ProductId = productId
+                        ProductId = productId,
+                        TenantId = TenantContext.CurrentTenantIdValue
                     },
                     transaction: Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
@@ -99,12 +101,13 @@ WHERE Id = @ProductId AND StockQuantity >= @Quantity";
 SELECT * FROM Products
 WHERE IsDeleted = 0
   AND IsActive = 1
+  AND TenantId = @TenantId
   AND (Sku LIKE @kw OR Name LIKE @kw OR Barcode LIKE @kw)
 ORDER BY Sku
 LIMIT @skip, @take";
 
             var result = await Connection.QueryAsync<Product>(
-                new CommandDefinition(sql, new { kw, skip, take }, transaction: Transaction,
+                new CommandDefinition(sql, new { kw, skip, take, TenantId = TenantContext.CurrentTenantIdValue }, transaction: Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
             return result.AsList();
         }
@@ -118,11 +121,12 @@ LIMIT @skip, @take";
 SELECT * FROM Products
 WHERE IsDeleted = 0
   AND IsActive = 1
+  AND TenantId = @TenantId
   AND Barcode = @barcode
 LIMIT 1";
 
             return await Connection.QuerySingleOrDefaultAsync<Product>(
-                new CommandDefinition(sql, new { barcode }, transaction: Transaction,
+                new CommandDefinition(sql, new { barcode, TenantId = TenantContext.CurrentTenantIdValue }, transaction: Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
@@ -142,7 +146,7 @@ SET StockQuantity = StockQuantity + @Quantity,
     AdjustedBy = @AdjustedBy,
     AdjustmentReason = @AdjustmentReason,
     IsActive = 1
-WHERE Id = @ProductId";
+WHERE Id = @ProductId AND TenantId = @TenantId";
 
             var rows = await Connection.ExecuteAsync(
                 new CommandDefinition(sql,
@@ -152,7 +156,8 @@ WHERE Id = @ProductId";
                         LastAdjustment = DateTime.UtcNow,
                         AdjustedBy = adjustedBy,
                         AdjustmentReason = reason ?? "Stock adjustment",
-                        ProductId = productId
+                        ProductId = productId,
+                        TenantId = TenantContext.CurrentTenantIdValue
                     },
                     transaction: Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
