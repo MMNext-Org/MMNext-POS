@@ -121,6 +121,8 @@ namespace MMNextPOS.WinForms
         private StarSalePriceTransfersListPage _starSalePriceTransfersListPage = null!;
 
         private ReportsViewerForm _reportsViewerForm = null!;
+        private AssistantChatPage _assistantChatPage = null!;
+        private readonly IBurmeseAssistantService _burmeseAssistantService;
 
         // Navigation (native: sidebar list + content panel, was
         // DevExpress FluentDesignFormContainer/NavigationPane)
@@ -167,7 +169,8 @@ namespace MMNextPOS.WinForms
                     IThemeService themeService,
                     ILanguageService languageService,
                     ITranslationService translationService,
-                    IReportService reportService)
+                    IReportService reportService,
+                    IBurmeseAssistantService burmeseAssistantService)
         {
             _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
             _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
@@ -207,6 +210,7 @@ namespace MMNextPOS.WinForms
             _languageService = languageService ?? throw new ArgumentNullException(nameof(languageService));
             _translationService = translationService ?? throw new ArgumentNullException(nameof(translationService));
             _reportService = reportService ?? throw new ArgumentNullException(nameof(reportService));
+            _burmeseAssistantService = burmeseAssistantService ?? throw new ArgumentNullException(nameof(burmeseAssistantService));
 
             InitializeComponent();
             InitializeListPages();
@@ -414,6 +418,7 @@ namespace MMNextPOS.WinForms
 
             // Reports
             _reportsViewerForm = new ReportsViewerForm(_reportService, _serviceProvider);
+            _assistantChatPage = new AssistantChatPage(_burmeseAssistantService);
 
             // System administration (resolved from DI; services not needed elsewhere here)
             _backupsListPage = _serviceProvider.GetRequiredService<BackupsListPage>();
@@ -525,6 +530,7 @@ namespace MMNextPOS.WinForms
             if (isAdmin || isManager)
             {
                 AddNavigationPage("Reports", _reportsViewerForm);
+                AddNavigationPage("AI Assistant", _assistantChatPage);
             }
 
             // ============ TRANSACTIONS ============

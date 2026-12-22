@@ -63,6 +63,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<LiveSaleForm>();
                     services.AddTransient<OutstandingForm>();
                     services.AddTransient<ReportsViewerForm>(); // Reports viewer
+                    services.AddTransient<AssistantChatPage>(); // Burmese AI assistant chat
                     services.AddTransient<ChangePasswordForm>();
                     services.AddTransient<ResetPasswordForm>();
                     services.AddTransient<LicenseRegistrationForm>(); // License activation

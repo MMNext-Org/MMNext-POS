@@ -107,6 +107,7 @@ namespace MMNextPOS.WinForms.Tests
 
             // Report service
             services.AddSingleton(Mock.Of<IReportService>());
+            services.AddSingleton(Mock.Of<IBurmeseAssistantService>());
 
             // Auth / licensing
             services.AddSingleton(Mock.Of<ITurnstileVerificationService>());
@@ -701,7 +702,8 @@ namespace MMNextPOS.WinForms.Tests
                     sp.GetRequiredService<IThemeService>(),
                     sp.GetRequiredService<ILanguageService>(),
                     sp.GetRequiredService<ITranslationService>(),
-                    sp.GetRequiredService<IReportService>()
+                    sp.GetRequiredService<IReportService>(),
+                    sp.GetRequiredService<IBurmeseAssistantService>()
                 );
                 Assert.False(form.IsDisposed);
                 form.Dispose();
