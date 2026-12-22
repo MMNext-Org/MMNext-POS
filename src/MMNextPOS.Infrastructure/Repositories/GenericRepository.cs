@@ -90,6 +90,18 @@ namespace MMNextPOS.Infrastructure.Repositories
                 idProp.SetValue(entity, (int)id);
             }
 
+            // A Company is its own tenant: TenantId must equal its own Id,
+            // not the provisioning caller's tenant stamped above.
+            if (entity is Company company && company.TenantId != company.Id)
+            {
+                company.TenantId = company.Id;
+                await Connection.ExecuteAsync(
+                    new CommandDefinition(
+                        $"UPDATE `{_tableName}` SET `TenantId` = @TenantId WHERE `Id` = @Id",
+                        new { TenantId = company.Id, Id = company.Id },
+                        transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+            }
+
             return entity;
         }
 
