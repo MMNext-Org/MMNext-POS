@@ -77,6 +77,52 @@ namespace MMNextPOS.Application.Services
             await _auditService.LogAsync(nameof(LicenseInfo), id, "Delete", existing, null, 1, "System", $"Deleted license {existing?.LicenseKey ?? id.ToString()}", cancellationToken).ConfigureAwait(false);
         }
 
+        public async Task<LicenseInfo> RegisterAsync(BusinessRegistrationRequest request, CancellationToken cancellationToken = default)
+        {
+            if (request == null) throw new ArgumentNullException(nameof(request));
+            if (string.IsNullOrWhiteSpace(request.BusinessName))
+                throw new ArgumentException("Business name is required.", nameof(request));
+            if (string.IsNullOrWhiteSpace(request.OwnerName))
+                throw new ArgumentException("Your name is required.", nameof(request));
+            if (string.IsNullOrWhiteSpace(request.Phone))
+                throw new ArgumentException("Phone number is required.", nameof(request));
+            if (!IsValidEmail(request.Email))
+                throw new ArgumentException("A valid email address is required.", nameof(request));
+
+            // No key is shown to or entered by the owner: generate the
+            // internal license key and apply the standard-plan defaults.
+            var activation = new LicenseActivationRequest(
+                LicenseKey: GenerateLicenseKey(),
+                CompanyName: request.BusinessName.Trim(),
+                ContactPerson: request.OwnerName.Trim(),
+                Email: request.Email.Trim(),
+                Phone: request.Phone.Trim(),
+                Address: request.Address?.Trim(),
+                MaxUsers: RegistrationDefaults.MaxUsers,
+                MaxDevices: RegistrationDefaults.MaxDevices,
+                SubscriptionDays: RegistrationDefaults.SubscriptionDays);
+
+            return await ActivateAsync(activation, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static string GenerateLicenseKey() =>
+            "MMNX-REG-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
+
+        private static bool IsValidEmail(string? email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return false;
+            }
+
+            var trimmed = email.Trim();
+            var at = trimmed.IndexOf('@');
+            return at > 0
+                   && at < trimmed.Length - 3
+                   && trimmed.IndexOf('.', at) > at + 1
+                   && !trimmed.Contains(' ');
+        }
+
         public async Task<LicenseInfo> ActivateAsync(LicenseActivationRequest request, CancellationToken cancellationToken = default)
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
@@ -135,6 +181,7 @@ namespace MMNextPOS.Application.Services
                     MacAddress = fingerprint.MacAddress,
                     CpuId = fingerprint.CpuId,
                     HardDiskSerial = fingerprint.HardDiskSerial,
+                    MotherboardSerial = fingerprint.MotherboardSerialHash,
                     OsVersion = fingerprint.OsVersion,
                     IsActive = true,
                     LastSeenAt = now
@@ -151,6 +198,11 @@ namespace MMNextPOS.Application.Services
                     alreadyBound.RegistrationId = registration.Id;
                     alreadyBound.IsActive = true;
                     alreadyBound.LastSeenAt = now;
+                    // Backfill hardware serial hashes for devices bound by
+                    // older builds that did not capture them.
+                    alreadyBound.CpuId ??= fingerprint.CpuId;
+                    alreadyBound.HardDiskSerial ??= fingerprint.HardDiskSerial;
+                    alreadyBound.MotherboardSerial ??= fingerprint.MotherboardSerialHash;
                     await _deviceRepo.UpdateAsync(alreadyBound, cancellationToken).ConfigureAwait(false);
                 }
 
