@@ -216,7 +216,16 @@ namespace MMNextPOS.WinForms
                     var dbInit = serviceProvider.GetRequiredService<DatabaseInitializer>();
                     await dbInit.InitializeAsync();
 
-                    await ReportMenuInitializer.InitializeAsync(serviceProvider);
+                    // Seeding the StarReorder report-menu entry is
+                    // non-critical: never let it block startup.
+                    try
+                    {
+                        await ReportMenuInitializer.InitializeAsync(serviceProvider);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "Report menu seed failed; continuing startup");
+                    }
 
                     // Background cloud-sync loop: drains the offline outbox
                     // when a Sync endpoint is configured, idles otherwise.
@@ -296,7 +305,11 @@ namespace MMNextPOS.WinForms
                     {
                         // expected on shutdown
                     }
-                    Log.CloseAndFlush();
+                    // Do NOT CloseAndFlush here: this finally runs before
+                    // the outer catch logs the fatal error, and closing
+                    // the logger first silently drops that log entry
+                    // (the stack trace we need to diagnose startup
+                    // failures). The outer finally flushes instead.
                 }
             }
             catch (Exception ex)
@@ -324,7 +337,9 @@ namespace MMNextPOS.WinForms
         {
             var message =
                 "MMNext POS could not start.\n\n" +
-                ex.Message + "\n\n" +
+                ex.GetType().Name + ": " + ex.Message + "\n\n" +
+                "Details (also in the log file):\n" +
+                Truncate(ex.ToString(), 1500) + "\n\n" +
                 "Please check:\n" +
                 "1. MySQL server is installed and running (localhost:3306).\n" +
                 "2. The connection string in appsettings.json " +
@@ -346,6 +361,9 @@ namespace MMNextPOS.WinForms
                 // Last resort: nothing else we can surface to the user.
             }
         }
+
+        static string Truncate(string value, int maxLength) =>
+            value.Length <= maxLength ? value : value[..maxLength] + "\n... (truncated)";
 
         /// <summary>
         /// Verifies the active license + device binding. When invalid, shows

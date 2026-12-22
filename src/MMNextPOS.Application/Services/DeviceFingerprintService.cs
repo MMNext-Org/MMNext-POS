@@ -35,11 +35,25 @@ namespace MMNextPOS.Application.Services
             string? cpuHash = null;
             if (OperatingSystem.IsWindows())
             {
-                motherboardHash = HashSerial(ReadWmiSerial(
-                    "SELECT SerialNumber FROM Win32_BaseBoard", "SerialNumber"));
-                diskHash = HashSerial(ReadDiskSerial());
-                cpuHash = HashSerial(ReadWmiSerial(
-                    "SELECT ProcessorId FROM Win32_Processor", "ProcessorId"));
+                // Guard the whole WMI section, not just each query: if
+                // System.Management itself cannot load/JIT (stale or
+                // partial build output), the failure surfaces at this
+                // call site, outside the per-query try/catch blocks.
+                // Serial capture must never block startup/registration.
+                try
+                {
+                    motherboardHash = HashSerial(ReadWmiSerial(
+                        "SELECT SerialNumber FROM Win32_BaseBoard", "SerialNumber"));
+                    diskHash = HashSerial(ReadDiskSerial());
+                    cpuHash = HashSerial(ReadWmiSerial(
+                        "SELECT ProcessorId FROM Win32_Processor", "ProcessorId"));
+                }
+                catch
+                {
+                    motherboardHash = null;
+                    diskHash = null;
+                    cpuHash = null;
+                }
             }
 
             return new DeviceFingerprint(
