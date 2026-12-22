@@ -153,7 +153,7 @@ namespace MMNextPOS.WinForms
             // Form setup
             this.Text = "MMNext POS - Login";
             this.BackColor = BrandTheme.Cream;
-            this.Size = new System.Drawing.Size(480, 620);
+            this.Size = new System.Drawing.Size(480, 720);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = false;
@@ -173,6 +173,12 @@ namespace MMNextPOS.WinForms
             };
 
             int row = 0;
+
+            // Brand logo
+            var logoBox = BrandAssets.CreateLogoBox(96);
+            logoBox.Dock = DockStyle.Fill;
+            mainLayout.Controls.Add(logoBox, 0, row++);
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
 
             // Title
             _titleLabel = new NativeLabel

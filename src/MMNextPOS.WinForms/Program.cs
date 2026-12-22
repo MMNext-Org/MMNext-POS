@@ -88,6 +88,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<ChangePasswordForm>();
                     services.AddTransient<ResetPasswordForm>();
                     services.AddTransient<LicenseRegistrationForm>(); // License activation
+                    services.AddTransient<FirstRunAdminForm>(); // First-run admin setup
 
                     // WinForms Services
                     services.AddTransient<IReportService, Services.WinFormsReportService>(); // WinForms native template-engine ReportService
@@ -257,6 +258,15 @@ namespace MMNextPOS.WinForms
                         return;
                     }
 
+                    // First-run gate: a fresh database has no users, so
+                    // nobody could log in. Create the admin account (and
+                    // seed defaults) before the login form. Installs with
+                    // existing users skip this entirely.
+                    if (!EnforceFirstRunSetupAsync(serviceProvider).GetAwaiter().GetResult())
+                    {
+                        return;
+                    }
+
                     // Login loop - continue until user exits (not logout)
                     DialogResult loginResult;
                     MainForm? mainForm = null;
@@ -412,6 +422,44 @@ namespace MMNextPOS.WinForms
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
             return false;
+        }
+
+        /// <summary>
+        /// Shows the create-admin dialog when the database has no users
+        /// yet (fresh install, right after business registration).
+        /// Returns false if the user cancels — the caller should exit.
+        /// </summary>
+        static async Task<bool> EnforceFirstRunSetupAsync(IServiceProvider rootProvider)
+        {
+            bool needsSetup;
+            using (var scope = rootProvider.CreateScope())
+            {
+                var setup = scope.ServiceProvider.GetRequiredService<IFirstRunSetupService>();
+                needsSetup = await setup.NeedsSetupAsync().ConfigureAwait(false);
+            }
+
+            if (!needsSetup)
+            {
+                return true;
+            }
+
+            Log.Information("No users found; showing first-run admin setup.");
+            using var formScope = rootProvider.CreateScope();
+            var form = formScope.ServiceProvider.GetRequiredService<FirstRunAdminForm>();
+            var result = form.ShowDialog();
+
+            if (result != DialogResult.OK)
+            {
+                MessageBox.Show(
+                    "An admin account is required before you can log in. " +
+                    "The application will now exit; run it again to finish setup.",
+                    "MMNext POS — Setup Required",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return false;
+            }
+
+            return true;
         }
 
         static async Task RunHealthCheckEndpoint(IConfiguration configuration, IServiceProvider rootProvider, CancellationToken cancellationToken)

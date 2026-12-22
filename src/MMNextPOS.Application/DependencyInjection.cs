@@ -140,6 +140,7 @@ namespace MMNextPOS.Application
             services.AddScoped<ITenantActivationCodeRepository, TenantActivationCodeRepository>();
             services.AddScoped<ISyncOutboxRepository, SyncOutboxRepository>();
             services.AddScoped<Services.ITenantProvisioningService, Services.TenantProvisioningService>();
+            services.AddScoped<Services.IFirstRunSetupService, Services.FirstRunSetupService>();
             services.AddScoped<Services.ISyncOutboxService, Services.SyncOutboxService>();
             services.Configure<Services.SyncOptions>(configuration.GetSection(Services.SyncOptions.SectionName));
             services.AddScoped<Services.ISyncTransport, Services.HttpSyncTransport>();

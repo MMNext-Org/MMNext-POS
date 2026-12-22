@@ -97,22 +97,9 @@ namespace MMNextPOS.WinForms
                 Padding = new Padding(28, 22, 28, 18)
             };
 
-            // Logo badge: light-green rounded-look square with the brand "N✓".
-            var badge = new Panel
-            {
-                Dock = DockStyle.Left,
-                Width = 72,
-                BackColor = BrandTheme.Accent
-            };
-            var badgeLabel = new Label
-            {
-                Text = "N✓",
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font(BrandTheme.FontFamily, 26F, FontStyle.Bold),
-                ForeColor = BrandTheme.PrimaryDark
-            };
-            badge.Controls.Add(badgeLabel);
+            var badge = BrandAssets.CreateLogoBox(72);
+            badge.Dock = DockStyle.Left;
+            badge.Width = 72;
 
             var titlePanel = new Panel
             {

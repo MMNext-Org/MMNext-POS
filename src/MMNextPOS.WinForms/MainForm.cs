@@ -327,6 +327,31 @@ namespace MMNextPOS.WinForms
                 BorderStyle = BorderStyle.None,
                 Appearance = { BackColor = BrandTheme.PrimaryDark }
             };
+            // Brand header: real logo + app name at the top of the sidebar.
+            var brandPanel = new NativePanel
+            {
+                Dock = DockStyle.Top,
+                Height = 76,
+                BorderStyle = BorderStyle.None,
+                Padding = new Padding(14, 10, 14, 10),
+                Appearance = { BackColor = BrandTheme.PrimaryDark }
+            };
+            var brandLogo = BrandAssets.CreateLogoBox(56);
+            brandLogo.Dock = DockStyle.Left;
+            brandLogo.Width = 56;
+            var brandTitle = new NativeLabel
+            {
+                Dock = DockStyle.Fill,
+                Text = "MMNext POS",
+                Font = new System.Drawing.Font("Segoe UI", 15F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center }, ForeColor = System.Drawing.Color.White },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Padding = new Padding(12, 0, 0, 0)
+            };
+            brandPanel.Controls.Add(brandTitle);
+            brandPanel.Controls.Add(brandLogo);
+
+            _sidebarPanel.Controls.Add(brandPanel);
             _sidebarPanel.Controls.Add(userInfoPanel);
             _sidebarPanel.Controls.Add(_navigationList);
 
