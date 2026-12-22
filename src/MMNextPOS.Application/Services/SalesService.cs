@@ -12,6 +12,9 @@ namespace MMNextPOS.Application.Services
 {
     public class SalesService : ISalesService
     {
+        /// <summary>Fallback stock location for legacy sales that carry no LocationId.</summary>
+        public const int DefaultStockLocationId = 1;
+
         private readonly ISaleRepository _saleRepo;
         private readonly ISaleDetailRepository _saleDetailRepo;
         private readonly IProductRepository _productRepo;
@@ -179,9 +182,16 @@ namespace MMNextPOS.Application.Services
 
                 // 5) Atomic stock reservation per line. InsufficientStockException
                 //    on any line rolls the whole transaction back; no later lines run.
+                //    Stock comes from the sale's own location (multi-branch/SaaS);
+                //    legacy sales without a location fall back to the default location 1.
+                var stockLocationId = sale.LocationId ?? DefaultStockLocationId;
+                if (stockLocationId <= 0)
+                {
+                    throw new ValidationException("Sale location must be a positive location id.");
+                }
                 foreach (var d in aggregated)
                 {
-                    var ok = await _productRepo.TryDecrementStockAsync(d.ProductId, d.Quantity, 1, "Sale", cancellationToken).ConfigureAwait(false);
+                    var ok = await _productRepo.TryDecrementStockAsync(d.ProductId, d.Quantity, stockLocationId, "Sale", cancellationToken).ConfigureAwait(false);
                     if (!ok)
                     {
                         var p = await _productRepo.GetByIdAsync(d.ProductId, cancellationToken).ConfigureAwait(false);
@@ -485,8 +495,26 @@ namespace MMNextPOS.Application.Services
                 // 2) Get the original sale details for validation
                 var saleDetails = await _saleDetailRepo.GetBySaleIdAsync(returnRequest.SaleId, cancellationToken).ConfigureAwait(false);
 
-                // 3) Validate each return line against the original sale
-                foreach (var returnLine in returnRequest.Lines)
+                // 3) Aggregate duplicate return lines for the same sale detail
+                //    BEFORE validating quantities, so splitting one return into
+                //    several lines cannot bypass the available-to-return cap.
+                var aggregatedLines = returnRequest.Lines
+                    .GroupBy(l => l.SaleDetailId)
+                    .Select(g => new
+                    {
+                        SaleDetailId = g.Key,
+                        ProductIds = g.Select(l => l.ProductId).Distinct().ToList(),
+                        Quantity = g.Sum(l => l.Quantity),
+                        HasNonPositiveLine = g.Any(l => l.Quantity <= 0),
+                        Reason = g.Select(l => l.Reason).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r))
+                    })
+                    .ToList();
+
+                // 4) Validate each aggregated line against the original sale.
+                //    The refund price always comes from the original sale line;
+                //    any caller-supplied UnitPrice is ignored.
+                var validatedLines = new List<(SaleDetail Original, int Quantity, decimal RefundAmount, string? Reason)>();
+                foreach (var returnLine in aggregatedLines)
                 {
                     var originalDetail = saleDetails.FirstOrDefault(d => d.Id == returnLine.SaleDetailId);
                     if (originalDetail == null)
@@ -494,10 +522,15 @@ namespace MMNextPOS.Application.Services
                         throw new ValidationException($"Sale detail {returnLine.SaleDetailId} not found in the original sale.");
                     }
 
-                    // Check if quantity is valid
-                    if (returnLine.Quantity <= 0)
+                    if (returnLine.HasNonPositiveLine || returnLine.Quantity <= 0)
                     {
-                        throw new ValidationException($"Return quantity must be positive for product {returnLine.ProductId}.");
+                        throw new ValidationException($"Return quantity must be positive for product {originalDetail.ProductId}.");
+                    }
+
+                    if (returnLine.ProductIds.Any(pid => pid != originalDetail.ProductId))
+                    {
+                        throw new ValidationException(
+                            $"Return product does not match the original sale detail {returnLine.SaleDetailId}.");
                     }
 
                     // Check if we're not returning more than was sold (accounting for previous returns)
@@ -509,15 +542,25 @@ namespace MMNextPOS.Application.Services
                     {
                         throw new ValidationException($"Cannot return {returnLine.Quantity} units. Only {availableToReturn} units available for return.");
                     }
+
+                    // Prorate the original line total (which already includes the
+                    // line discount and tax) by the returned fraction, so a partial
+                    // return refunds exactly its share of what was paid.
+                    var originalLineTotal = originalDetail.CalculateLineTotal();
+                    var refundAmount = Math.Round(
+                        originalLineTotal * returnLine.Quantity / originalDetail.Quantity,
+                        2, MidpointRounding.ToEven);
+
+                    validatedLines.Add((originalDetail, returnLine.Quantity, refundAmount, returnLine.Reason));
                 }
 
-                // 4) Generate return number
+                // 5) Generate return number
                 var returnNo = await _returnNumberGenerator.NextAsync("RET", CancellationToken.None).ConfigureAwait(false);
 
-                // 5) Create the sales return header
+                // 6) Create the sales return header
                 var salesReturn = new SalesReturn
                 {
-                    ReturnNo = returnRequest.ReturnNo ?? string.Empty,
+                    ReturnNo = returnRequest.ReturnNo ?? returnNo,
                     SaleId = returnRequest.SaleId,
                     CustomerId = returnRequest.CustomerId,
                     ReturnDate = DateTime.UtcNow,
@@ -529,53 +572,48 @@ namespace MMNextPOS.Application.Services
 
                 var createdReturn = await _salesReturnRepo.AddAsync(salesReturn, cancellationToken).ConfigureAwait(false);
 
-                // 6) Process each return line
+                // 7) Process each aggregated return line
                 decimal totalReturnAmount = 0m;
 
-                foreach (var returnLine in returnRequest.Lines)
+                foreach (var (originalDetail, quantity, refundAmount, reason) in validatedLines)
                 {
-                    var originalDetail = saleDetails.First(d => d.Id == returnLine.SaleDetailId);
-
-                    // Calculate line total
-                    var lineTotal = returnLine.Quantity * returnLine.UnitPrice;
-
-                    // Create return detail
+                    // Create return detail at the original sale price
                     var returnDetail = new SalesReturnDetail
                     {
                         SalesReturnId = createdReturn.Id,
-                        SaleDetailId = returnLine.SaleDetailId,
-                        ProductId = returnLine.ProductId,
-                        Quantity = returnLine.Quantity,
-                        UnitPrice = returnLine.UnitPrice,
-                        Reason = returnLine.Reason
+                        SaleDetailId = originalDetail.Id,
+                        ProductId = originalDetail.ProductId,
+                        Quantity = quantity,
+                        UnitPrice = originalDetail.UnitPrice,
+                        Reason = reason
                     };
 
                     await _salesReturnDetailRepo.AddAsync(returnDetail, cancellationToken).ConfigureAwait(false);
 
-                    totalReturnAmount += lineTotal;
+                    totalReturnAmount += refundAmount;
 
-                    // 7) Restore stock for the returned product
+                    // Restore stock for the returned product
                     var incrementSuccess = await _productRepo.TryIncrementStockAsync(
-                        returnLine.ProductId,
-                        returnLine.Quantity,
+                        originalDetail.ProductId,
+                        quantity,
                         returnRequest.CreatedByUserId ?? 0,
-                        returnLine.Reason ?? returnRequest.Reason ?? "Customer return",
+                        reason ?? returnRequest.Reason ?? "Customer return",
                         cancellationToken).ConfigureAwait(false);
 
                     if (!incrementSuccess)
                     {
-                        throw new ValidationException($"Failed to restore stock for product {returnLine.ProductId}. Product may not exist.");
+                        throw new ValidationException($"Failed to restore stock for product {originalDetail.ProductId}. Product may not exist.");
                     }
 
-                    // 8) Create stock movement for the return
+                    // Create stock movement for the return
                     await _stockMovementService.AddReturnMovementAsync(
                         returnId: createdReturn.Id,
-                        productId: returnLine.ProductId,
-                        quantity: returnLine.Quantity,
-                        unitCost: returnLine.UnitPrice,
+                        productId: originalDetail.ProductId,
+                        quantity: quantity,
+                        unitCost: originalDetail.UnitPrice,
                         locationId: null,
                         createdByUserId: returnRequest.CreatedByUserId,
-                        reason: returnLine.Reason ?? returnRequest.Reason ?? "Customer return",
+                        reason: reason ?? returnRequest.Reason ?? "Customer return",
                         cancellationToken: cancellationToken).ConfigureAwait(false);
                 }
 
@@ -613,11 +651,11 @@ namespace MMNextPOS.Application.Services
                         SaleId = createdReturn.SaleId,
                         CustomerId = createdReturn.CustomerId,
                         TotalAmount = createdReturn.TotalAmount,
-                        LineCount = returnRequest.Lines.Count
+                        LineCount = validatedLines.Count
                     },
                     userId: null,
                     userName: null,
-                    description: $"Return {createdReturn.ReturnNo} processed: {returnRequest.Lines.Count} lines, total {totalReturnAmount:C2}",
+                    description: $"Return {createdReturn.ReturnNo} processed: {validatedLines.Count} lines, total {totalReturnAmount:C2}",
                     cancellationToken: cancellationToken).ConfigureAwait(false);
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);

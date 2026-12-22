@@ -5,9 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,18 +23,18 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Currencies";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Code", Caption = "Code", Width = 80, Visible = true },
-                new GridColumn { FieldName = "Name", Caption = "Name", Width = 150, Visible = true },
-                new GridColumn { FieldName = "Symbol", Caption = "Symbol", Width = 80, Visible = true },
-                new GridColumn { FieldName = "ExchangeRate", Caption = "Exchange Rate", Width = 120, Visible = true, DisplayFormat = { FormatString = "n4", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 70, Visible = true },
-                new GridColumn { FieldName = "IsDefault", Caption = "Default", Width = 70, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Code", HeaderText = "Code", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Name", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Symbol", HeaderText = "Symbol", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ExchangeRate", HeaderText = "Exchange Rate", Width = 120, Visible = true, DefaultCellStyle = { Format = "n4" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsDefault", HeaderText = "Default", Width = 70, Visible = true }
             });
         }
 

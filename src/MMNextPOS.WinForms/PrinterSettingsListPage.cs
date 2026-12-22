@@ -5,9 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,24 +23,24 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Printers";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Code", Caption = "Code", Width = 130, Visible = true },
-                new GridColumn { FieldName = "Name", Caption = "Name", Width = 180, Visible = true },
-                new GridColumn { FieldName = "PrinterName", Caption = "Printer", Width = 190, Visible = true },
-                new GridColumn { FieldName = "DocumentType", Caption = "Document", Width = 100, Visible = true },
-                new GridColumn { FieldName = "PaperSize", Caption = "Paper", Width = 80, Visible = true },
-                new GridColumn { FieldName = "PaperWidthMm", Caption = "Width (mm)", Width = 90, Visible = true },
-                new GridColumn { FieldName = "CharactersPerLine", Caption = "Chars/Line", Width = 90, Visible = true },
-                new GridColumn { FieldName = "Copies", Caption = "Copies", Width = 70, Visible = true },
-                new GridColumn { FieldName = "OpenCashDrawer", Caption = "Drawer", Width = 70, Visible = true },
-                new GridColumn { FieldName = "AutoCut", Caption = "Auto Cut", Width = 75, Visible = true },
-                new GridColumn { FieldName = "IsDefault", Caption = "Default", Width = 70, Visible = true },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 70, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Code", HeaderText = "Code", Width = 130, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Name", Width = 180, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "PrinterName", HeaderText = "Printer", Width = 190, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "DocumentType", HeaderText = "Document", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "PaperSize", HeaderText = "Paper", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "PaperWidthMm", HeaderText = "Width (mm)", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CharactersPerLine", HeaderText = "Chars/Line", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Copies", HeaderText = "Copies", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "OpenCashDrawer", HeaderText = "Drawer", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "AutoCut", HeaderText = "Auto Cut", Width = 75, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsDefault", HeaderText = "Default", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true }
             });
         }
 

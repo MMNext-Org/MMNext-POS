@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 
 namespace MMNextPOS.WinForms
@@ -18,22 +17,22 @@ namespace MMNextPOS.WinForms
         private readonly ILicenseInfoService _licenseService;
         private readonly IDeviceFingerprintService _fingerprintService;
 
-        private LabelControl _titleLabel = null!;
-        private LabelControl _subtitleLabel = null!;
-        private LabelControl _statusLabel = null!;
-        private TextEdit _licenseKeyEdit = null!;
-        private TextEdit _companyEdit = null!;
-        private TextEdit _contactEdit = null!;
-        private TextEdit _emailEdit = null!;
-        private TextEdit _phoneEdit = null!;
-        private MemoEdit _addressEdit = null!;
-        private SpinEdit _maxUsersEdit = null!;
-        private SpinEdit _maxDevicesEdit = null!;
-        private SpinEdit _subscriptionDaysEdit = null!;
-        private TextEdit _fingerprintEdit = null!;
-        private SimpleButton _activateButton = null!;
-        private SimpleButton _cancelButton = null!;
-        private SimpleButton _copyFingerprintButton = null!;
+        private NativeLabel _titleLabel = null!;
+        private NativeLabel _subtitleLabel = null!;
+        private NativeLabel _statusLabel = null!;
+        private NativeTextEdit _licenseKeyEdit = null!;
+        private NativeTextEdit _companyEdit = null!;
+        private NativeTextEdit _contactEdit = null!;
+        private NativeTextEdit _emailEdit = null!;
+        private NativeTextEdit _phoneEdit = null!;
+        private NativeMemoEdit _addressEdit = null!;
+        private NativeSpinEdit _maxUsersEdit = null!;
+        private NativeSpinEdit _maxDevicesEdit = null!;
+        private NativeSpinEdit _subscriptionDaysEdit = null!;
+        private NativeTextEdit _fingerprintEdit = null!;
+        private NativeButton _activateButton = null!;
+        private NativeButton _cancelButton = null!;
+        private NativeButton _copyFingerprintButton = null!;
 
         private DeviceFingerprint _fingerprint;
 
@@ -115,17 +114,17 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             // Title banner (spans both columns)
-            _titleLabel = new LabelControl
+            _titleLabel = new NativeLabel
             {
                 Text = "Activate MMNext POS",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Font = new Font("Segoe UI", 14F, FontStyle.Bold, GraphicsUnit.Point)
             };
-            _subtitleLabel = new LabelControl
+            _subtitleLabel = new NativeLabel
             {
                 Text = "Enter your license key and company details. This device will be bound to the license.",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { ForeColor = Color.DimGray },
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point)
@@ -139,7 +138,7 @@ namespace MMNextPOS.WinForms
 
             // License Key
             mainLayout.Controls.Add(CreateLabel("License Key *:"), 0, 2);
-            _licenseKeyEdit = new TextEdit
+            _licenseKeyEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -154,28 +153,28 @@ namespace MMNextPOS.WinForms
 
             // Company
             mainLayout.Controls.Add(CreateLabel("Company Name *:"), 0, 3);
-            _companyEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _companyEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             _companyEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_companyEdit, 1, 3);
 
             // Contact
             mainLayout.Controls.Add(CreateLabel("Contact Person:"), 0, 4);
-            _contactEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _contactEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_contactEdit, 1, 4);
 
             // Email
             mainLayout.Controls.Add(CreateLabel("Email:"), 0, 5);
-            _emailEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _emailEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_emailEdit, 1, 5);
 
             // Phone
             mainLayout.Controls.Add(CreateLabel("Phone:"), 0, 6);
-            _phoneEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _phoneEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             mainLayout.Controls.Add(_phoneEdit, 1, 6);
 
             // Address
             mainLayout.Controls.Add(CreateLabel("Address:"), 0, 7);
-            _addressEdit = new MemoEdit
+            _addressEdit = new NativeMemoEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MaxLength = 300 }
@@ -184,7 +183,7 @@ namespace MMNextPOS.WinForms
 
             // Max Users
             mainLayout.Controls.Add(CreateLabel("Max Users *:"), 0, 8);
-            _maxUsersEdit = new SpinEdit
+            _maxUsersEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 500, Increment = 1 }
@@ -194,7 +193,7 @@ namespace MMNextPOS.WinForms
 
             // Max Devices
             mainLayout.Controls.Add(CreateLabel("Max Devices *:"), 0, 9);
-            _maxDevicesEdit = new SpinEdit
+            _maxDevicesEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 50, Increment = 1 }
@@ -204,7 +203,7 @@ namespace MMNextPOS.WinForms
 
             // Subscription Days
             mainLayout.Controls.Add(CreateLabel("Subscription Days *:"), 0, 10);
-            _subscriptionDaysEdit = new SpinEdit
+            _subscriptionDaysEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 3650, Increment = 30 }
@@ -214,12 +213,12 @@ namespace MMNextPOS.WinForms
 
             // Device fingerprint (read-only) + copy button
             mainLayout.Controls.Add(CreateLabel("Device Fingerprint:"), 0, 11);
-            var fpPanel = new PanelControl
+            var fpPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
-            _fingerprintEdit = new TextEdit
+            _fingerprintEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 ReadOnly = true,
@@ -227,7 +226,7 @@ namespace MMNextPOS.WinForms
                 Font = new Font("Consolas", 9F, FontStyle.Regular, GraphicsUnit.Point)
             };
             _fingerprintEdit.Text = _fingerprint.Hash;
-            _copyFingerprintButton = new SimpleButton
+            _copyFingerprintButton = new NativeButton
             {
                 Text = "Copy",
                 Width = 70,
@@ -256,10 +255,10 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(fpPanel, 1, 11);
 
             // Status label
-            _statusLabel = new LabelControl
+            _statusLabel = new NativeLabel
             {
                 Text = string.Empty,
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { ForeColor = Color.Red },
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point)
@@ -269,7 +268,7 @@ namespace MMNextPOS.WinForms
 
             // Buttons (custom — we want to drive OK ourselves once activation
             // succeeds, so we don't inherit EditFormBase).
-            _activateButton = new SimpleButton
+            _activateButton = new NativeButton
             {
                 Text = "Activate",
                 Width = 130,
@@ -279,7 +278,7 @@ namespace MMNextPOS.WinForms
             };
             _activateButton.Click += OnActivateClick;
 
-            _cancelButton = new SimpleButton
+            _cancelButton = new NativeButton
             {
                 Text = "Exit",
                 DialogResult = DialogResult.Cancel,
@@ -287,11 +286,11 @@ namespace MMNextPOS.WinForms
                 Height = 36
             };
 
-            var buttonPanel = new PanelControl
+            var buttonPanel = new NativePanel
             {
                 Dock = DockStyle.Bottom,
                 Height = 56,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             buttonPanel.Controls.Add(_activateButton);
             buttonPanel.Controls.Add(_cancelButton);
@@ -308,13 +307,13 @@ namespace MMNextPOS.WinForms
             ValidateForm();
         }
 
-        private LabelControl CreateLabel(string text) =>
+        private NativeLabel CreateLabel(string text) =>
             new()
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
 

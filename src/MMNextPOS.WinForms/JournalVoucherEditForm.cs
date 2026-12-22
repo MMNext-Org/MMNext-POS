@@ -4,11 +4,6 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -19,16 +14,15 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public partial class JournalVoucherEditForm : EditFormBase
     {
-        private TextEdit _voucherNoEdit = null!;
-        private DateEdit _voucherDateEdit = null!;
-        private TextEdit _referenceNoEdit = null!;
-        private MemoEdit _descriptionEdit = null!;
-        private GridControl _linesGrid = null!;
-        private GridView _linesView = null!;
+        private NativeTextEdit _voucherNoEdit = null!;
+        private NativeDateEdit _voucherDateEdit = null!;
+        private NativeTextEdit _referenceNoEdit = null!;
+        private NativeMemoEdit _descriptionEdit = null!;
+        private DataGridView _linesGrid = null!;
         private BindingList<JournalVoucherDetail> _lines = null!;
-        private LabelControl _totalDebitLabel = null!;
-        private LabelControl _totalCreditLabel = null!;
-        private LabelControl _differenceLabel = null!;
+        private NativeLabel _totalDebitLabel = null!;
+        private NativeLabel _totalCreditLabel = null!;
+        private NativeLabel _differenceLabel = null!;
 
         public JournalVoucherEditForm()
         {
@@ -67,28 +61,28 @@ namespace MMNextPOS.WinForms
 
             // Voucher No
             layout.Controls.Add(CreateLabel("Voucher #:"), 0, 0);
-            _voucherNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _voucherNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             layout.Controls.Add(_voucherNoEdit, 1, 0);
 
             // Voucher Date
             layout.Controls.Add(CreateLabel("Date:"), 0, 1);
-            _voucherDateEdit = new DateEdit { Dock = DockStyle.Fill, EditValue = DateTime.Today };
+            _voucherDateEdit = new NativeDateEdit { Dock = DockStyle.Fill, EditValue = DateTime.Today };
             layout.Controls.Add(_voucherDateEdit, 1, 1);
 
             // Reference No
             layout.Controls.Add(CreateLabel("Reference:"), 0, 2);
-            _referenceNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _referenceNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             layout.Controls.Add(_referenceNoEdit, 1, 2);
 
             // Description
             layout.Controls.Add(CreateLabel("Description:"), 0, 3);
-            _descriptionEdit = new MemoEdit { Dock = DockStyle.Fill };
+            _descriptionEdit = new NativeMemoEdit { Dock = DockStyle.Fill };
             layout.Controls.Add(_descriptionEdit, 1, 3);
 
             // Totals
-            _totalDebitLabel = new LabelControl { Text = "Debit: 0.00", Dock = DockStyle.Fill };
-            _totalCreditLabel = new LabelControl { Text = "Credit: 0.00", Dock = DockStyle.Fill };
-            _differenceLabel = new LabelControl { Text = "Difference: 0.00", Dock = DockStyle.Fill, Appearance = { ForeColor = Color.Red } };
+            _totalDebitLabel = new NativeLabel { Text = "Debit: 0.00", Dock = DockStyle.Fill };
+            _totalCreditLabel = new NativeLabel { Text = "Credit: 0.00", Dock = DockStyle.Fill };
+            _differenceLabel = new NativeLabel { Text = "Difference: 0.00", Dock = DockStyle.Fill, Appearance = { ForeColor = Color.Red } };
             var totalsPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
             totalsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             totalsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
@@ -101,16 +95,14 @@ namespace MMNextPOS.WinForms
 
             // Lines grid
             layout.Controls.Add(CreateLabel("Lines:"), 0, 5);
-            _linesGrid = new GridControl { Dock = DockStyle.Fill };
-            _linesView = new GridView();
-            _linesGrid.MainView = _linesView;
-            _linesGrid.ViewCollection.Add(_linesView);
+            _linesGrid = NativeGridHelper.CreateListGrid();
+            _linesGrid.ReadOnly = false;
             layout.Controls.Add(_linesGrid, 1, 5);
 
             // Line action buttons
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill };
-            var addLineBtn = new SimpleButton { Text = "Add Line", Dock = DockStyle.Left, Width = 90 };
-            var removeLineBtn = new SimpleButton { Text = "Remove Line", Dock = DockStyle.Left, Width = 100 };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill };
+            var addLineBtn = new NativeButton { Text = "Add Line", Dock = DockStyle.Left, Width = 90 };
+            var removeLineBtn = new NativeButton { Text = "Remove Line", Dock = DockStyle.Left, Width = 100 };
             addLineBtn.Click += (s, e) => AddLine();
             removeLineBtn.Click += (s, e) => RemoveLine();
             buttonPanel.Controls.Add(addLineBtn);
@@ -125,20 +117,17 @@ namespace MMNextPOS.WinForms
             _lines = new BindingList<JournalVoucherDetail>();
             _lines.ListChanged += (s, e) => RecomputeTotals();
 
-            _linesView.Columns.Clear();
-            _linesView.Columns.AddRange(new[]
-            {
-                new GridColumn { FieldName = nameof(JournalVoucherDetail.AccountCode), Caption = "Account Code", Width = 120 },
-                new GridColumn { FieldName = nameof(JournalVoucherDetail.AccountName), Caption = "Account Name", Width = 200 },
-                new GridColumn { FieldName = nameof(JournalVoucherDetail.DebitAmount), Caption = "Debit", Width = 120,
-                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = nameof(JournalVoucherDetail.CreditAmount), Caption = "Credit", Width = 120,
-                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = nameof(JournalVoucherDetail.Description), Caption = "Description", Width = 200 }
-            });
+            _linesGrid.Columns.Clear();
+            _linesGrid.Columns.AddRange(
+                NativeGridHelper.TextColumn(nameof(JournalVoucherDetail.AccountCode), "Account Code", 120),
+                NativeGridHelper.TextColumn(nameof(JournalVoucherDetail.AccountName), "Account Name", 200),
+                NativeGridHelper.TextColumn(nameof(JournalVoucherDetail.DebitAmount), "Debit", 120, "c2"),
+                NativeGridHelper.TextColumn(nameof(JournalVoucherDetail.CreditAmount), "Credit", 120, "c2"),
+                NativeGridHelper.TextColumn(nameof(JournalVoucherDetail.Description), "Description", 200));
+            NativeGridHelper.FinalizeColumns<JournalVoucherDetail>(_linesGrid);
 
             _linesGrid.DataSource = _lines;
-            _linesView.CellValueChanged += (s, e) => RecomputeTotals();
+            _linesGrid.CellValueChanged += (s, e) => RecomputeTotals();
         }
 
         private void AddLine()
@@ -151,16 +140,13 @@ namespace MMNextPOS.WinForms
                 CreditAmount = 0,
                 LineNo = _lines.Count
             });
-            _linesView.RefreshData();
         }
 
         private void RemoveLine()
         {
-            if (_linesView.FocusedRowHandle >= 0)
+            if (_linesGrid.CurrentRow?.DataBoundItem is JournalVoucherDetail row)
             {
-                var row = _linesView.GetRow(_linesView.FocusedRowHandle) as JournalVoucherDetail;
-                if (row != null)
-                    _lines.Remove(row);
+                _lines.Remove(row);
             }
         }
 
@@ -262,14 +248,14 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

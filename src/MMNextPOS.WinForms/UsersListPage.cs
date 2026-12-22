@@ -5,9 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,18 +23,18 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Users";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Username", Caption = "Username", Width = 120, Visible = true },
-                new GridColumn { FieldName = "FullName", Caption = "Full Name", Width = 200, Visible = true },
-                new GridColumn { FieldName = "Email", Caption = "Email", Width = 200, Visible = true },
-                new GridColumn { FieldName = "Phone", Caption = "Phone", Width = 120, Visible = true },
-                new GridColumn { FieldName = "LastLoginAt", Caption = "Last Login", Width = 150, Visible = true },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 70, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Username", HeaderText = "Username", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "FullName", HeaderText = "Full Name", Width = 200, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Email", HeaderText = "Email", Width = 200, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Phone", HeaderText = "Phone", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "LastLoginAt", HeaderText = "Last Login", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true }
             });
         }
 

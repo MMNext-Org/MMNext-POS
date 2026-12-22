@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -14,18 +13,18 @@ namespace MMNextPOS.WinForms
         private DashboardWidget _widget = null!;
         private bool _isNew = true;
 
-        private TextEdit _nameEdit = null!;
-        private TextEdit _displayNameEdit = null!;
-        private ComboBoxEdit _widgetTypeEdit = null!;
-        private ComboBoxEdit _dataSourceEdit = null!;
-        private ComboBoxEdit _timeRangeEdit = null!;
-        private ComboBoxEdit _sizeEdit = null!;
-        private SpinEdit _displayOrderEdit = null!;
-        private SpinEdit _widthEdit = null!;
-        private SpinEdit _heightEdit = null!;
-        private SpinEdit _maxRecordsEdit = null!;
-        private CheckEdit _isVisibleCheck = null!;
-        private CheckEdit _isEnabledCheck = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _displayNameEdit = null!;
+        private NativeComboBoxEdit _widgetTypeEdit = null!;
+        private NativeComboBoxEdit _dataSourceEdit = null!;
+        private NativeComboBoxEdit _timeRangeEdit = null!;
+        private NativeComboBoxEdit _sizeEdit = null!;
+        private NativeSpinEdit _displayOrderEdit = null!;
+        private NativeSpinEdit _widthEdit = null!;
+        private NativeSpinEdit _heightEdit = null!;
+        private NativeSpinEdit _maxRecordsEdit = null!;
+        private NativeCheckEdit _isVisibleCheck = null!;
+        private NativeCheckEdit _isEnabledCheck = null!;
 
         public DashboardWidgetEditForm() : this(new DashboardWidget()) { }
 
@@ -62,12 +61,12 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             layout.Controls.Add(CreateLabel("Name *:"), 0, 0);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_nameEdit, 1, 0);
 
             layout.Controls.Add(CreateLabel("Display Name:"), 0, 1);
-            _displayNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _displayNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             layout.Controls.Add(_displayNameEdit, 1, 1);
 
             layout.Controls.Add(CreateLabel("Widget Type *:"), 0, 2);
@@ -93,35 +92,35 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_sizeEdit, 1, 5);
 
             layout.Controls.Add(CreateLabel("Display Order:"), 0, 6);
-            _displayOrderEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 999 } };
+            _displayOrderEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 999 } };
             layout.Controls.Add(_displayOrderEdit, 1, 6);
 
             layout.Controls.Add(CreateLabel("Grid Width (1-12):"), 0, 7);
-            _widthEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 12 } };
+            _widthEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 12 } };
             layout.Controls.Add(_widthEdit, 1, 7);
 
             layout.Controls.Add(CreateLabel("Grid Height:"), 0, 8);
-            _heightEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 24 } };
+            _heightEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 24 } };
             layout.Controls.Add(_heightEdit, 1, 8);
 
             layout.Controls.Add(CreateLabel("Max Records:"), 0, 9);
-            _maxRecordsEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 1000 } };
+            _maxRecordsEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 1000 } };
             layout.Controls.Add(_maxRecordsEdit, 1, 9);
 
             layout.Controls.Add(CreateLabel("Visible:"), 0, 10);
-            _isVisibleCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isVisibleCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             layout.Controls.Add(_isVisibleCheck, 1, 10);
 
             ContentPanel.Controls.Add(layout);
 
             // Enabled flag lives in the free space of the last cell area
-            _isEnabledCheck = new CheckEdit { Text = "Enabled", Checked = true, Location = new Point(150, 440), Width = 100 };
+            _isEnabledCheck = new NativeCheckEdit { Text = "Enabled", Checked = true, Location = new Point(150, 440), Width = 100 };
             ContentPanel.Controls.Add(_isEnabledCheck);
         }
 
-        private ComboBoxEdit CreateComboBox(string[] items)
+        private NativeComboBoxEdit CreateComboBox(string[] items)
         {
-            var combo = new ComboBoxEdit { Dock = DockStyle.Fill };
+            var combo = new NativeComboBoxEdit { Dock = DockStyle.Fill };
             combo.Properties.Items.AddRange(items);
             return combo;
         }
@@ -172,12 +171,12 @@ namespace MMNextPOS.WinForms
             w.IsEnabled = _isEnabledCheck.Checked;
         }
 
-        private LabelControl CreateLabel(string text) => new()
+        private NativeLabel CreateLabel(string text) => new()
         {
             Text = text,
             Dock = DockStyle.Fill,
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+            AutoSizeMode = NativeLabelAutoSizeMode.None,
+            Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
             Padding = new Padding(0, 0, 10, 0)
         };
     }

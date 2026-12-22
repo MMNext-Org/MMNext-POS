@@ -7,9 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -43,19 +40,19 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Products";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Sku", Caption = "SKU", Width = 150, Visible = true },
-                new GridColumn { FieldName = "Name", Caption = "Product Name", Width = 250, Visible = true },
-                new GridColumn { FieldName = "Barcode", Caption = "Barcode", Width = 140, Visible = true },
-                new GridColumn { FieldName = "Price", Caption = "Price", Width = 100, Visible = true },
-                new GridColumn { FieldName = "StockQuantity", Caption = "Stock", Width = 80, Visible = true },
-                new GridColumn { FieldName = "MinStockAlertLevel", Caption = "Min Stock", Width = 80, Visible = true },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 70, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Sku", HeaderText = "SKU", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Product Name", Width = 250, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Barcode", HeaderText = "Barcode", Width = 140, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Price", HeaderText = "Price", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "StockQuantity", HeaderText = "Stock", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "MinStockAlertLevel", HeaderText = "Min Stock", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true }
             });
         }
 
@@ -152,8 +149,7 @@ namespace MMNextPOS.WinForms
 
         private Product? GetFocusedProduct()
         {
-            if (_gridView.FocusedRowHandle < 0) return null;
-            return _gridView.GetRow(_gridView.FocusedRowHandle) as Product;
+            return SelectedEntity;
         }
 
         private async Task OnStockEntryAsync()

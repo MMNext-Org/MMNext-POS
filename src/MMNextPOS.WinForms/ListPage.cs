@@ -9,9 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -30,8 +27,10 @@ namespace MMNextPOS.WinForms
         protected readonly TService _service;
         protected readonly IServiceProvider _serviceProvider;
 
-        protected GridControl _grid = null!;
-        protected GridView _gridView = null!;
+        // Native DataGridView (was DevExpress GridControl/GridView). Derived pages
+        // configure it via ConfigureColumns(DataGridView) and read the selection
+        // via SelectedEntity instead of GridView.FocusedRowHandle/GetRow().
+        protected DataGridView _grid = null!;
         protected TextEdit _searchBox = null!;
         protected SimpleButton _refreshButton = null!;
         protected SimpleButton _newButton = null!;
@@ -253,20 +252,14 @@ namespace MMNextPOS.WinForms
 
             _advancedFilterPanel.Controls.Add(filterLayout);
 
-            // Grid
-            _grid = new GridControl { Dock = DockStyle.Fill };
-            _gridView = new GridView(_grid)
+            // Grid (native DataGridView: read-only, single full-row select,
+            // alternating rows - see NativeGridHelper for DevExpress parity notes)
+            _grid = NativeGridHelper.CreateListGrid();
+            _grid.SelectionChanged += OnSelectionChanged;
+            _grid.CellDoubleClick += async (s, e) =>
             {
-                OptionsBehavior = { ReadOnly = true },
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _grid
+                if (e.RowIndex >= 0) await OnEditAsync();
             };
-            _grid.MainView = _gridView;
-            _grid.ViewCollection.Add(_gridView);
-
-            _gridView.FocusedRowChanged += OnFocusedRowChanged;
-            _gridView.DoubleClick += async (s, e) => await OnEditAsync();
 
             // Status bar
             _statusLabel = new LabelControl
@@ -330,7 +323,17 @@ namespace MMNextPOS.WinForms
             return button;
         }
 
-        protected abstract void ConfigureColumns(GridView view);
+        /// <summary>
+        /// Adds the page's columns to the grid (called on every load, after binding).
+        /// Use DataGridViewTextBoxColumn { DataPropertyName, HeaderText, Width, Visible }
+        /// and DefaultCellStyle.Format for number/date formats. Bool columns are
+        /// converted to check-box columns by NativeGridHelper.FinalizeColumns.
+        /// </summary>
+        protected abstract void ConfigureColumns(DataGridView view);
+
+        /// <summary>The currently selected entity, or null when no row is selected.
+        /// Replaces GridView.GetRow(GridView.FocusedRowHandle) as T.</summary>
+        protected T? SelectedEntity => _grid?.CurrentRow?.DataBoundItem as T;
 
         public virtual async Task LoadAsync(CancellationToken cancellationToken = default)
         {
@@ -338,10 +341,14 @@ namespace MMNextPOS.WinForms
             {
                 SetWaitCursor(true);
                 var items = await GetFilteredItemsAsync(cancellationToken);
-                _grid.DataSource = items;
-                ConfigureColumns(_gridView);
-                _gridView.BestFitColumns();
-                UpdateStatusBar(items?.Count() ?? 0);
+                // SortableBindingList restores DevExpress header-click sorting,
+                // which a plain List<T> data source does not provide.
+                var bindingList = new SortableBindingList<T>(items ?? Enumerable.Empty<T>());
+                _grid.DataSource = bindingList;
+                ConfigureColumns(_grid);
+                NativeGridHelper.FinalizeColumns<T>(_grid);
+                NativeGridHelper.BestFitColumns(_grid);
+                UpdateStatusBar(bindingList.Count);
             }
             catch (Exception ex)
             {
@@ -429,13 +436,10 @@ namespace MMNextPOS.WinForms
 
         protected virtual async Task OnEditAsync()
         {
-            if (_gridView.FocusedRowHandle >= 0)
+            var entity = SelectedEntity;
+            if (entity != null)
             {
-                var entity = _gridView.GetRow(_gridView.FocusedRowHandle) as T;
-                if (entity != null)
-                {
-                    await OnEditAsync(entity);
-                }
+                await OnEditAsync(entity);
             }
         }
 
@@ -443,19 +447,16 @@ namespace MMNextPOS.WinForms
 
         protected virtual async Task OnDeleteAsync()
         {
-            if (_gridView.FocusedRowHandle >= 0)
+            var entity = SelectedEntity;
+            if (entity != null)
             {
-                var entity = _gridView.GetRow(_gridView.FocusedRowHandle) as T;
-                if (entity != null)
+                if (ShowConfirm($"Delete {GetEntityName()} '{entity.Id}'?"))
                 {
-                    if (ShowConfirm($"Delete {GetEntityName()} '{entity.Id}'?"))
+                    await RunAsync(async ct =>
                     {
-                        await RunAsync(async ct =>
-                        {
-                            await DeleteAsync(entity.Id, ct);
-                            await LoadAsync();
-                        });
-                    }
+                        await DeleteAsync(entity.Id, ct);
+                        await LoadAsync();
+                    });
                 }
             }
         }
@@ -464,7 +465,7 @@ namespace MMNextPOS.WinForms
 
         protected virtual async Task ExportCsvAsync()
         {
-            if (_gridView.DataRowCount == 0)
+            if (_grid.Rows.Count == 0)
             {
                 ShowInfo("No data to export.");
                 return;
@@ -482,21 +483,22 @@ namespace MMNextPOS.WinForms
             {
                 SetWaitCursor(true);
                 var lines = new List<string>();
-                var columns = _gridView.VisibleColumns.Where(c => c.Visible).ToList();
+                var columns = _grid.Columns.Cast<DataGridViewColumn>()
+                    .Where(c => c.Visible)
+                    .OrderBy(c => c.DisplayIndex)
+                    .ToList();
 
                 // Header
-                lines.Add(string.Join(",", columns.Select(c => $"\"{c.Caption}\"")));
+                lines.Add(string.Join(",", columns.Select(c => $"\"{c.HeaderText.Replace("\"", "\"\"")}\"")));
 
-                // Data rows
-                for (int i = 0; i < _gridView.DataRowCount; i++)
+                // Data rows, in displayed (possibly sorted) order, raw values as before
+                foreach (DataGridViewRow row in _grid.Rows)
                 {
-                    var row = _gridView.GetDataRow(i);
-                    if (row == null) continue;
+                    if (row.IsNewRow) continue;
 
                     var values = columns.Select(c =>
                     {
-                        var val = _gridView.GetRowCellValue(i, c.FieldName);
-                        var str = val?.ToString() ?? string.Empty;
+                        var str = row.Cells[c.Index].Value?.ToString() ?? string.Empty;
                         return $"\"{str.Replace("\"", "\"\"")}\"";
                     });
                     lines.Add(string.Join(",", values));
@@ -515,11 +517,11 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        protected virtual void OnFocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
+        protected virtual void OnSelectionChanged(object? sender, EventArgs e)
         {
-            var hasRow = _gridView.FocusedRowHandle >= 0;
-            _editButton.Enabled = hasRow;
-            _deleteButton.Enabled = hasRow;
+            var hasRow = SelectedEntity != null;
+            if (_editButton != null) _editButton.Enabled = hasRow;
+            if (_deleteButton != null) _deleteButton.Enabled = hasRow;
         }
 
         protected virtual string GetEntityName() => typeof(T).Name;

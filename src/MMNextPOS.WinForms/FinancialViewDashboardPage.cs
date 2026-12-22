@@ -6,9 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -39,12 +36,9 @@ namespace MMNextPOS.WinForms
         private LabelControl _payableValue = null!;
 
         private PanelControl _monthlyChartPanel = null!;
-        private GridControl _monthlyGrid = null!;
-        private GridView _monthlyView = null!;
-        private GridControl _receivablesGrid = null!;
-        private GridView _receivablesView = null!;
-        private GridControl _payablesGrid = null!;
-        private GridView _payablesView = null!;
+        private DataGridView _monthlyGrid = null!;
+        private DataGridView _receivablesGrid = null!;
+        private DataGridView _payablesGrid = null!;
 
         public FinancialViewDashboardPage(
             ISalesService salesService,
@@ -265,17 +259,9 @@ namespace MMNextPOS.WinForms
             root.Controls.Add(_monthlyChartPanel, 0, 2);
         }
 
-        private GridControl CreateGrid(GridView view)
-        {
-            var grid = new GridControl();
-            view.OptionsSelection.MultiSelect = false;
-            view.OptionsView.ShowGroupPanel = false;
-            grid.MainView = view;
-            grid.ViewCollection.Add(view);
-            return grid;
-        }
+        private static DataGridView CreateGrid() => NativeGridHelper.CreateListGrid();
 
-        private PanelControl CreateGridPanel(string title, out GridView view, out GridControl grid)
+        private PanelControl CreateGridPanel(string title, out DataGridView grid)
         {
             var panel = new PanelControl
             {
@@ -294,16 +280,14 @@ namespace MMNextPOS.WinForms
             };
             panel.Controls.Add(titleLabel);
 
-            view = new GridView();
-            grid = CreateGrid(view);
-            grid.Dock = DockStyle.Fill;
+            grid = CreateGrid();
             panel.Controls.Add(grid);
             return panel;
         }
 
         private void BuildMonthlyRow(TableLayoutPanel root)
         {
-            root.Controls.Add(CreateGridPanel("Monthly Summary", out _monthlyView, out _monthlyGrid), 0, 3);
+            root.Controls.Add(CreateGridPanel("Monthly Summary", out _monthlyGrid), 0, 3);
         }
 
         private void BuildBalancesRow(TableLayoutPanel root)
@@ -319,8 +303,8 @@ namespace MMNextPOS.WinForms
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            row.Controls.Add(CreateGridPanel("Customer Receivables", out _receivablesView, out _receivablesGrid), 0, 0);
-            row.Controls.Add(CreateGridPanel("Supplier Payables", out _payablesView, out _payablesGrid), 1, 0);
+            row.Controls.Add(CreateGridPanel("Customer Receivables", out _receivablesGrid), 0, 0);
+            row.Controls.Add(CreateGridPanel("Supplier Payables", out _payablesGrid), 1, 0);
 
             root.Controls.Add(row, 0, 4);
         }
@@ -430,9 +414,9 @@ namespace MMNextPOS.WinForms
 
             DrawMonthlyChart(monthlyRows);
 
-            BindGrid(_monthlyGrid, _monthlyView, monthlyRows);
-            BindGrid(_receivablesGrid, _receivablesView, receivableRows);
-            BindGrid(_payablesGrid, _payablesView, payableRows);
+            BindGrid(_monthlyGrid, monthlyRows);
+            BindGrid(_receivablesGrid, receivableRows);
+            BindGrid(_payablesGrid, payableRows);
         }
 
         private void DrawMonthlyChart(System.Collections.IEnumerable monthlyRows)
@@ -509,21 +493,10 @@ namespace MMNextPOS.WinForms
             _monthlyChartPanel.ResumeLayout();
         }
 
-        private void BindGrid(GridControl grid, GridView view, System.Collections.IEnumerable data)
+        private static void BindGrid(DataGridView grid, System.Collections.IEnumerable data)
         {
-            grid.DataSource = data;
-            view.PopulateColumns();
-
-            foreach (GridColumn col in view.Columns)
-            {
-                if (col.FieldName == "Income" || col.FieldName == "Purchase" || col.FieldName == "Expense" ||
-                    col.FieldName == "Net" || col.FieldName == "Balance")
-                {
-                    col.DisplayFormat.FormatString = "C2";
-                    col.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
-                }
-                col.OptionsColumn.AllowEdit = false;
-            }
+            // Was DevExpress PopulateColumns().
+            NativeGridHelper.BindAutoColumns(grid, data, "Income", "Purchase", "Expense", "Net", "Balance");
         }
 
         protected override void OnShown(EventArgs e)

@@ -6,9 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -42,14 +39,10 @@ namespace MMNextPOS.WinForms
         private PanelControl _salesChartPanel = null!;
 
         // Grids
-        private GridControl _salesByMethodGrid = null!;
-        private GridView _salesByMethodView = null!;
-        private GridControl _topProductsGrid = null!;
-        private GridView _topProductsView = null!;
-        private GridControl _topCustomersGrid = null!;
-        private GridView _topCustomersView = null!;
-        private GridControl _topSuppliersGrid = null!;
-        private GridView _topSuppliersView = null!;
+        private DataGridView _salesByMethodGrid = null!;
+        private DataGridView _topProductsGrid = null!;
+        private DataGridView _topCustomersGrid = null!;
+        private DataGridView _topSuppliersGrid = null!;
 
         public DataViewDashboardPage(
             ISalesService salesService,
@@ -248,15 +241,7 @@ namespace MMNextPOS.WinForms
             root.Controls.Add(_salesChartPanel, 0, 2);
         }
 
-        private GridControl CreateGrid(GridView view)
-        {
-            var grid = new GridControl();
-            view.OptionsSelection.MultiSelect = false;
-            view.OptionsView.ShowGroupPanel = false;
-            grid.MainView = view;
-            grid.ViewCollection.Add(view);
-            return grid;
-        }
+        private static DataGridView CreateGrid() => NativeGridHelper.CreateListGrid();
 
         private void BuildDetailRow(TableLayoutPanel root)
         {
@@ -272,15 +257,15 @@ namespace MMNextPOS.WinForms
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
 
-            row.Controls.Add(CreateGridPanel("Sales by Payment Method", out _salesByMethodView, out _salesByMethodGrid), 0, 0);
-            row.Controls.Add(CreateGridPanel("Top Selling Products", out _topProductsView, out _topProductsGrid), 1, 0);
-            row.Controls.Add(CreateGridPanel("Top Customers", out _topCustomersView, out _topCustomersGrid), 0, 1);
-            row.Controls.Add(CreateGridPanel("Top Suppliers", out _topSuppliersView, out _topSuppliersGrid), 1, 1);
+            row.Controls.Add(CreateGridPanel("Sales by Payment Method", out _salesByMethodGrid), 0, 0);
+            row.Controls.Add(CreateGridPanel("Top Selling Products", out _topProductsGrid), 1, 0);
+            row.Controls.Add(CreateGridPanel("Top Customers", out _topCustomersGrid), 0, 1);
+            row.Controls.Add(CreateGridPanel("Top Suppliers", out _topSuppliersGrid), 1, 1);
 
             root.Controls.Add(row, 0, 3);
         }
 
-        private PanelControl CreateGridPanel(string title, out GridView view, out GridControl grid)
+        private PanelControl CreateGridPanel(string title, out DataGridView grid)
         {
             var panel = new PanelControl
             {
@@ -299,9 +284,7 @@ namespace MMNextPOS.WinForms
             };
             panel.Controls.Add(titleLabel);
 
-            view = new GridView();
-            grid = CreateGrid(view);
-            grid.Dock = DockStyle.Fill;
+            grid = CreateGrid();
             panel.Controls.Add(grid);
             return panel;
         }
@@ -413,10 +396,10 @@ namespace MMNextPOS.WinForms
 
             DrawSalesChart(byDay);
 
-            BindGrid(_salesByMethodGrid, _salesByMethodView, byMethod);
-            BindGrid(_topProductsGrid, _topProductsView, topProducts);
-            BindGrid(_topCustomersGrid, _topCustomersView, topCustomers);
-            BindGrid(_topSuppliersGrid, _topSuppliersView, topSuppliers);
+            BindGrid(_salesByMethodGrid, byMethod);
+            BindGrid(_topProductsGrid, topProducts);
+            BindGrid(_topCustomersGrid, topCustomers);
+            BindGrid(_topSuppliersGrid, topSuppliers);
         }
 
         private void DrawSalesChart(System.Collections.IEnumerable byDay)
@@ -478,20 +461,10 @@ namespace MMNextPOS.WinForms
             _salesChartPanel.ResumeLayout();
         }
 
-        private void BindGrid(GridControl grid, GridView view, System.Collections.IEnumerable data)
+        private static void BindGrid(DataGridView grid, System.Collections.IEnumerable data)
         {
-            grid.DataSource = data;
-            view.PopulateColumns();
-
-            foreach (GridColumn col in view.Columns)
-            {
-                if (col.FieldName == "Total" || col.FieldName == "Value" || col.FieldName == "Price")
-                {
-                    col.DisplayFormat.FormatString = "C2";
-                    col.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
-                }
-                col.OptionsColumn.AllowEdit = false;
-            }
+            // Was DevExpress PopulateColumns().
+            NativeGridHelper.BindAutoColumns(grid, data, "Total", "Value", "Price");
         }
 
         protected override void OnShown(EventArgs e)

@@ -5,9 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -28,15 +25,13 @@ namespace MMNextPOS.WinForms
         private DateEdit _logFromEdit = null!;
         private DateEdit _logToEdit = null!;
         private SimpleButton _logRefreshButton = null!;
-        private GridControl _logGrid = null!;
-        private GridView _logGridView = null!;
+        private DataGridView _logGrid = null!;
 
         // Security audit tab
         private DateEdit _auditFromEdit = null!;
         private DateEdit _auditToEdit = null!;
         private SimpleButton _runAuditButton = null!;
-        private GridControl _auditGrid = null!;
-        private GridView _auditGridView = null!;
+        private DataGridView _auditGrid = null!;
 
         // Maintenance tab
         private SimpleButton _clearCacheButton = null!;
@@ -88,40 +83,32 @@ namespace MMNextPOS.WinForms
             _logRefreshButton.Click += async (s, e) => await LoadLogsAsync();
             toolbar.Controls.Add(_logRefreshButton);
 
-            _logGrid = new GridControl { Dock = DockStyle.Fill };
-            _logGridView = new GridView(_logGrid)
-            {
-                OptionsBehavior = { ReadOnly = true },
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _logGrid
-            };
-            _logGrid.MainView = _logGridView;
-            _logGrid.ViewCollection.Add(_logGridView);
-            ConfigureLogColumns(_logGridView);
+            _logGrid = NativeGridHelper.CreateListGrid();
+            ConfigureLogColumns(_logGrid);
 
             page.Controls.Add(_logGrid);
             page.Controls.Add(toolbar);
             return page;
         }
 
-        private static void ConfigureLogColumns(GridView view)
+        private static void ConfigureLogColumns(DataGridView grid)
         {
-            view.Columns.Clear();
-            view.Columns.AddRange(new[]
+            grid.Columns.Clear();
+            grid.Columns.AddRange(new DataGridViewColumn[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 50, Visible = true },
-                new GridColumn { FieldName = "CreatedAt", Caption = "Timestamp", Width = 130, Visible = true },
-                new GridColumn { FieldName = "Module", Caption = "Module", Width = 90, Visible = true },
-                new GridColumn { FieldName = "Action", Caption = "Action", Width = 110, Visible = true },
-                new GridColumn { FieldName = "EntityType", Caption = "Entity", Width = 110, Visible = true },
-                new GridColumn { FieldName = "EntityId", Caption = "Entity ID", Width = 70, Visible = true },
-                new GridColumn { FieldName = "PerformedBy", Caption = "Performed By", Width = 120, Visible = true },
-                new GridColumn { FieldName = "IpAddress", Caption = "IP Address", Width = 110, Visible = true },
-                new GridColumn { FieldName = "Severity", Caption = "Severity", Width = 80, Visible = true },
-                new GridColumn { FieldName = "Description", Caption = "Description", Width = 250, Visible = true },
-                new GridColumn { FieldName = "IsSensitive", Caption = "Sensitive", Width = 70, Visible = true }
+                NativeGridHelper.TextColumn("Id", "ID", 50),
+                NativeGridHelper.TextColumn("CreatedAt", "Timestamp", 130),
+                NativeGridHelper.TextColumn("Module", "Module", 90),
+                NativeGridHelper.TextColumn("Action", "Action", 110),
+                NativeGridHelper.TextColumn("EntityType", "Entity", 110),
+                NativeGridHelper.TextColumn("EntityId", "Entity ID", 70),
+                NativeGridHelper.TextColumn("PerformedBy", "Performed By", 120),
+                NativeGridHelper.TextColumn("IpAddress", "IP Address", 110),
+                NativeGridHelper.TextColumn("Severity", "Severity", 80),
+                NativeGridHelper.TextColumn("Description", "Description", 250),
+                NativeGridHelper.TextColumn("IsSensitive", "Sensitive", 70)
             });
+            NativeGridHelper.FinalizeColumns<SuperAdminLog>(grid);
         }
 
         private TabPage BuildAuditTab()
@@ -144,26 +131,17 @@ namespace MMNextPOS.WinForms
             _runAuditButton.Click += async (s, e) => await RunSecurityAuditAsync();
             toolbar.Controls.Add(_runAuditButton);
 
-            _auditGrid = new GridControl { Dock = DockStyle.Fill };
-            _auditGridView = new GridView(_auditGrid)
+            _auditGrid = NativeGridHelper.CreateListGrid();
+            _auditGrid.Columns.AddRange(new DataGridViewColumn[]
             {
-                OptionsBehavior = { ReadOnly = true },
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _auditGrid
-            };
-            _auditGrid.MainView = _auditGridView;
-            _auditGrid.ViewCollection.Add(_auditGridView);
-            _auditGridView.Columns.Clear();
-            _auditGridView.Columns.AddRange(new[]
-            {
-                new GridColumn { FieldName = "Category", Caption = "Category", Width = 130, Visible = true },
-                new GridColumn { FieldName = "Check", Caption = "Check", Width = 180, Visible = true },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 80, Visible = true },
-                new GridColumn { FieldName = "Severity", Caption = "Severity", Width = 80, Visible = true },
-                new GridColumn { FieldName = "Details", Caption = "Details", Width = 300, Visible = true },
-                new GridColumn { FieldName = "Recommendation", Caption = "Recommendation", Width = 250, Visible = true }
+                NativeGridHelper.TextColumn("Category", "Category", 130),
+                NativeGridHelper.TextColumn("Check", "Check", 180),
+                NativeGridHelper.TextColumn("Status", "Status", 80),
+                NativeGridHelper.TextColumn("Severity", "Severity", 80),
+                NativeGridHelper.TextColumn("Details", "Details", 300),
+                NativeGridHelper.TextColumn("Recommendation", "Recommendation", 250)
             });
+            NativeGridHelper.FinalizeColumns<SecurityAuditResult>(_auditGrid);
 
             page.Controls.Add(_auditGrid);
             page.Controls.Add(toolbar);
@@ -220,8 +198,8 @@ namespace MMNextPOS.WinForms
                 var toDate = _logToEdit.DateTime == DateTime.MinValue ? DateTime.UtcNow : _logToEdit.DateTime;
 
                 var logs = await _service.GetByDateRangeAsync(fromDate, toDate, CancellationToken);
-                _logGrid.DataSource = logs;
-                _logGridView.BestFitColumns();
+                _logGrid.DataSource = new SortableBindingList<SuperAdminLog>(logs);
+                NativeGridHelper.BestFitColumns(_logGrid);
             }
             catch (Exception ex)
             {
@@ -242,8 +220,8 @@ namespace MMNextPOS.WinForms
                 var toDate = _auditToEdit.DateTime == DateTime.MinValue ? DateTime.UtcNow : _auditToEdit.DateTime;
 
                 var results = await _service.GetSecurityAuditAsync(fromDate, toDate, CancellationToken);
-                _auditGrid.DataSource = results;
-                _auditGridView.BestFitColumns();
+                _auditGrid.DataSource = new SortableBindingList<SecurityAuditResult>(results);
+                NativeGridHelper.BestFitColumns(_auditGrid);
             }
             catch (Exception ex)
             {

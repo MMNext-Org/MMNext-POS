@@ -5,9 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -33,19 +30,19 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Stock Transfers (Received)";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "TransferNo", Caption = "Transfer No", Width = 160, Visible = true },
-                new GridColumn { FieldName = "FromLocationId", Caption = "From", Width = 100, Visible = true },
-                new GridColumn { FieldName = "ToLocationId", Caption = "To", Width = 100, Visible = true },
-                new GridColumn { FieldName = "TransferDate", Caption = "Transfer Date", Width = 140, Visible = true },
-                new GridColumn { FieldName = "ReceivedDate", Caption = "Received Date", Width = 140, Visible = true },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Notes", Caption = "Notes", Width = 200, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "TransferNo", HeaderText = "Transfer No", Width = 160, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "FromLocationId", HeaderText = "From", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ToLocationId", HeaderText = "To", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "TransferDate", HeaderText = "Transfer Date", Width = 140, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ReceivedDate", HeaderText = "Received Date", Width = 140, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Notes", HeaderText = "Notes", Width = 200, Visible = true }
             });
         }
 
@@ -67,7 +64,7 @@ namespace MMNextPOS.WinForms
         {
             await RunAsync(async ct =>
             {
-                var selected = _gridView.GetRow(_gridView.FocusedRowHandle) as StarStockTransferReceived;
+                var selected = SelectedEntity;
                 if (selected == null)
                 {
                     ShowInfo("Select a transfer first.");

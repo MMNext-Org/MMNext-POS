@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -25,8 +22,7 @@ namespace MMNextPOS.WinForms
         private DateEdit _dateFromEdit = null!;
         private DateEdit _dateToEdit = null!;
         private SimpleButton _btnGenerate = null!;
-        private GridControl _grid = null!;
-        private GridView _view = null!;
+        private DataGridView _grid = null!;
         private LabelControl _lblTotal = null!;
 
         public ExpenseMonthlySummaryForm(IExpenseService expenseService, IServiceProvider serviceProvider)
@@ -113,9 +109,7 @@ namespace MMNextPOS.WinForms
             CancelButton = btnClose;
 
             // Grid
-            _grid = new GridControl { Dock = DockStyle.Fill };
-            _view = new GridView(_grid) { OptionsSelection = { MultiSelect = false }, OptionsView = { ShowGroupPanel = false } };
-            _grid.MainView = _view;
+            _grid = NativeGridHelper.CreateListGrid();
             mainLayout.Controls.Add(_grid, 0, 2);
 
             // Total
@@ -157,7 +151,7 @@ namespace MMNextPOS.WinForms
                 // Group by month and payment type
                 var grouped = expenses
                     .GroupBy(e => new { e.ExpenseDate.Year, e.ExpenseDate.Month })
-                    .Select(g => new
+                    .Select(g => new MonthlySummaryRow
                     {
                         MonthYear = $"{g.Key.Month:D2}/{g.Key.Year}",
                         TotalAmount = g.Sum(e => e.Amount),
@@ -171,17 +165,16 @@ namespace MMNextPOS.WinForms
                     .OrderBy(g => g.MonthYear)
                     .ToList();
 
-                // Bind to grid
-                _grid.DataSource = grouped;
-
-                // Format columns
-                _view.Columns.Clear();
-                _view.Columns.AddRange(new[]
+                // Format columns, then bind (sortable via SortableBindingList)
+                _grid.Columns.Clear();
+                _grid.Columns.AddRange(new DataGridViewColumn[]
                 {
-                    new GridColumn { FieldName = "MonthYear", Caption = "Month", Width = 100, Visible = true },
-                    new GridColumn { FieldName = "TotalAmount", Caption = "Total", Width = 120, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                    new GridColumn { FieldName = "Count", Caption = "Count", Width = 70, Visible = true, DisplayFormat = { FormatString = "n0", FormatType = DevExpress.Utils.FormatType.Numeric } }
+                    NativeGridHelper.TextColumn("MonthYear", "Month", 100),
+                    NativeGridHelper.TextColumn("TotalAmount", "Total", 120, "c2"),
+                    NativeGridHelper.TextColumn("Count", "Count", 70, "n0")
                 });
+                NativeGridHelper.FinalizeColumns<MonthlySummaryRow>(_grid);
+                _grid.DataSource = new SortableBindingList<MonthlySummaryRow>(grouped);
 
                 // Calculate total
                 decimal grandTotal = grouped.Sum(g => g.TotalAmount);
@@ -191,6 +184,14 @@ namespace MMNextPOS.WinForms
             {
                 ShowError($"Failed to generate summary: {ex.Message}");
             }
+        }
+
+        private sealed class MonthlySummaryRow
+        {
+            public string MonthYear { get; set; } = string.Empty;
+            public decimal TotalAmount { get; set; }
+            public int Count { get; set; }
+            public Dictionary<string, decimal> ByType { get; set; } = new();
         }
     }
 }

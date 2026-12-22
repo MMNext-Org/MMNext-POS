@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -23,21 +21,21 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Data Migrations";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 50, Visible = true },
-                new GridColumn { FieldName = "Name", Caption = "Name", Width = 170, Visible = true },
-                new GridColumn { FieldName = "SourceType", Caption = "Source", Width = 90, Visible = true },
-                new GridColumn { FieldName = "TargetType", Caption = "Target", Width = 90, Visible = true },
-                new GridColumn { FieldName = "ScheduleType", Caption = "Schedule", Width = 90, Visible = true },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 90, Visible = true },
-                new GridColumn { FieldName = "ProcessedRecords", Caption = "Processed", Width = 90, Visible = true },
-                new GridColumn { FieldName = "FailedRecords", Caption = "Failed", Width = 70, Visible = true },
-                new GridColumn { FieldName = "LastRunAt", Caption = "Last Run", Width = 130, Visible = true },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 60, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 50, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Name", Width = 170, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "SourceType", HeaderText = "Source", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "TargetType", HeaderText = "Target", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ScheduleType", HeaderText = "Schedule", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ProcessedRecords", HeaderText = "Processed", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "FailedRecords", HeaderText = "Failed", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "LastRunAt", HeaderText = "Last Run", Width = 130, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 60, Visible = true }
             });
         }
 

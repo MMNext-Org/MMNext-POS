@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
+using System.Drawing;
 using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
@@ -13,7 +13,7 @@ namespace MMNextPOS.WinForms
     /// Also auto-localizes the form (labels/buttons) via <see cref="FormLocalizer"/>
     /// and re-localizes whenever the UI language changes.
     /// </summary>
-    public abstract class AsyncFormBase : XtraForm, IDisposable
+    public abstract class AsyncFormBase : Form, IDisposable
     {
         private readonly CancellationTokenSource _cts = new();
         private bool _disposed;
@@ -126,7 +126,7 @@ namespace MMNextPOS.WinForms
             {
                 return (bool)Invoke(new Func<string, string, bool>(ShowConfirm), message, caption);
             }
-            var result = XtraMessageBox.Show(this, message, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            var result = MessageBox.Show(this, message, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             return result == DialogResult.Yes;
         }
 
@@ -140,7 +140,7 @@ namespace MMNextPOS.WinForms
                 return (string?)Invoke(new Func<string, string, string, string?>(ShowInputBox), prompt, title, defaultValue);
             }
 
-            using var form = new XtraForm
+            using var form = new Form
             {
                 Text = title,
                 Size = new Size(400, 180),
@@ -164,20 +164,20 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
 
-            var label = new LabelControl
+            var label = new Label
             {
                 Text = prompt,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSize = false,
                 Padding = new Padding(0, 10, 0, 10)
             };
             layout.Controls.Add(label, 0, 0);
 
-            var textEdit = new TextEdit
+            var textEdit = new TextBox
             {
                 Dock = DockStyle.Fill,
                 Text = defaultValue,
-                Properties = { MaxLength = 500 }
+                MaxLength = 500
             };
             layout.Controls.Add(textEdit, 0, 1);
 
@@ -187,14 +187,14 @@ namespace MMNextPOS.WinForms
                 FlowDirection = FlowDirection.RightToLeft,
                 Padding = new Padding(0, 10, 0, 0)
             };
-            var okButton = new SimpleButton
+            var okButton = new Button
             {
                 Text = "OK",
                 DialogResult = DialogResult.OK,
                 Width = 80,
                 Height = 35
             };
-            var cancelButton = new SimpleButton
+            var cancelButton = new Button
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
@@ -226,7 +226,7 @@ namespace MMNextPOS.WinForms
                 this.Invoke(new Action(() => ShowError(message)));
                 return;
             }
-            XtraMessageBox.Show(this, message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         protected void ShowInfo(string message)
@@ -236,7 +236,7 @@ namespace MMNextPOS.WinForms
                 this.Invoke(new Action(() => ShowInfo(message)));
                 return;
             }
-            XtraMessageBox.Show(this, message, "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, message, "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         /// <summary>

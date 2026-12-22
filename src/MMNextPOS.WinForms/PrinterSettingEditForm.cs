@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -14,19 +13,19 @@ namespace MMNextPOS.WinForms
         private PrinterSetting _printer = null!;
         private bool _isNew = true;
 
-        private TextEdit _codeEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private MemoEdit _descriptionEdit = null!;
-        private TextEdit _printerNameEdit = null!;
-        private ComboBoxEdit _documentTypeEdit = null!;
-        private ComboBoxEdit _paperSizeEdit = null!;
-        private SpinEdit _paperWidthMmEdit = null!;
-        private SpinEdit _copiesEdit = null!;
-        private SpinEdit _charactersPerLineEdit = null!;
-        private CheckEdit _openCashDrawerCheck = null!;
-        private CheckEdit _autoCutCheck = null!;
-        private CheckEdit _isDefaultCheck = null!;
-        private CheckEdit _isActiveCheck = null!;
+        private NativeTextEdit _codeEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeMemoEdit _descriptionEdit = null!;
+        private NativeTextEdit _printerNameEdit = null!;
+        private NativeComboBoxEdit _documentTypeEdit = null!;
+        private NativeComboBoxEdit _paperSizeEdit = null!;
+        private NativeSpinEdit _paperWidthMmEdit = null!;
+        private NativeSpinEdit _copiesEdit = null!;
+        private NativeSpinEdit _charactersPerLineEdit = null!;
+        private NativeCheckEdit _openCashDrawerCheck = null!;
+        private NativeCheckEdit _autoCutCheck = null!;
+        private NativeCheckEdit _isDefaultCheck = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
 
         public PrinterSettingEditForm() : this(new PrinterSetting()) { }
 
@@ -66,21 +65,21 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             layout.Controls.Add(CreateLabel("Code *:"), 0, 0);
-            _codeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _codeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _codeEdit.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_codeEdit, 1, 0);
 
             layout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_nameEdit, 1, 1);
 
             layout.Controls.Add(CreateLabel("Description:"), 0, 2);
-            _descriptionEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _descriptionEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             layout.Controls.Add(_descriptionEdit, 1, 2);
 
             layout.Controls.Add(CreateLabel("Printer Name *:"), 0, 3);
-            _printerNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200, NullValuePrompt = "e.g. POS-80MM-Thermal" } };
+            _printerNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200, NullValuePrompt = "e.g. POS-80MM-Thermal" } };
             _printerNameEdit.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_printerNameEdit, 1, 3);
 
@@ -93,39 +92,39 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_paperSizeEdit, 1, 5);
 
             layout.Controls.Add(CreateLabel("Paper Width (mm):"), 0, 6);
-            _paperWidthMmEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 20, MaxValue = 300 } };
+            _paperWidthMmEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 20, MaxValue = 300 } };
             layout.Controls.Add(_paperWidthMmEdit, 1, 6);
 
             layout.Controls.Add(CreateLabel("Copies:"), 0, 7);
-            _copiesEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 20 } };
+            _copiesEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 20 } };
             layout.Controls.Add(_copiesEdit, 1, 7);
 
             layout.Controls.Add(CreateLabel("Characters / Line:"), 0, 8);
-            _charactersPerLineEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 16, MaxValue = 120 } };
+            _charactersPerLineEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 16, MaxValue = 120 } };
             layout.Controls.Add(_charactersPerLineEdit, 1, 8);
 
             layout.Controls.Add(CreateLabel("Open Cash Drawer:"), 0, 9);
-            _openCashDrawerCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _openCashDrawerCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             layout.Controls.Add(_openCashDrawerCheck, 1, 9);
 
             layout.Controls.Add(CreateLabel("Auto Cut:"), 0, 10);
-            _autoCutCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _autoCutCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             layout.Controls.Add(_autoCutCheck, 1, 10);
 
             layout.Controls.Add(CreateLabel("Default:"), 0, 11);
-            _isDefaultCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isDefaultCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             layout.Controls.Add(_isDefaultCheck, 1, 11);
 
             layout.Controls.Add(CreateLabel("Active:"), 0, 12);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             layout.Controls.Add(_isActiveCheck, 1, 12);
 
             Controls.Add(layout);
         }
 
-        private ComboBoxEdit CreateComboBox(string[] items)
+        private NativeComboBoxEdit CreateComboBox(string[] items)
         {
-            var combo = new ComboBoxEdit { Dock = DockStyle.Fill };
+            var combo = new NativeComboBoxEdit { Dock = DockStyle.Fill };
             combo.Properties.Items.AddRange(items);
             return combo;
         }
@@ -182,12 +181,12 @@ namespace MMNextPOS.WinForms
             else if (_paperSizeEdit.Text == "80mm") p.PaperWidthMm = 80;
         }
 
-        private LabelControl CreateLabel(string text) => new()
+        private NativeLabel CreateLabel(string text) => new()
         {
             Text = text,
             Dock = DockStyle.Fill,
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+            AutoSizeMode = NativeLabelAutoSizeMode.None,
+            Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
             Padding = new Padding(0, 0, 10, 0)
         };
     }

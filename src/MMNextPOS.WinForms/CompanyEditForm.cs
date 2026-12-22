@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -11,19 +10,19 @@ namespace MMNextPOS.WinForms
         private Company _company = null!;
         private bool _isNew = true;
 
-        private TextEdit _codeEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private TextEdit _regNumberEdit = null!;
-        private TextEdit _taxIdEdit = null!;
-        private MemoEdit _addressEdit = null!;
-        private TextEdit _cityEdit = null!;
-        private TextEdit _countryEdit = null!;
-        private TextEdit _phoneEdit = null!;
-        private TextEdit _emailEdit = null!;
-        private TextEdit _websiteEdit = null!;
-        private TextEdit _logoPathEdit = null!;
-        private CheckEdit _isActiveCheck = null!;
-        private ComboBoxEdit _searchMethodCombo = null!;
+        private NativeTextEdit _codeEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _regNumberEdit = null!;
+        private NativeTextEdit _taxIdEdit = null!;
+        private NativeMemoEdit _addressEdit = null!;
+        private NativeTextEdit _cityEdit = null!;
+        private NativeTextEdit _countryEdit = null!;
+        private NativeTextEdit _phoneEdit = null!;
+        private NativeTextEdit _emailEdit = null!;
+        private NativeTextEdit _websiteEdit = null!;
+        private NativeTextEdit _logoPathEdit = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
+        private NativeComboBoxEdit _searchMethodCombo = null!;
 
         public CompanyEditForm() : this(new Company()) { }
 
@@ -61,69 +60,69 @@ namespace MMNextPOS.WinForms
 
             // Code
             mainLayout.Controls.Add(CreateLabel("Code *:"), 0, 0);
-            _codeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _codeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             _codeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_codeEdit, 1, 0);
 
             // Name
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, 1);
 
             // Registration Number
             mainLayout.Controls.Add(CreateLabel("Reg. Number:"), 0, 2);
-            _regNumberEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _regNumberEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             mainLayout.Controls.Add(_regNumberEdit, 1, 2);
 
             // Tax ID
             mainLayout.Controls.Add(CreateLabel("Tax ID:"), 0, 3);
-            _taxIdEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _taxIdEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             mainLayout.Controls.Add(_taxIdEdit, 1, 3);
 
             // Address
             mainLayout.Controls.Add(CreateLabel("Address:"), 0, 4);
-            _addressEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _addressEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_addressEdit, 1, 4);
 
             // City
             mainLayout.Controls.Add(CreateLabel("City:"), 0, 5);
-            _cityEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _cityEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_cityEdit, 1, 5);
 
             // Country
             mainLayout.Controls.Add(CreateLabel("Country:"), 0, 6);
-            _countryEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _countryEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_countryEdit, 1, 6);
 
             // Phone
             mainLayout.Controls.Add(CreateLabel("Phone:"), 0, 7);
-            _phoneEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _phoneEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             mainLayout.Controls.Add(_phoneEdit, 1, 7);
 
             // Email
             mainLayout.Controls.Add(CreateLabel("Email:"), 0, 8);
-            _emailEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _emailEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_emailEdit, 1, 8);
 
             // Website
             mainLayout.Controls.Add(CreateLabel("Website:"), 0, 9);
-            _websiteEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _websiteEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             mainLayout.Controls.Add(_websiteEdit, 1, 9);
 
             // Logo Path
             mainLayout.Controls.Add(CreateLabel("Logo Path:"), 0, 10);
-            _logoPathEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _logoPathEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_logoPathEdit, 1, 10);
 
             // Is Active
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, 11);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 11);
 
             // Search Method
             mainLayout.Controls.Add(CreateLabel("Search Method:"), 0, 12);
-            _searchMethodCombo = new ComboBoxEdit { Dock = DockStyle.Fill };
+            _searchMethodCombo = new NativeComboBoxEdit { Dock = DockStyle.Fill };
             _searchMethodCombo.Properties.Items.AddRange(new[] { "Contains", "StartsWith" });
             _searchMethodCombo.SelectedIndexChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_searchMethodCombo, 1, 12);
@@ -183,14 +182,14 @@ namespace MMNextPOS.WinForms
             company.SearchMethod = string.IsNullOrWhiteSpace(_searchMethodCombo.Text) ? "Contains" : _searchMethodCombo.Text;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

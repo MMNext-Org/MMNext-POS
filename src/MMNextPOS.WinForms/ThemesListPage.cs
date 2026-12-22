@@ -5,9 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,23 +23,23 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Themes";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Code", Caption = "Code", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Name", Caption = "Name", Width = 150, Visible = true },
-                new GridColumn { FieldName = "PrimaryColor", Caption = "Primary Color", Width = 100, Visible = true },
-                new GridColumn { FieldName = "SecondaryColor", Caption = "Secondary Color", Width = 110, Visible = true },
-                new GridColumn { FieldName = "AccentColor", Caption = "Accent Color", Width = 100, Visible = true },
-                new GridColumn { FieldName = "BackgroundColor", Caption = "Background", Width = 100, Visible = true },
-                new GridColumn { FieldName = "TextColor", Caption = "Text Color", Width = 100, Visible = true },
-                new GridColumn { FieldName = "FontFamily", Caption = "Font Family", Width = 120, Visible = true },
-                new GridColumn { FieldName = "FontSize", Caption = "Font Size", Width = 80, Visible = true },
-                new GridColumn { FieldName = "IsDefault", Caption = "Default", Width = 70, Visible = true },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 70, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Code", HeaderText = "Code", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Name", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "PrimaryColor", HeaderText = "Primary Color", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "SecondaryColor", HeaderText = "Secondary Color", Width = 110, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "AccentColor", HeaderText = "Accent Color", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "BackgroundColor", HeaderText = "Background", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "TextColor", HeaderText = "Text Color", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "FontFamily", HeaderText = "Font Family", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "FontSize", HeaderText = "Font Size", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsDefault", HeaderText = "Default", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true }
             });
         }
 

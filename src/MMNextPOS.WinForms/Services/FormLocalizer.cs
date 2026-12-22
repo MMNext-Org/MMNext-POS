@@ -17,7 +17,8 @@ namespace MMNextPOS.WinForms.Services
     /// active language is Myanmar. Original English text and fonts are remembered
     /// per-control so a form can be restored when switching back to English.
     ///
-    /// Also localizes DevExpress grid column captions and editor NullText prompts.
+    /// Also localizes grid column captions (DevExpress and native DataGridView)
+    /// and editor NullText prompts.
     ///
     /// Call <see cref="Initialize"/> once at startup (Program.cs) with the DI-resolved
     /// singleton, then <see cref="Localize"/> for each form (AsyncFormBase does this
@@ -37,6 +38,9 @@ namespace MMNextPOS.WinForms.Services
 
         // Grid columns are Components, not Controls, so they need their own store.
         private static readonly ConditionalWeakTable<GridColumn, ControlState> _columnState = new();
+
+        // Native DataGridView columns (ListPage + migrated grids) likewise.
+        private static readonly ConditionalWeakTable<DataGridViewColumn, ControlState> _nativeColumnState = new();
 
         // Small font cache so repeated localization runs don't allocate a new Font per control.
         private static readonly Dictionary<(float Size, FontStyle Style), Font> _myanmarFonts = new();
@@ -81,6 +85,10 @@ namespace MMNextPOS.WinForms.Services
                 {
                     LocalizeGridColumns(grid, myanmar);
                 }
+                if (child is DataGridView nativeGrid)
+                {
+                    LocalizeNativeGridColumns(nativeGrid, myanmar);
+                }
                 if (child.HasChildren)
                 {
                     WalkControls(child, myanmar);
@@ -106,6 +114,25 @@ namespace MMNextPOS.WinForms.Services
                     {
                         column.Caption = state.Text;
                     }
+                }
+            }
+        }
+
+        private static void LocalizeNativeGridColumns(DataGridView grid, bool myanmar)
+        {
+            foreach (DataGridViewColumn column in grid.Columns)
+            {
+                if (myanmar)
+                {
+                    var state = _nativeColumnState.GetValue(column, c => new ControlState { Text = c.HeaderText });
+                    if (TryTranslate(state.Text, out var translated))
+                    {
+                        column.HeaderText = translated;
+                    }
+                }
+                else if (_nativeColumnState.TryGetValue(column, out var state))
+                {
+                    column.HeaderText = state.Text;
                 }
             }
         }

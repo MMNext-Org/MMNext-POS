@@ -5,9 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
@@ -25,8 +22,7 @@ namespace MMNextPOS.WinForms
         private readonly ISupplierService _supplierService;
         private readonly ICustomerService _customerService;
 
-        private GridControl _grid = null!;
-        private GridView _gridView = null!;
+        private DataGridView _grid = null!;
         private ComboBoxEdit _typeFilter = null!;
         private SimpleButton _refreshButton = null!;
         private SimpleButton _newSupplierButton = null!;
@@ -142,19 +138,9 @@ namespace MMNextPOS.WinForms
             toolbar.Controls.Add(_ageingButton);
 
             // Grid
-            _grid = new GridControl { Dock = DockStyle.Fill };
-            _gridView = new GridView(_grid)
-            {
-                OptionsBehavior = { ReadOnly = true },
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _grid
-            };
-            _grid.MainView = _gridView;
-            _grid.ViewCollection.Add(_gridView);
-
-            _gridView.FocusedRowChanged += OnFocusedRowChanged;
-            _gridView.DoubleClick += async (s, e) => await OnEditAsync();
+            _grid = NativeGridHelper.CreateListGrid();
+            _grid.SelectionChanged += OnSelectionChanged;
+            _grid.DoubleClick += async (s, e) => await OnEditAsync();
 
             ConfigureColumns();
 
@@ -188,20 +174,24 @@ namespace MMNextPOS.WinForms
 
         private void ConfigureColumns()
         {
-            _gridView.Columns.Clear();
-            _gridView.Columns.AddRange(new[]
+            _grid.Columns.Clear();
+            _grid.Columns.AddRange(new DataGridViewColumn[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Type", Caption = "Type", Width = 120, Visible = true },
-                new GridColumn { FieldName = "PartyName", Caption = "Supplier/Customer", Width = 200, Visible = true },
-                new GridColumn { FieldName = "TransactionDate", Caption = "Date", Width = 120, Visible = true, DisplayFormat = { FormatString = "g", FormatType = DevExpress.Utils.FormatType.DateTime } },
-                new GridColumn { FieldName = "DebitAmount", Caption = "Debit", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "CreditAmount", Caption = "Credit", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "Balance", Caption = "Balance", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 80, Visible = true },
-                new GridColumn { FieldName = "Description", Caption = "Description", Width = 200, Visible = true }
+                NativeGridHelper.TextColumn("Id", "ID", 60),
+                NativeGridHelper.TextColumn("Type", "Type", 120),
+                NativeGridHelper.TextColumn("PartyName", "Supplier/Customer", 200),
+                NativeGridHelper.TextColumn("TransactionDate", "Date", 120, "g"),
+                NativeGridHelper.TextColumn("DebitAmount", "Debit", 100, "c2"),
+                NativeGridHelper.TextColumn("CreditAmount", "Credit", 100, "c2"),
+                NativeGridHelper.TextColumn("Balance", "Balance", 100, "c2"),
+                NativeGridHelper.TextColumn("Status", "Status", 80),
+                NativeGridHelper.TextColumn("Description", "Description", 200)
             });
+            NativeGridHelper.FinalizeColumns<OutstandingDisplayItem>(_grid);
         }
+
+        private OutstandingDisplayItem? SelectedItem =>
+            _grid.CurrentRow?.DataBoundItem as OutstandingDisplayItem;
 
         private async Task LoadAsync()
         {
@@ -209,8 +199,8 @@ namespace MMNextPOS.WinForms
             {
                 SetWaitCursor(true);
                 var items = await GetItemsAsync();
-                _grid.DataSource = items;
-                _gridView.BestFitColumns();
+                _grid.DataSource = new SortableBindingList<OutstandingDisplayItem>(items);
+                NativeGridHelper.BestFitColumns(_grid);
                 UpdateStatusBar(items.Count);
             }
             catch (Exception ex)
@@ -287,18 +277,17 @@ namespace MMNextPOS.WinForms
             _statusLabel.Text = $"{count} outstanding entries";
         }
 
-        private void OnFocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
+        private void OnSelectionChanged(object? sender, EventArgs e)
         {
-            bool hasRow = _gridView.FocusedRowHandle >= 0;
+            bool hasRow = SelectedItem != null;
             _editButton.Enabled = hasRow;
             _deleteButton.Enabled = hasRow;
         }
 
         private async Task OnEditAsync()
         {
-            if (_gridView.FocusedRowHandle >= 0)
             {
-                var item = _gridView.GetRow(_gridView.FocusedRowHandle) as OutstandingDisplayItem;
+                var item = SelectedItem;
                 if (item != null)
                 {
                     if (item.Type == "Supplier")
@@ -333,9 +322,8 @@ namespace MMNextPOS.WinForms
 
         private async Task OnDeleteAsync()
         {
-            if (_gridView.FocusedRowHandle >= 0)
             {
-                var item = _gridView.GetRow(_gridView.FocusedRowHandle) as OutstandingDisplayItem;
+                var item = SelectedItem;
                 if (item != null && ShowConfirm($"Delete outstanding entry {item.Id}?"))
                 {
                     await RunAsync(async ct =>

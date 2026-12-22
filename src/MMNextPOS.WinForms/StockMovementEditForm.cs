@@ -234,9 +234,9 @@ namespace MMNextPOS.WinForms
 
             // Buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            _okButton = new SimpleButton { Text = "Save", Dock = DockStyle.Right, Width = 100 };
+            _okButton = new Button { Text = "Save", Dock = DockStyle.Right, Width = 100 };
             _okButton.Click += async (s, e) => { if (ValidateForm()) await SaveMovementAsync(); };
-            _cancelButton = new SimpleButton { Text = "Cancel", Dock = DockStyle.Left, Width = 100 };
+            _cancelButton = new Button { Text = "Cancel", Dock = DockStyle.Left, Width = 100 };
             _cancelButton.Click += (s, e) => DialogResult = DialogResult.Cancel;
             mainLayout.Controls.Add(_okButton, 1, 13);
             mainLayout.Controls.Add(_cancelButton, 0, 13);

@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -25,18 +22,18 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Sale Price History";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "ProductId", Caption = "Product ID", Width = 100, Visible = true },
-                new GridColumn { FieldName = "OldPrice", Caption = "Old Price", Width = 120, Visible = true },
-                new GridColumn { FieldName = "NewPrice", Caption = "New Price", Width = 120, Visible = true },
-                new GridColumn { FieldName = "EffectiveDate", Caption = "Effective Date", Width = 140, Visible = true },
-                new GridColumn { FieldName = "ChangedByUserId", Caption = "Changed By", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Reason", Caption = "Reason", Width = 240, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ProductId", HeaderText = "Product ID", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "OldPrice", HeaderText = "Old Price", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "NewPrice", HeaderText = "New Price", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "EffectiveDate", HeaderText = "Effective Date", Width = 140, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ChangedByUserId", HeaderText = "Changed By", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Reason", HeaderText = "Reason", Width = 240, Visible = true }
             });
         }
 

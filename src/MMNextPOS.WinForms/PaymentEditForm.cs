@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -11,21 +10,21 @@ namespace MMNextPOS.WinForms
         private Payment _payment = null!;
         private bool _isNew = true;
 
-        private TextEdit _paymentNoEdit = null!;
-        private LookUpEdit _paymentTypeLookup = null!;
-        private DateEdit _paymentDateEdit = null!;
-        private LookUpEdit _methodLookup = null!;
-        private SpinEdit _amountEdit = null!;
-        private TextEdit _referenceNoEdit = null!;
-        private TextEdit _bankNameEdit = null!;
-        private TextEdit _chequeNoEdit = null!;
-        private DateEdit _chequeDateEdit = null!;
-        private LookUpEdit _saleLookup = null!;
-        private LookUpEdit _purchaseLookup = null!;
-        private LookUpEdit _customerLookup = null!;
-        private LookUpEdit _supplierLookup = null!;
-        private MemoEdit _notesEdit = null!;
-        private ComboBoxEdit _statusCombo = null!;
+        private NativeTextEdit _paymentNoEdit = null!;
+        private NativeLookUpEdit _paymentTypeLookup = null!;
+        private NativeDateEdit _paymentDateEdit = null!;
+        private NativeLookUpEdit _methodLookup = null!;
+        private NativeSpinEdit _amountEdit = null!;
+        private NativeTextEdit _referenceNoEdit = null!;
+        private NativeTextEdit _bankNameEdit = null!;
+        private NativeTextEdit _chequeNoEdit = null!;
+        private NativeDateEdit _chequeDateEdit = null!;
+        private NativeLookUpEdit _saleLookup = null!;
+        private NativeLookUpEdit _purchaseLookup = null!;
+        private NativeLookUpEdit _customerLookup = null!;
+        private NativeLookUpEdit _supplierLookup = null!;
+        private NativeMemoEdit _notesEdit = null!;
+        private NativeComboBoxEdit _statusCombo = null!;
 
         public PaymentEditForm() : this(new Payment()) { }
 
@@ -63,13 +62,13 @@ namespace MMNextPOS.WinForms
 
             // Payment No
             mainLayout.Controls.Add(CreateLabel("Payment # *:"), 0, 0);
-            _paymentNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _paymentNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _paymentNoEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_paymentNoEdit, 1, 0);
 
             // Payment Type (Customer / Supplier)
             mainLayout.Controls.Add(CreateLabel("Payment Type *:"), 0, 1);
-            _paymentTypeLookup = new LookUpEdit
+            _paymentTypeLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -88,21 +87,21 @@ namespace MMNextPOS.WinForms
 
             // Date
             mainLayout.Controls.Add(CreateLabel("Date *:"), 0, 2);
-            _paymentDateEdit = new DateEdit
+            _paymentDateEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
                 EditValue = DateTime.Today,
                 Properties =
                 {
                     AutoHeight = false,
-                    CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic
+                    CalendarView = NativeCalendarView.Classic
                 }
             };
             mainLayout.Controls.Add(_paymentDateEdit, 1, 2);
 
             // Method
             mainLayout.Controls.Add(CreateLabel("Method *:"), 0, 3);
-            _methodLookup = new LookUpEdit
+            _methodLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -124,7 +123,7 @@ namespace MMNextPOS.WinForms
 
             // Amount
             mainLayout.Controls.Add(CreateLabel("Amount *:"), 0, 4);
-            _amountEdit = new SpinEdit
+            _amountEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, MinValue = 0, MaxValue = 999999999, IsFloatValue = true, Increment = 0.01m }
@@ -133,35 +132,35 @@ namespace MMNextPOS.WinForms
 
             // Reference No
             mainLayout.Controls.Add(CreateLabel("Reference #:"), 0, 5);
-            _referenceNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _referenceNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             mainLayout.Controls.Add(_referenceNoEdit, 1, 5);
 
             // Bank Name
             mainLayout.Controls.Add(CreateLabel("Bank Name:"), 0, 6);
-            _bankNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _bankNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_bankNameEdit, 1, 6);
 
             // Cheque No
             mainLayout.Controls.Add(CreateLabel("Cheque #:"), 0, 7);
-            _chequeNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _chequeNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             mainLayout.Controls.Add(_chequeNoEdit, 1, 7);
 
             // Cheque Date
             mainLayout.Controls.Add(CreateLabel("Cheque Date:"), 0, 8);
-            _chequeDateEdit = new DateEdit
+            _chequeDateEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
                 {
                     AutoHeight = false,
-                    CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic
+                    CalendarView = NativeCalendarView.Classic
                 }
             };
             mainLayout.Controls.Add(_chequeDateEdit, 1, 8);
 
             // Linked Sale
             mainLayout.Controls.Add(CreateLabel("Linked Sale:"), 0, 9);
-            _saleLookup = new LookUpEdit
+            _saleLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -171,15 +170,15 @@ namespace MMNextPOS.WinForms
                     NullText = "Select sale...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             mainLayout.Controls.Add(_saleLookup, 1, 9);
 
             // Linked Purchase
             mainLayout.Controls.Add(CreateLabel("Linked Purchase:"), 0, 10);
-            _purchaseLookup = new LookUpEdit
+            _purchaseLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -189,15 +188,15 @@ namespace MMNextPOS.WinForms
                     NullText = "Select purchase...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             mainLayout.Controls.Add(_purchaseLookup, 1, 10);
 
             // Customer
             mainLayout.Controls.Add(CreateLabel("Customer:"), 0, 11);
-            _customerLookup = new LookUpEdit
+            _customerLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -207,15 +206,15 @@ namespace MMNextPOS.WinForms
                     NullText = "Select customer...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             mainLayout.Controls.Add(_customerLookup, 1, 11);
 
             // Supplier
             mainLayout.Controls.Add(CreateLabel("Supplier:"), 0, 12);
-            _supplierLookup = new LookUpEdit
+            _supplierLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -225,15 +224,15 @@ namespace MMNextPOS.WinForms
                     NullText = "Select supplier...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             mainLayout.Controls.Add(_supplierLookup, 1, 12);
 
             // Notes
             mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 13);
-            _notesEdit = new MemoEdit
+            _notesEdit = new NativeMemoEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, MaxLength = 500 }
@@ -242,13 +241,13 @@ namespace MMNextPOS.WinForms
 
             // Status
             mainLayout.Controls.Add(CreateLabel("Status:"), 0, 14);
-            _statusCombo = new ComboBoxEdit
+            _statusCombo = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
                 {
                     Items = { "Cleared", "Pending", "Bounced", "Cancelled" },
-                    TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor
+                    TextEditStyle = NativeTextEditStyle.DisableTextEditor
                 }
             };
             mainLayout.Controls.Add(_statusCombo, 1, 14);
@@ -360,14 +359,14 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

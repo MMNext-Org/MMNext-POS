@@ -6,9 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -44,12 +41,9 @@ namespace MMNextPOS.WinForms
         private LabelControl _supplierCountValue = null!;
 
         // Grids
-        private GridControl _recentSalesGrid = null!;
-        private GridView _recentSalesView = null!;
-        private GridControl _topProductsGrid = null!;
-        private GridView _topProductsView = null!;
-        private GridControl _lowStockGrid = null!;
-        private GridView _lowStockView = null!;
+        private DataGridView _recentSalesGrid = null!;
+        private DataGridView _topProductsGrid = null!;
+        private DataGridView _lowStockGrid = null!;
 
         public QuickSummaryDashboardPage(
             ISalesService salesService,
@@ -210,15 +204,7 @@ namespace MMNextPOS.WinForms
             root.Controls.Add(row, 0, 1);
         }
 
-        private GridControl CreateGrid(GridView view)
-        {
-            var grid = new GridControl();
-            view.OptionsSelection.MultiSelect = false;
-            view.OptionsView.ShowGroupPanel = false;
-            grid.MainView = view;
-            grid.ViewCollection.Add(view);
-            return grid;
-        }
+        private static DataGridView CreateGrid() => NativeGridHelper.CreateListGrid();
 
         private void BuildMiddleRow(TableLayoutPanel root)
         {
@@ -251,9 +237,7 @@ namespace MMNextPOS.WinForms
             };
             recentPanel.Controls.Add(recentTitle);
 
-            _recentSalesView = new GridView();
-            _recentSalesGrid = CreateGrid(_recentSalesView);
-            _recentSalesGrid.Dock = DockStyle.Fill;
+            _recentSalesGrid = CreateGrid();
             recentPanel.Controls.Add(_recentSalesGrid);
             row.Controls.Add(recentPanel, 0, 0);
 
@@ -275,9 +259,7 @@ namespace MMNextPOS.WinForms
             };
             topPanel.Controls.Add(topTitle);
 
-            _topProductsView = new GridView();
-            _topProductsGrid = CreateGrid(_topProductsView);
-            _topProductsGrid.Dock = DockStyle.Fill;
+            _topProductsGrid = CreateGrid();
             topPanel.Controls.Add(_topProductsGrid);
             row.Controls.Add(topPanel, 1, 0);
 
@@ -303,9 +285,7 @@ namespace MMNextPOS.WinForms
             };
             panel.Controls.Add(lowStockTitle);
 
-            _lowStockView = new GridView();
-            _lowStockGrid = CreateGrid(_lowStockView);
-            _lowStockGrid.Dock = DockStyle.Fill;
+            _lowStockGrid = CreateGrid();
             panel.Controls.Add(_lowStockGrid);
 
             root.Controls.Add(panel, 0, 3);
@@ -401,25 +381,15 @@ namespace MMNextPOS.WinForms
             _lowStockValue.ForeColor = lowStockCount > 0 ? Color.FromArgb(255, 193, 7) : Color.FromArgb(40, 167, 69);
             _outstandingValue.ForeColor = receivables > 0 ? Color.FromArgb(220, 53, 69) : Color.FromArgb(40, 167, 69);
 
-            BindGrid(_recentSalesGrid, _recentSalesView, recentSales);
-            BindGrid(_topProductsGrid, _topProductsView, topProducts);
-            BindGrid(_lowStockGrid, _lowStockView, lowStockRows);
+            BindGrid(_recentSalesGrid, recentSales);
+            BindGrid(_topProductsGrid, topProducts);
+            BindGrid(_lowStockGrid, lowStockRows);
         }
 
-        private void BindGrid(GridControl grid, GridView view, System.Collections.IEnumerable data)
+        private static void BindGrid(DataGridView grid, System.Collections.IEnumerable data)
         {
-            grid.DataSource = data;
-            view.PopulateColumns();
-
-            foreach (GridColumn col in view.Columns)
-            {
-                if (col.FieldName.EndsWith("Amount") || col.FieldName == "Price" || col.FieldName == "Value")
-                {
-                    col.DisplayFormat.FormatString = "C2";
-                    col.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
-                }
-                col.OptionsColumn.AllowEdit = false;
-            }
+            // Was DevExpress PopulateColumns(); "*Amount" fields here are TotalAmount.
+            NativeGridHelper.BindAutoColumns(grid, data, "TotalAmount", "Price", "Value");
         }
 
         protected override void OnShown(EventArgs e)

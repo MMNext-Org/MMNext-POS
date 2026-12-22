@@ -7,9 +7,6 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -23,8 +20,7 @@ namespace MMNextPOS.WinForms
         private LookUpEdit _monthCombo = null!;
         private SimpleButton _refreshButton = null!;
         private ChartControl _chart = null!;
-        private GridControl _categoryGrid = null!;
-        private GridView _categoryView = null!;
+        private DataGridView _categoryGrid = null!;
         private LabelControl _totalLabel = null!;
         private LabelControl _countLabel = null!;
         private LabelControl _avgLabel = null!;
@@ -161,16 +157,7 @@ namespace MMNextPOS.WinForms
 
             gridLayout.Controls.Add(gridHeaderLayout, 0, 0);
 
-            _categoryGrid = new GridControl { Dock = DockStyle.Fill };
-            _categoryView = new GridView(_categoryGrid)
-            {
-                OptionsBehavior = { ReadOnly = true },
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _categoryGrid
-            };
-            _categoryGrid.MainView = _categoryView;
-            _categoryGrid.ViewCollection.Add(_categoryView);
+            _categoryGrid = NativeGridHelper.CreateListGrid();
             SetupCategoryGrid();
 
             gridLayout.Controls.Add(_categoryGrid, 0, 1);
@@ -210,52 +197,17 @@ namespace MMNextPOS.WinForms
 
         private void SetupCategoryGrid()
         {
-            _categoryView.Columns.Clear();
-
-            _categoryView.Columns.Add(new GridColumn
+            _categoryGrid.Columns.Clear();
+            _categoryGrid.Columns.AddRange(new DataGridViewColumn[]
             {
-                FieldName = "ExpenseTypeName",
-                Caption = "Category",
-                Width = 200,
-                Visible = true,
-                OptionsColumn = { ReadOnly = true }
+                NativeGridHelper.TextColumn("ExpenseTypeName", "Category", 200),
+                NativeGridHelper.TextColumn("Count", "Count", 80),
+                NativeGridHelper.TextColumn("Amount", "Amount", 130, "N2"),
+                NativeGridHelper.TextColumn("Percentage", "% of Total", 100, "N2")
             });
-
-            _categoryView.Columns.Add(new GridColumn
-            {
-                FieldName = "Count",
-                Caption = "Count",
-                Width = 80,
-                Visible = true,
-                OptionsColumn = { ReadOnly = true },
-                AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Center } }
-            });
-
-            var amountCol = new GridColumn
-            {
-                FieldName = "Amount",
-                Caption = "Amount",
-                Width = 130,
-                Visible = true,
-                OptionsColumn = { ReadOnly = true },
-                DisplayFormat = { FormatString = "N2", FormatType = DevExpress.Utils.FormatType.Numeric },
-                AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } }
-            };
-            _categoryView.Columns.Add(amountCol);
-
-            var pctCol = new GridColumn
-            {
-                FieldName = "Percentage",
-                Caption = "% of Total",
-                Width = 100,
-                Visible = true,
-                OptionsColumn = { ReadOnly = true },
-                DisplayFormat = { FormatString = "N2", FormatType = DevExpress.Utils.FormatType.Numeric },
-                AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } }
-            };
-            _categoryView.Columns.Add(pctCol);
-
-            _categoryView.BestFitColumns();
+            NativeGridHelper.FinalizeColumns<ExpenseCategorySummary>(_categoryGrid);
+            // Count was centre-aligned in the DevExpress grid (FinalizeColumns right-aligns numerics).
+            _categoryGrid.Columns["Count"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
         }
 
         private async void OnFormLoad(object? sender, EventArgs e)
@@ -285,8 +237,8 @@ namespace MMNextPOS.WinForms
                     : "Avg/Transaction: 0.00";
 
                 // Update category grid
-                _categoryGrid.DataSource = summary.Categories.ToList();
-                _categoryView.BestFitColumns();
+                _categoryGrid.DataSource = new SortableBindingList<ExpenseCategorySummary>(summary.Categories);
+                NativeGridHelper.BestFitColumns(_categoryGrid);
 
                 // Update chart with yearly data
                 await UpdateYearlyChart(year);
@@ -347,7 +299,7 @@ namespace MMNextPOS.WinForms
 
         private void OnExportCsv(object? sender, EventArgs e)
         {
-            if (_categoryView.DataRowCount == 0)
+            if (_categoryGrid.Rows.Count == 0)
             {
                 ShowInfo("No data to export.");
                 return;
@@ -368,15 +320,14 @@ namespace MMNextPOS.WinForms
                     "Category,Count,Amount,Percentage"
                 };
 
-                for (int i = 0; i < _categoryView.DataRowCount; i++)
+                foreach (DataGridViewRow gridRow in _categoryGrid.Rows)
                 {
-                    var row = _categoryView.GetDataRow(i);
-                    if (row == null) continue;
+                    if (gridRow.DataBoundItem is not ExpenseCategorySummary row) continue;
 
-                    var category = row["ExpenseTypeName"]?.ToString() ?? "";
-                    var count = row["Count"]?.ToString() ?? "0";
-                    var amount = row["Amount"]?.ToString() ?? "0";
-                    var pct = row["Percentage"]?.ToString() ?? "0";
+                    var category = row.ExpenseTypeName;
+                    var count = row.Count.ToString();
+                    var amount = row.Amount.ToString();
+                    var pct = row.Percentage.ToString();
 
                     lines.Add($"\"{category}\",{count},{amount},{pct}");
                 }

@@ -24,15 +24,15 @@ namespace MMNextPOS.WinForms
         private readonly IConfiguration _configuration;
 
         // UI Controls
-        private LabelControl _titleLabel = null!;
-        private LabelControl _subtitleLabel = null!;
-        private TextEdit _usernameEdit = null!;
-        private TextEdit _passwordEdit = null!;
-        private CheckEdit _rememberMeCheck = null!;
-        private SimpleButton _loginButton = null!;
-        private SimpleButton _cancelButton = null!;
-        private LabelControl _versionLabel = null!;
-        private LabelControl _statusLabel = null!;
+        private NativeLabel _titleLabel = null!;
+        private NativeLabel _subtitleLabel = null!;
+        private NativeTextEdit _usernameEdit = null!;
+        private NativeTextEdit _passwordEdit = null!;
+        private NativeCheckEdit _rememberMeCheck = null!;
+        private NativeButton _loginButton = null!;
+        private NativeButton _cancelButton = null!;
+        private NativeLabel _versionLabel = null!;
+        private NativeLabel _statusLabel = null!;
 
         // Turnstile WebView2
         private WebView2? _turnstileWebView;
@@ -176,34 +176,34 @@ namespace MMNextPOS.WinForms
             int row = 0;
 
             // Title
-            _titleLabel = new LabelControl
+            _titleLabel = new NativeLabel
             {
                 Text = "MMNext POS",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Center } },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center } },
                 Font = new System.Drawing.Font("Segoe UI", 24F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_titleLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
 
             // Subtitle
-            _subtitleLabel = new LabelControl
+            _subtitleLabel = new NativeLabel
             {
                 Text = "Please sign in to continue",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
                 Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_subtitleLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
 
             // Spacer
-            var spacer1 = new PanelControl
+            var spacer1 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             mainLayout.Controls.Add(spacer1, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
@@ -220,20 +220,20 @@ namespace MMNextPOS.WinForms
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));
 
                 // Spacer after Turnstile
-                var turnstileSpacer = new PanelControl
+                var turnstileSpacer = new NativePanel
                 {
                     Dock = DockStyle.Fill,
-                    BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                    BorderStyle = BorderStyle.None
                 };
                 mainLayout.Controls.Add(turnstileSpacer, 0, row++);
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));
             }
 
             // Username label
-            var usernameLabel = new LabelControl
+            var usernameLabel = new NativeLabel
             {
                 Text = "Username",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
@@ -241,7 +241,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
 
             // Username edit
-            _usernameEdit = new TextEdit
+            _usernameEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
@@ -258,19 +258,19 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
 
             // Spacer
-            var spacer2 = new PanelControl
+            var spacer2 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             mainLayout.Controls.Add(spacer2, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));
 
             // Password label
-            var passwordLabel = new LabelControl
+            var passwordLabel = new NativeLabel
             {
                 Text = "Password",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
@@ -278,7 +278,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
 
             // Password edit
-            _passwordEdit = new TextEdit
+            _passwordEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
@@ -297,16 +297,16 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
 
             // Spacer
-            var spacer3 = new PanelControl
+            var spacer3 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             mainLayout.Controls.Add(spacer3, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 10));
 
             // Remember me checkbox
-            _rememberMeCheck = new CheckEdit
+            _rememberMeCheck = new NativeCheckEdit
             {
                 Dock = DockStyle.Fill,
                 Text = "Remember me",
@@ -316,16 +316,16 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
 
             // Spacer
-            var spacer4 = new PanelControl
+            var spacer4 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             mainLayout.Controls.Add(spacer4, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
 
             // Login button
-            _loginButton = new SimpleButton
+            _loginButton = new NativeButton
             {
                 Text = "Sign In",
                 Dock = DockStyle.Fill,
@@ -341,7 +341,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
 
             // Cancel button
-            _cancelButton = new SimpleButton
+            _cancelButton = new NativeButton
             {
                 Text = "Cancel",
                 Dock = DockStyle.Fill,
@@ -351,40 +351,40 @@ namespace MMNextPOS.WinForms
                     BackColor = System.Drawing.Color.Transparent,
                     ForeColor = System.Drawing.Color.FromArgb(100, 100, 100)
                 },
-                ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple
+                ButtonStyle = NativeBorderStyle.Simple
             };
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             mainLayout.Controls.Add(_cancelButton, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
 
             // Spacer
-            var spacer5 = new PanelControl
+            var spacer5 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             mainLayout.Controls.Add(spacer5, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
 
             // Status label (for error messages)
-            _statusLabel = new LabelControl
+            _statusLabel = new NativeLabel
             {
                 Text = "",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_statusLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
 
             // Version label at bottom - flexible row to push it to bottom
-            _versionLabel = new LabelControl
+            _versionLabel = new NativeLabel
             {
                 Text = "Version 1.0.0",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_versionLabel, 0, row++);

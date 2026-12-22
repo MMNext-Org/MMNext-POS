@@ -39,3 +39,16 @@ Desktop.ini
 
 # Installer build output
 artifacts/
+
+# Secrets and local credentials (never commit real keys)
+*.env
+!*.env.example
+config/*.env
+!config/*.env.example
+DevExpress_License.txt
+**/DevExpress_License.txt
+
+# Build/test log dumps (never commit)
+build_*.txt
+winforms_build.txt
+*_output.txt

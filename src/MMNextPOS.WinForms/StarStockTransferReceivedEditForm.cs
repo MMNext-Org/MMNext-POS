@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -14,12 +13,12 @@ namespace MMNextPOS.WinForms
         private StarStockTransferReceived _transfer = null!;
         private bool _isNew = true;
 
-        private TextEdit _transferNoEdit = null!;
-        private SpinEdit _fromLocationEdit = null!;
-        private SpinEdit _toLocationEdit = null!;
-        private DateEdit _transferDateEdit = null!;
-        private ComboBoxEdit _statusEdit = null!;
-        private MemoEdit _notesEdit = null!;
+        private NativeTextEdit _transferNoEdit = null!;
+        private NativeSpinEdit _fromLocationEdit = null!;
+        private NativeSpinEdit _toLocationEdit = null!;
+        private NativeDateEdit _transferDateEdit = null!;
+        private NativeComboBoxEdit _statusEdit = null!;
+        private NativeMemoEdit _notesEdit = null!;
 
         public StarStockTransferReceivedEditForm() : this(new StarStockTransferReceived()) { }
 
@@ -59,25 +58,25 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             layout.Controls.Add(CreateLabel("Transfer No *:"), 0, 0);
-            _transferNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _transferNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _transferNoEdit.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_transferNoEdit, 1, 0);
 
             layout.Controls.Add(CreateLabel("From Location *:"), 0, 1);
-            _fromLocationEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 999999 } };
+            _fromLocationEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 999999 } };
             _fromLocationEdit.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_fromLocationEdit, 1, 1);
 
             layout.Controls.Add(CreateLabel("To Location *:"), 0, 2);
-            _toLocationEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 999999 } };
+            _toLocationEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 999999 } };
             _toLocationEdit.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_toLocationEdit, 1, 2);
 
             layout.Controls.Add(CreateLabel("Transfer Date:"), 0, 3);
-            _transferDateEdit = new DateEdit
+            _transferDateEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
-                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = DevExpress.Utils.FormatType.DateTime } }
+                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             layout.Controls.Add(_transferDateEdit, 1, 3);
 
@@ -86,15 +85,15 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_statusEdit, 1, 4);
 
             layout.Controls.Add(CreateLabel("Notes:"), 0, 5);
-            _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             layout.Controls.Add(_notesEdit, 1, 5);
 
             ContentPanel.Controls.Add(layout);
         }
 
-        private ComboBoxEdit CreateComboBox(string[] items)
+        private NativeComboBoxEdit CreateComboBox(string[] items)
         {
-            var combo = new ComboBoxEdit { Dock = DockStyle.Fill };
+            var combo = new NativeComboBoxEdit { Dock = DockStyle.Fill };
             combo.Properties.Items.AddRange(items);
             return combo;
         }
@@ -133,12 +132,12 @@ namespace MMNextPOS.WinForms
             t.Notes = string.IsNullOrWhiteSpace(_notesEdit.Text) ? string.Empty : _notesEdit.Text.Trim();
         }
 
-        private LabelControl CreateLabel(string text) => new()
+        private NativeLabel CreateLabel(string text) => new()
         {
             Text = text,
             Dock = DockStyle.Fill,
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+            AutoSizeMode = NativeLabelAutoSizeMode.None,
+            Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
             Padding = new Padding(0, 0, 10, 0)
         };
     }

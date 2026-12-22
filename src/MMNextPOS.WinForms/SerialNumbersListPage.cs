@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -27,21 +24,21 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Serial Number Register";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "SerialNumberValue", Caption = "Serial Number", Width = 220, Visible = true },
-                new GridColumn { FieldName = "ProductId", Caption = "Product ID", Width = 100, Visible = true },
-                new GridColumn { FieldName = "BatchId", Caption = "Batch ID", Width = 90, Visible = true },
-                new GridColumn { FieldName = "LocationId", Caption = "Location ID", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 110, Visible = true },
-                new GridColumn { FieldName = "ReceivedDate", Caption = "Received", Width = 130, Visible = true },
-                new GridColumn { FieldName = "Cost", Caption = "Cost", Width = 100, Visible = true },
-                new GridColumn { FieldName = "WarrantyExpiryDate", Caption = "Warranty Expiry", Width = 140, Visible = true },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 70, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "SerialNumberValue", HeaderText = "Serial Number", Width = 220, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ProductId", HeaderText = "Product ID", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "BatchId", HeaderText = "Batch ID", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "LocationId", HeaderText = "Location ID", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 110, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ReceivedDate", HeaderText = "Received", Width = 130, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Cost", HeaderText = "Cost", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "WarrantyExpiryDate", HeaderText = "Warranty Expiry", Width = 140, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true }
             });
         }
 

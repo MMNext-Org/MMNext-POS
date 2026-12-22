@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -11,13 +10,13 @@ namespace MMNextPOS.WinForms
         private Discount _discount = null!;
         private bool _isNew = true;
 
-        private TextEdit _codeEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private SpinEdit _rateEdit = null!;
-        private SpinEdit _minAmountEdit = null!;
-        private SpinEdit _maxAmountEdit = null!;
-        private SpinEdit _displayOrderEdit = null!;
-        private CheckEdit _isActiveCheck = null!;
+        private NativeTextEdit _codeEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeSpinEdit _rateEdit = null!;
+        private NativeSpinEdit _minAmountEdit = null!;
+        private NativeSpinEdit _maxAmountEdit = null!;
+        private NativeSpinEdit _displayOrderEdit = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
 
         public DiscountEditForm() : this(new Discount()) { }
 
@@ -55,58 +54,58 @@ namespace MMNextPOS.WinForms
 
             // Code
             mainLayout.Controls.Add(CreateLabel("Code *:"), 0, 0);
-            _codeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _codeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _codeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_codeEdit, 1, 0);
 
             // Name
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, 1);
 
             // Rate
             mainLayout.Controls.Add(CreateLabel("Rate *:"), 0, 2);
-            _rateEdit = new SpinEdit
+            _rateEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 0m, MaxValue = 1m, IsFloatValue = true, Increment = 0.01m }
             };
-            _rateEdit.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+            _rateEdit.Properties.DisplayFormat.FormatType = NativeFormatType.Numeric;
             _rateEdit.Properties.DisplayFormat.FormatString = "p2";
             _rateEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_rateEdit, 1, 2);
 
             // Min Amount
             mainLayout.Controls.Add(CreateLabel("Min Amount:"), 0, 3);
-            _minAmountEdit = new SpinEdit
+            _minAmountEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 0m, MaxValue = 999999999m, IsFloatValue = true, Increment = 0.01m }
             };
-            _minAmountEdit.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+            _minAmountEdit.Properties.DisplayFormat.FormatType = NativeFormatType.Numeric;
             _minAmountEdit.Properties.DisplayFormat.FormatString = "c2";
             mainLayout.Controls.Add(_minAmountEdit, 1, 3);
 
             // Max Amount
             mainLayout.Controls.Add(CreateLabel("Max Amount:"), 0, 4);
-            _maxAmountEdit = new SpinEdit
+            _maxAmountEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 0m, MaxValue = 999999999m, IsFloatValue = true, Increment = 0.01m }
             };
-            _maxAmountEdit.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+            _maxAmountEdit.Properties.DisplayFormat.FormatType = NativeFormatType.Numeric;
             _maxAmountEdit.Properties.DisplayFormat.FormatString = "c2";
             mainLayout.Controls.Add(_maxAmountEdit, 1, 4);
 
             // Is Active
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, 5);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 5);
 
             // Display Order
             mainLayout.Controls.Add(CreateLabel("Display Order:"), 0, 6);
-            _displayOrderEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 9999 } };
+            _displayOrderEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 9999 } };
             mainLayout.Controls.Add(_displayOrderEdit, 1, 6);
 
             ContentPanel.Controls.Add(mainLayout);
@@ -155,14 +154,14 @@ namespace MMNextPOS.WinForms
             discount.DisplayOrder = (int)_displayOrderEdit.Value;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

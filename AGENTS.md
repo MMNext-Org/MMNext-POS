@@ -21,8 +21,8 @@ CI order is restore → build → `format --verify-no-changes` → test. The for
 - **Toolchain gap on this machine:** only .NET 10 and .NET 11 RC runtimes/SDKs are installed — no .NET 8 runtime. Builds compile (target net8.0) but `dotnet test` fails with "You must install or update .NET to run this application" (missing `Microsoft.NETCore.App 8.0.0`). Install the .NET 8 runtime before running tests locally.
 - `.editorconfig` sets `end_of_line = crlf`. An edit leaving bare LF in a `.cs` file fails the format gate with `ENDOFLINE`. Run `dotnet format MMNextPOS.slnx` to auto-fix, then re-verify. Markdown is LF and not covered by the gate.
 - `DX1000` (DevExpress eval-license warning) is exempt (`<WarningsNotAsErrors>DX1000</WarningsNotAsErrors>`); not a build failure. CI writes `%APPDATA%\DevExpress\DevExpress_License.txt` = `evaluation` and passes `-p:DevExpressLicenseKey=evaluation`.
-- DevExpress license trap: `src/MMNextPOS.WinForms/DevExpress_License.txt` is **tracked in git** and holds a trial key that expires ~30 days after activation. A clean checkout on another machine will fail with `DX1001` (hard error) unless this file carries a valid key or the machine has `%APPDATA%\DevExpress\DevExpress_License.txt`. Keep the tracked file current with the active key; never commit secrets/connection strings — license keys are the one exception since they're already tracked.
-- `ResourceChecker/` is a stray `net10.0` console app, not in the solution and never built by CI. Leave it out.
+- DevExpress license: `DevExpress_License.txt` is gitignored and must never be committed (it was removed from tracking in 2026-12; rotate any key that was ever tracked). A clean checkout needs a local license file or `%APPDATA%\DevExpress\DevExpress_License.txt`, otherwise the WinForms build fails with `DX1001`. Long-term plan is migrating the WinForms layer off DevExpress to free/native controls.
+- Finished plans/prompts/sprint docs live in `docs/archive/`; current docs in `docs/` (parity matrix in `docs/parity/`). Build/test log dumps (`build_*.txt`, `*_output.txt`) are gitignored — never commit them.
 
 ## Architecture rules
 
@@ -65,6 +65,12 @@ CI order is restore → build → `format --verify-no-changes` → test. The for
 
 - `StockEntryForm`, `StockIssueForm`, `StockAdjustmentForm` are `AddTransient` in `Program.cs` (edit forms section). From `ProductsListPage`, create each via `ActivatorUtilities.CreateInstance<StockEntryForm>(_serviceProvider, product)` to inject the focused product; after `DialogResult.OK`, call `await LoadAsync()`.
 - `StockIssueForm` pre-checks `HasSufficientStockAsync` and blocks with a clear error on insufficient stock. `StockAdjustmentForm` `SpinEdit` allows negative values (`MinValue = -999999`); `ValidateForm` rejects only zero, so signed deltas are recordable.
+
+## Conventions
+
+- Naming: PascalCase types/methods, camelCase parameters, UPPER_SNAKE_CASE constants. Tests follow Arrange-Act-Assert.
+- MySQL connections are opened per-operation (or via `using`); never keep static open connections.
+- Self-contained publish: `dotnet publish src/MMNextPOS.WinForms/MMNextPOS.WinForms.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish`. MSI via WiX: `candle Installer.wxs && light -ext WixUIExtension Installer.wixobj -o MMNextPOS.msi`.
 
 ## Safety
 
