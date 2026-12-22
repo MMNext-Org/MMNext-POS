@@ -9,7 +9,18 @@ namespace MMNextPOS.Application.Services
     /// </summary>
     public class UserSession : IUserSession
     {
-        public User? CurrentUser { get; set; }
+        private User? _currentUser;
+
+        public User? CurrentUser
+        {
+            get => _currentUser;
+            set
+            {
+                _currentUser = value;
+                // Tenant follows the logged-in user's company; default tenant otherwise.
+                TenantContext.CurrentTenantIdValue = value?.CompanyId ?? TenantConstants.DefaultTenantId;
+            }
+        }
 
         public IReadOnlyList<Role> Roles { get; set; } = Array.Empty<Role>();
 
@@ -26,6 +37,7 @@ namespace MMNextPOS.Application.Services
         public void Clear()
         {
             CurrentUser = null;
+            TenantContext.ResetCurrent();
             Roles = Array.Empty<Role>();
         }
     }

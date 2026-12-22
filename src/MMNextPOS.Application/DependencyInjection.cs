@@ -124,6 +124,9 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.ICompanyService, Services.CompanyService>();
             services.AddScoped<Services.IUserService, Services.UserService>();
             services.AddScoped<Services.IUserSession, Services.UserSession>();
+            services.AddScoped<MMNextPOS.Domain.Models.ITenantContext, MMNextPOS.Domain.Models.TenantContext>();
+            services.AddScoped<Services.IAiProvider, Services.NullAiProvider>();
+            services.AddScoped<Services.IDemandForecastService, Services.DemandForecastService>();
             services.AddScoped<Services.IRoleService, Services.RoleService>();
             services.AddScoped<Services.IUserRoleService, Services.UserRoleService>();
             services.AddScoped<Services.IMenuRoleService, Services.MenuRoleService>();
