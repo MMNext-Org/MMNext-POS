@@ -8,7 +8,7 @@ using MMNextPOS.Domain.Models;
 namespace MMNextPOS.Application.Services
 {
     /// <summary>
-    /// Simple navigation page model without DevExpress dependency.
+    /// Simple UI-framework-independent navigation page model.
     /// </summary>
     public class NavigationPageModel
     {

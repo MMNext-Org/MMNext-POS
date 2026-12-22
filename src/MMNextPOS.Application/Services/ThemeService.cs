@@ -89,7 +89,7 @@ namespace MMNextPOS.Application.Services
         public Task ApplyThemeAsync(Theme theme)
         {
             _currentTheme = theme;
-            // Notify WinForms listeners so the DevExpress look-and-feel is updated.
+            // Notify WinForms listeners so the native controls are recolored.
             ThemeApplied?.Invoke(theme);
             return Task.CompletedTask;
         }

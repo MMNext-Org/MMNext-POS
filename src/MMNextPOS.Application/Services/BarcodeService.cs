@@ -123,9 +123,9 @@ namespace MMNextPOS.Application.Services
 
         public Task<byte[]> GenerateBarcodeImageAsync(string barcode, int width = 300, int height = 100)
         {
-            // This would use a library like SkiaSharp or DevExpress to generate the image
+            // This would use an imaging library like SkiaSharp to generate the image
             // For now, return a placeholder
-            throw new NotImplementedException("Barcode image generation requires external library (SkiaSharp, DevExpress, etc.)");
+            throw new NotImplementedException("Barcode image generation requires an external imaging library (e.g. SkiaSharp).");
         }
     }
 }

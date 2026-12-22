@@ -10,7 +10,7 @@ using MMNextPOS.WinForms;
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// Login form with DevExpress styling, Turnstile bot protection, and async authentication.
+    /// Login form with native WinForms styling, Turnstile bot protection, and async authentication.
     /// </summary>
     public partial class LoginForm : AsyncFormBase
     {

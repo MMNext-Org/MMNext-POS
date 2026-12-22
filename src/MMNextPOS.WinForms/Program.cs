@@ -68,7 +68,7 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<LicenseRegistrationForm>(); // License activation
 
                     // WinForms Services
-                    services.AddTransient<IReportService, Services.WinFormsReportService>(); // WinForms DevExpress ReportService
+                    services.AddTransient<IReportService, Services.WinFormsReportService>(); // WinForms native template-engine ReportService
 
                     // Core ListPages
                     services.AddTransient<ProductsListPage>();
@@ -186,7 +186,7 @@ namespace MMNextPOS.WinForms
                     // so every AsyncFormBase-derived form localizes automatically.
                     FormLocalizer.Initialize(serviceProvider.GetRequiredService<ITranslationService>());
 
-                    // Wire the active theme into the DevExpress look-and-feel so
+                    // Wire the active theme into the native ThemeApplier so
                     // ThemeService.ApplyThemeAsync actually changes the shell appearance.
                     serviceProvider.GetRequiredService<IThemeService>().ThemeApplied += ThemeApplier.Apply;
 

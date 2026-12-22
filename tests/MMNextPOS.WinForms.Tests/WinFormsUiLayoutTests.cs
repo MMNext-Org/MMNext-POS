@@ -769,15 +769,15 @@ namespace MMNextPOS.WinForms.Tests
         /// <summary>
         /// Asserts all controls within <paramref name="container"/> stay inside the client rectangle.
         /// Works entirely in control-relative coordinates (no handle creation, no screen conversion)
-        /// so it is safe to call headlessly on DevExpress forms.
+        /// so it is safe to call headlessly on native WinForms forms.
         /// </summary>
         private static void AssertControlsWithinBounds(Control container, string containerName, Rectangle containerClientRect)
         {
             foreach (Control c in container.Controls)
             {
-                if (IsDevExpressInternal(c))
+                if (IsEditorInternal(c))
                 {
-                    // DevExpress editor/grid internals (TextBoxMaskBox, scroll bars, navigator)
+                    // Editor/grid internal child controls (mask box, scroll bars, navigator)
                     // are sized by the renderer, not positioned by the form author; skip them.
                     continue;
                 }
@@ -799,7 +799,7 @@ namespace MMNextPOS.WinForms.Tests
             }
         }
 
-        private static bool IsDevExpressInternal(Control c)
+        private static bool IsEditorInternal(Control c)
         {
             var name = c.GetType().Name;
             return name is "TextBoxMaskBox" or "HCrkScrollBar" or "VCrkScrollBar" or "GridControlNavigator";
@@ -840,7 +840,7 @@ namespace MMNextPOS.WinForms.Tests
                     sp.GetRequiredService<ICompanyService>(),
                     sp.GetRequiredService<ITranslationService>()
                 );
-                // Do NOT call CreateControl() — DevExpress handle creation can deadlock
+                // Do NOT call CreateControl() — handle creation can deadlock
                 // on a headless STA test thread. Use the form's Size as a conservative
                 // upper bound for ClientSize (client area ≤ outer size).
                 var clientRect = new Rectangle(0, 0, form.Size.Width, form.Size.Height);

@@ -14,7 +14,7 @@ namespace MMNextPOS.WinForms.Tests
 {
     /// <summary>
     /// Integration tests for WinFormsReportService to verify actual report generation works correctly.
-    /// These tests validate that the DevExpress XtraReports implementation functions as expected.
+    /// These tests validate that the native template-engine report implementation functions as expected.
     /// </summary>
     /// <remarks>
     /// These tests require a real MySQL database (via Testcontainers/Docker) which is not available in this environment.

@@ -13,7 +13,7 @@ namespace MMNextPOS.Application.Services
         /// <summary>
         /// Raised when a theme has been applied. WinForms listeners (e.g. the
         /// WinForms-specific ThemeApplier) subscribe to push the theme palette
-        /// into the DevExpress look-and-feel.
+        /// onto the native WinForms controls.
         /// </summary>
         event Action<Theme>? ThemeApplied;
 

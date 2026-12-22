@@ -14,7 +14,7 @@ namespace MMNextPOS.WinForms.Services
 {
     /// <summary>
     /// WinForms-specific ReportService on the native template engine
-    /// (Reports/REPORTS-MIGRATION.md). No DevExpress dependency.
+    /// (Reports/REPORTS-MIGRATION.md).
     /// </summary>
     public class WinFormsReportService : IReportService
     {
