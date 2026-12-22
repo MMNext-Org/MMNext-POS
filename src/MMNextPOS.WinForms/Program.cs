@@ -425,8 +425,9 @@ namespace MMNextPOS.WinForms
         }
 
         /// <summary>
-        /// Shows the create-admin dialog when the database has no users
-        /// yet (fresh install, right after business registration).
+        /// Shows the create-admin dialog when setup is not completed:
+        /// no users yet, or only the migration-seeded default admin
+        /// (fresh install, right after business registration).
         /// Returns false if the user cancels — the caller should exit.
         /// </summary>
         static async Task<bool> EnforceFirstRunSetupAsync(IServiceProvider rootProvider)
@@ -443,7 +444,7 @@ namespace MMNextPOS.WinForms
                 return true;
             }
 
-            Log.Information("No users found; showing first-run admin setup.");
+            Log.Information("First-run setup not completed; showing create-admin dialog.");
             using var formScope = rootProvider.CreateScope();
             var form = formScope.ServiceProvider.GetRequiredService<FirstRunAdminForm>();
             var result = form.ShowDialog();

@@ -8,21 +8,28 @@ using MMNextPOS.Infrastructure.Repositories;
 namespace MMNextPOS.Application.Services
 {
     /// <summary>
-    /// First-run setup: a fresh database has no users, so nobody can log
-    /// in after business registration. When the users table is empty the
-    /// app shows a create-admin dialog; this service seeds the default
-    /// master data (company, category, units, tax, location, roles) when
-    /// missing and creates the first Admin user. Installs that already
-    /// have users never see the dialog and this service refuses to run.
+    /// First-run setup: a fresh database has no usable login after
+    /// business registration — migration 002 seeds a default admin with
+    /// a well-known password, so the users table is never empty. When
+    /// that seeded account is the only user (or there are no users at
+    /// all) the app shows a create-admin dialog; this service seeds the
+    /// default master data (company, category, units, tax, location,
+    /// roles) when missing and turns the seeded account into the owner's
+    /// admin account (or creates the first Admin user). Installs with a
+    /// real user never see the dialog and this service refuses to run.
     /// </summary>
     public interface IFirstRunSetupService
     {
-        /// <summary>True when no user exists yet (fresh install).</summary>
+        /// <summary>
+        /// True when setup has not been completed: no users, or only the
+        /// migration-seeded default admin with its well-known password.
+        /// </summary>
         Task<bool> NeedsSetupAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Seeds defaults if missing and creates the first Admin user.
-        /// Throws if any user already exists.
+        /// Seeds defaults if missing and creates the first Admin user
+        /// (reusing the seeded default admin row when present).
+        /// Throws if setup was already completed.
         /// </summary>
         Task<User> CreateAdminAsync(
             string username,
@@ -33,6 +40,16 @@ namespace MMNextPOS.Application.Services
 
     public sealed class FirstRunSetupService : IFirstRunSetupService
     {
+        // Migration 002_SeedDefaultData.sql seeds this account on every
+        // fresh database. Its password is public knowledge (it is in the
+        // repo), so its presence alone must not count as "setup done":
+        // the first-run dialog replaces its credentials. Migrations are
+        // checksum-verified, so the seed cannot simply be edited out.
+        private const string SeededAdminUsername = "admin";
+        private const string SeededAdminEmail = "admin@mmnextpos.local";
+        private const string SeededAdminPasswordHash =
+            "$2a$12$H2IyHt.B8odnd3/3AZW54u3XYGjV/JDCRlKq.iP2HPg1UsDm9w.xe";
+
         private readonly ICompanyRepository _companies;
         private readonly ICategoryRepository _categories;
         private readonly IUnitRepository _units;
@@ -65,8 +82,17 @@ namespace MMNextPOS.Application.Services
         public async Task<bool> NeedsSetupAsync(CancellationToken cancellationToken = default)
         {
             var users = await _users.GetAllAsync(cancellationToken).ConfigureAwait(false);
-            return users.Count == 0;
+            return NeedsSetup(users);
         }
+
+        private static bool NeedsSetup(System.Collections.Generic.IReadOnlyList<User> users)
+            => users.Count == 0
+               || (users.Count == 1 && IsSeededDefaultAdmin(users[0]));
+
+        private static bool IsSeededDefaultAdmin(User user)
+            => string.Equals(user.Username, SeededAdminUsername, StringComparison.OrdinalIgnoreCase)
+               && string.Equals(user.Email, SeededAdminEmail, StringComparison.OrdinalIgnoreCase)
+               && string.Equals(user.PasswordHash, SeededAdminPasswordHash, StringComparison.Ordinal);
 
         public async Task<User> CreateAdminAsync(
             string username,
@@ -79,8 +105,10 @@ namespace MMNextPOS.Application.Services
             if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
                 throw new ArgumentException("Password must be at least 8 characters.", nameof(password));
 
-            if (!await NeedsSetupAsync(cancellationToken).ConfigureAwait(false))
+            var existingUsers = await _users.GetAllAsync(cancellationToken).ConfigureAwait(false);
+            if (!NeedsSetup(existingUsers))
                 throw new InvalidOperationException("Setup has already been completed; users already exist.");
+            var seededAdmin = existingUsers.Count == 1 ? existingUsers[0] : null;
 
             // Tenant 1 company: reuse the default-tenant company when it
             // exists, otherwise create it from the registered business
@@ -191,22 +219,63 @@ namespace MMNextPOS.Application.Services
                 var adminRole = existingRoles.First(r =>
                     string.Equals(r.Code, "ADMIN", StringComparison.OrdinalIgnoreCase));
 
-                var admin = await _users.AddAsync(new User
+                User admin;
+                if (seededAdmin != null)
                 {
-                    Username = username.Trim(),
-                    PasswordHash = UserService.HashPassword(password),
-                    Email = string.Empty,
-                    FullName = username.Trim(),
-                    IsActive = true,
-                    LocationId = location.Id,
-                    CompanyId = company.Id
-                }, cancellationToken).ConfigureAwait(false);
+                    // Reuse the migration-seeded row: replace its
+                    // well-known credentials with the owner's. Update
+                    // under the row's own tenant so the repository's
+                    // tenant filter cannot silently skip the write.
+                    seededAdmin.Username = username.Trim();
+                    seededAdmin.PasswordHash = UserService.HashPassword(password);
+                    seededAdmin.FullName = username.Trim();
+                    seededAdmin.IsActive = true;
+                    seededAdmin.LocationId = location.Id;
+                    seededAdmin.CompanyId = company.Id;
+                    admin = seededAdmin;
 
-                await _userRoles.AddAsync(new UserRole
+                    var seedingTenantId = TenantContext.CurrentTenantIdValue;
+                    try
+                    {
+                        TenantContext.CurrentTenantIdValue = seededAdmin.TenantId > 0
+                            ? seededAdmin.TenantId
+                            : TenantConstants.DefaultTenantId;
+                        await _users.UpdateAsync(seededAdmin, cancellationToken).ConfigureAwait(false);
+
+                        var mappings = await _userRoles.GetAllAsync(cancellationToken).ConfigureAwait(false);
+                        if (mappings.All(m => m.UserId != admin.Id || m.RoleId != adminRole.Id))
+                        {
+                            await _userRoles.AddAsync(new UserRole
+                            {
+                                UserId = admin.Id,
+                                RoleId = adminRole.Id
+                            }, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    finally
+                    {
+                        TenantContext.CurrentTenantIdValue = seedingTenantId;
+                    }
+                }
+                else
                 {
-                    UserId = admin.Id,
-                    RoleId = adminRole.Id
-                }, cancellationToken).ConfigureAwait(false);
+                    admin = await _users.AddAsync(new User
+                    {
+                        Username = username.Trim(),
+                        PasswordHash = UserService.HashPassword(password),
+                        Email = string.Empty,
+                        FullName = username.Trim(),
+                        IsActive = true,
+                        LocationId = location.Id,
+                        CompanyId = company.Id
+                    }, cancellationToken).ConfigureAwait(false);
+
+                    await _userRoles.AddAsync(new UserRole
+                    {
+                        UserId = admin.Id,
+                        RoleId = adminRole.Id
+                    }, cancellationToken).ConfigureAwait(false);
+                }
 
                 return admin;
             }

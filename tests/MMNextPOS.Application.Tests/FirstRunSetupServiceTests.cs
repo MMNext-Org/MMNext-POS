@@ -112,6 +112,71 @@ namespace MMNextPOS.Application.Tests
             Assert.Single(_roles.Items, r => r.Code == "ADMIN");
         }
 
+        // Migration 002 seeds this default admin on every fresh database;
+        // its presence alone must still trigger first-run setup.
+        private const string SeededAdminPasswordHash =
+            "$2a$12$H2IyHt.B8odnd3/3AZW54u3XYGjV/JDCRlKq.iP2HPg1UsDm9w.xe";
+
+        private async Task<User> SeedDefaultAdminAsync()
+        {
+            var role = await _roles.AddAsync(new Role { Code = "Admin", Name = "Administrator", IsActive = true });
+            var user = await _users.AddAsync(new User
+            {
+                Username = "admin",
+                PasswordHash = SeededAdminPasswordHash,
+                Email = "admin@mmnextpos.local",
+                FullName = "System Administrator",
+                IsActive = true
+            });
+            await _userRoles.AddAsync(new UserRole { UserId = user.Id, RoleId = role.Id });
+            return user;
+        }
+
+        [Fact]
+        public async Task NeedsSetup_TrueWhenOnlySeededDefaultAdminExists()
+        {
+            await SeedDefaultAdminAsync();
+
+            Assert.True(await CreateService().NeedsSetupAsync());
+        }
+
+        [Fact]
+        public async Task CreateAdmin_ReplacesSeededDefaultAdminCredentials()
+        {
+            var seeded = await SeedDefaultAdminAsync();
+            var service = CreateService();
+
+            var admin = await service.CreateAdminAsync("owner", "password123", "Shwe Store");
+
+            // Same row reused, well-known password gone, no duplicate user.
+            Assert.Equal(seeded.Id, admin.Id);
+            Assert.Single(_users.Items);
+            Assert.Equal("owner", admin.Username);
+            Assert.True(BCrypt.Net.BCrypt.Verify("password123", admin.PasswordHash));
+            Assert.NotEqual(SeededAdminPasswordHash, admin.PasswordHash);
+            Assert.Single(_userRoles.Items);
+            Assert.False(await service.NeedsSetupAsync());
+        }
+
+        [Fact]
+        public async Task NeedsSetup_FalseWhenSeededAdminPlusRealUserExist()
+        {
+            await SeedDefaultAdminAsync();
+            await _users.AddAsync(new User
+            {
+                Username = "cashier1",
+                PasswordHash = UserService.HashPassword("password123"),
+                Email = string.Empty,
+                FullName = "Cashier One",
+                IsActive = true
+            });
+            var service = CreateService();
+
+            Assert.False(await service.NeedsSetupAsync());
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.CreateAdminAsync("owner", "password123"));
+        }
+
         private class FakeRepo<T> : IRepository<T> where T : EntityBase
         {
             private int _nextId = 100;
