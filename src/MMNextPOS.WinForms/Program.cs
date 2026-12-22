@@ -27,16 +27,35 @@ namespace MMNextPOS.WinForms
         [STAThread]
         static async Task Main()
         {
-            // Load configuration from appsettings.json (env var MMNEXTPOS_CONNECTION_STRING overrides, per README)
-            var configuration = LoadConfiguration();
-
-            // Configure and initialize Serilog
-            Log.Logger = new LoggerConfiguration()
-                .ReadFrom.Configuration(configuration)
-                .CreateLogger();
+            // Initialise WinForms styles first so a fatal startup error can
+            // always be shown in a MessageBox. A WinForms exe has no console,
+            // so an unhandled exception before the first form is a silent
+            // crash with no GUI and (if logging is not up yet) no log file.
+            System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+            System.Windows.Forms.Application.EnableVisualStyles();
+            System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
 
             try
             {
+                // Load configuration from appsettings.json (env var MMNEXTPOS_CONNECTION_STRING overrides, per README)
+                var configuration = LoadConfiguration();
+
+                // Configure and initialize Serilog. Fall back to a plain file
+                // sink if the configured sinks cannot be created, so logging
+                // setup itself never kills startup silently.
+                try
+                {
+                    Log.Logger = new LoggerConfiguration()
+                        .ReadFrom.Configuration(configuration)
+                        .CreateLogger();
+                }
+                catch
+                {
+                    Log.Logger = new LoggerConfiguration()
+                        .MinimumLevel.Information()
+                        .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day)
+                        .CreateLogger();
+                }
                 var healthCheckCts = new CancellationTokenSource();
                 Task? healthCheckTask = null;
                 SyncBackgroundLoop? syncLoop = null;
@@ -223,11 +242,6 @@ namespace MMNextPOS.WinForms
                     // so the whole app (login included) starts themed.
                     ThemeManager.LoadPersisted();
 
-                    // Initialise WinForms application styles (required before any form is shown).
-                    System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-                    System.Windows.Forms.Application.EnableVisualStyles();
-                    System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
-
                     // License gate: enforce activation + device binding before login.
                     if (!EnforceLicenseAsync(serviceProvider).GetAwaiter().GetResult())
                     {
@@ -287,12 +301,49 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                Log.Fatal(ex, "Application terminated unexpectedly");
-                throw;
+                // Never rethrow: a WinForms exe has no console, so the user
+                // would see the app vanish with no error and no GUI.
+                try { Log.Fatal(ex, "Application terminated unexpectedly"); }
+                catch { /* logging must not mask the real error */ }
+                ShowFatalStartupError(ex);
             }
             finally
             {
                 Log.CloseAndFlush();
+            }
+        }
+
+        /// <summary>
+        /// Shows a fatal startup error with setup guidance. The most common
+        /// first-run cause is the database: MySQL not running, the
+        /// <c>mmnextpos</c> database not created yet, or the placeholder
+        /// connection string in appsettings.json (root, empty password)
+        /// not matching the local MySQL install.
+        /// </summary>
+        static void ShowFatalStartupError(Exception ex)
+        {
+            var message =
+                "MMNext POS could not start.\n\n" +
+                ex.Message + "\n\n" +
+                "Please check:\n" +
+                "1. MySQL server is installed and running (localhost:3306).\n" +
+                "2. The connection string in appsettings.json " +
+                "(ConnectionStrings:Default) matches your MySQL user/password, " +
+                "or set the MMNEXTPOS_CONNECTION_STRING environment variable.\n" +
+                "   Example: Server=localhost;Database=mmnextpos;User ID=root;Password=YOUR_PASSWORD;\n" +
+                "3. See logs\\log-*.txt next to the application for details.";
+
+            try
+            {
+                MessageBox.Show(
+                    message,
+                    "MMNext POS — Startup Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            catch
+            {
+                // Last resort: nothing else we can surface to the user.
             }
         }
 
@@ -501,8 +552,17 @@ namespace MMNextPOS.WinForms
         /// </summary>
         static IConfiguration LoadConfiguration()
         {
+            // appsettings.json is copied next to the exe, but `dotnet run`
+            // from the repo root leaves the working directory at the root,
+            // where there is no appsettings.json. Search the working
+            // directory first (allows a local override), then the exe
+            // folder, instead of crashing before logging even starts.
+            var basePath = File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json"))
+                ? Directory.GetCurrentDirectory()
+                : AppContext.BaseDirectory;
+
             var configuration = new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
+                .SetBasePath(basePath)
                 .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
                 .Build();
 
