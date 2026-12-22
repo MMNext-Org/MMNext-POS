@@ -6,8 +6,6 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -507,13 +505,13 @@ namespace MMNextPOS.WinForms.Tests
         {
             var field = form.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
             Assert.NotNull(field);
-            var lookup = Assert.IsType<LookUpEdit>(field.GetValue(form));
+            var lookup = Assert.IsType<NativeLookUpEdit>(field.GetValue(form));
             Assert.NotNull(lookup.Properties.DataSource);
         }
 
         /// <summary>
-        /// Verifies that every GridControl hosted directly by a panel sits below (does not cover)
-        /// that panel's title LabelControl. Regresses the P1 grid-over-title z-order bug where
+        /// Verifies that every DataGridView hosted directly by a panel sits below (does not cover)
+        /// that panel's title NativeLabel. Regresses the P1 grid-over-title z-order bug where
         /// CreateGrid set Dock = DockStyle.Fill, letting the grid fill the panel and hide titles.
         /// Runs headlessly using control-relative coordinates (no handle creation).
         /// </summary>
@@ -521,12 +519,12 @@ namespace MMNextPOS.WinForms.Tests
         {
             foreach (Control c in container.Controls.Cast<Control>().ToList())
             {
-                // A panel that directly hosts a GridControl also hosts its title LabelControl.
-                var grid = c.Controls.Cast<Control>().FirstOrDefault(ctrl => ctrl is GridControl) as GridControl;
+                // A panel that directly hosts a DataGridView also hosts its title NativeLabel.
+                var grid = c.Controls.Cast<Control>().FirstOrDefault(ctrl => ctrl is DataGridView) as DataGridView;
                 if (grid != null)
                 {
                     var title = c.Controls.Cast<Control>()
-                        .OfType<LabelControl>()
+                        .OfType<NativeLabel>()
                         .FirstOrDefault(l => l.Bottom <= grid.Top + 2);
                     if (title != null)
                     {
@@ -645,7 +643,7 @@ namespace MMNextPOS.WinForms.Tests
             });
         }
 
-        [Fact(Skip = "ReportsViewerForm hangs headlessly: DevExpress handle creation deadlocks on STA thread without a display. Requires a real desktop or X11.")]
+        [Fact(Skip = "ReportsViewerForm requires a real desktop or X11 to run headlessly.")]
         public void ReportsViewerForm_ConstructionDoesNotThrow()
         {
             RunSta(() =>

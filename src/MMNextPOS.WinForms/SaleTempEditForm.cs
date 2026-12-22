@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -16,17 +15,17 @@ namespace MMNextPOS.WinForms
         private SaleTemp _saleTemp = null!;
         private bool _isNew = true;
 
-        private SpinEdit _customerIdEdit = null!;
-        private TextEdit _customerNameEdit = null!;
-        private TextEdit _customerPhoneEdit = null!;
-        private DateEdit _saleDateEdit = null!;
-        private SpinEdit _totalAmountEdit = null!;
-        private SpinEdit _discountAmountEdit = null!;
-        private SpinEdit _taxAmountEdit = null!;
-        private SpinEdit _netAmountEdit = null!;
-        private ComboBoxEdit _statusCombo = null!;
-        private SpinEdit _locationIdEdit = null!;
-        private MemoEdit _notesEdit = null!;
+        private NativeSpinEdit _customerIdEdit = null!;
+        private NativeTextEdit _customerNameEdit = null!;
+        private NativeTextEdit _customerPhoneEdit = null!;
+        private NativeDateEdit _saleDateEdit = null!;
+        private NativeSpinEdit _totalAmountEdit = null!;
+        private NativeSpinEdit _discountAmountEdit = null!;
+        private NativeSpinEdit _taxAmountEdit = null!;
+        private NativeSpinEdit _netAmountEdit = null!;
+        private NativeComboBoxEdit _statusCombo = null!;
+        private NativeSpinEdit _locationIdEdit = null!;
+        private NativeMemoEdit _notesEdit = null!;
 
         public SaleTempEditForm() : this(new SaleTemp()) { }
 
@@ -64,58 +63,58 @@ namespace MMNextPOS.WinForms
 
             // Customer Id (0 = walk-in)
             mainLayout.Controls.Add(CreateLabel("Customer Id:"), 0, 0);
-            _customerIdEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
+            _customerIdEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
             mainLayout.Controls.Add(_customerIdEdit, 1, 0);
 
             // Customer Name
             mainLayout.Controls.Add(CreateLabel("Customer Name:"), 0, 1);
-            _customerNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
+            _customerNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
             mainLayout.Controls.Add(_customerNameEdit, 1, 1);
 
             // Customer Phone
             mainLayout.Controls.Add(CreateLabel("Customer Phone:"), 0, 2);
-            _customerPhoneEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 30 } };
+            _customerPhoneEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 30 } };
             mainLayout.Controls.Add(_customerPhoneEdit, 1, 2);
 
             // Sale Date
             mainLayout.Controls.Add(CreateLabel("Sale Date:"), 0, 3);
-            _saleDateEdit = new DateEdit { Dock = DockStyle.Fill, Properties = { CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic } };
+            _saleDateEdit = new NativeDateEdit { Dock = DockStyle.Fill, Properties = { CalendarView = NativeCalendarView.Classic } };
             mainLayout.Controls.Add(_saleDateEdit, 1, 3);
 
             // Total Amount
             mainLayout.Controls.Add(CreateLabel("Total Amount:"), 0, 4);
-            _totalAmountEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = DevExpress.Utils.FormatType.Numeric } } };
+            _totalAmountEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = NativeFormatType.Numeric } } };
             mainLayout.Controls.Add(_totalAmountEdit, 1, 4);
 
             // Discount Amount
             mainLayout.Controls.Add(CreateLabel("Discount:"), 0, 5);
-            _discountAmountEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = DevExpress.Utils.FormatType.Numeric } } };
+            _discountAmountEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = NativeFormatType.Numeric } } };
             mainLayout.Controls.Add(_discountAmountEdit, 1, 5);
 
             // Tax Amount
             mainLayout.Controls.Add(CreateLabel("Tax:"), 0, 6);
-            _taxAmountEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = DevExpress.Utils.FormatType.Numeric } } };
+            _taxAmountEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = NativeFormatType.Numeric } } };
             mainLayout.Controls.Add(_taxAmountEdit, 1, 6);
 
             // Net Amount
             mainLayout.Controls.Add(CreateLabel("Net Amount:"), 0, 7);
-            _netAmountEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = DevExpress.Utils.FormatType.Numeric } } };
+            _netAmountEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = NativeFormatType.Numeric } } };
             mainLayout.Controls.Add(_netAmountEdit, 1, 7);
 
             // Status
             mainLayout.Controls.Add(CreateLabel("Status:"), 0, 8);
-            _statusCombo = new ComboBoxEdit { Dock = DockStyle.Fill, Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor } };
+            _statusCombo = new NativeComboBoxEdit { Dock = DockStyle.Fill, Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor } };
             _statusCombo.Properties.Items.AddRange(new[] { "Draft", "Finalized", "Voided" });
             mainLayout.Controls.Add(_statusCombo, 1, 8);
 
             // Location Id (0 = none)
             mainLayout.Controls.Add(CreateLabel("Location Id:"), 0, 9);
-            _locationIdEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
+            _locationIdEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
             mainLayout.Controls.Add(_locationIdEdit, 1, 9);
 
             // Notes
             mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 10);
-            _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_notesEdit, 1, 10);
 
             ContentPanel.Controls.Add(mainLayout);
@@ -160,14 +159,14 @@ namespace MMNextPOS.WinForms
             saleTemp.Notes = string.IsNullOrWhiteSpace(_notesEdit.Text) ? null : _notesEdit.Text.Trim();
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

@@ -1,30 +1,53 @@
 using System;
-using DevExpress.LookAndFeel;
+using System.Drawing;
+using System.Windows.Forms;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms.Services
 {
     /// <summary>
-    /// Applies an <see cref="Theme"/> to the DevExpress WinForms look-and-feel.
+    /// Applies an <see cref="Theme"/> palette to the native WinForms shell.
     /// Subscribes to <see cref="MMNextPOS.Application.Services.IThemeService.ThemeApplied"/>
-    /// so the active theme palette is reflected in the shell and child controls.
+    /// so the active theme is reflected in open forms. (Replaces the former
+    /// DevExpress skin switch; native controls take explicit colors instead.)
     /// </summary>
     public static class ThemeApplier
     {
+        /// <summary>The most recently applied theme, if any.</summary>
+        public static Theme? Current { get; private set; }
+
         /// <summary>
-        /// Applies the theme to <see cref="UserLookAndFeel.Default"/>. DevExpress falls back
-        /// to the default look-and-feel automatically when the theme code is not a registered
-        /// skin name, so no separate skin enumeration is required.
+        /// Records the theme and recolors every open form's background/text
+        /// from its palette. Invalid color values fall back silently, matching
+        /// the old skin-name behaviour.
         /// </summary>
         public static void Apply(Theme theme)
         {
             if (theme == null) throw new ArgumentNullException(nameof(theme));
+            Current = theme;
 
-            var lookAndFeel = UserLookAndFeel.Default;
+            var background = ParseColor(theme.BackgroundColor);
+            var text = ParseColor(theme.TextColor);
+            if (background == null && text == null) return;
 
-            // Switch to the named DevExpress skin; invalid names fall back to default silently.
-            if (!string.IsNullOrWhiteSpace(theme.Code))
-                lookAndFeel.SkinName = theme.Code;
+            foreach (Form form in System.Windows.Forms.Application.OpenForms)
+            {
+                if (background != null) form.BackColor = background.Value;
+                if (text != null) form.ForeColor = text.Value;
+            }
+        }
+
+        private static Color? ParseColor(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            try
+            {
+                return ColorTranslator.FromHtml(value.Trim());
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

@@ -4,14 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
-using DevExpress.XtraReports.UI;
 
 namespace MMNextPOS.WinForms
 {
@@ -25,16 +20,15 @@ namespace MMNextPOS.WinForms
         private readonly ISupplierService _supplierService;
         private readonly ICustomerService _customerService;
 
-        private GridControl _grid = null!;
-        private GridView _gridView = null!;
-        private ComboBoxEdit _typeFilter = null!;
-        private SimpleButton _refreshButton = null!;
-        private SimpleButton _newSupplierButton = null!;
-        private SimpleButton _newCustomerButton = null!;
-        private SimpleButton _editButton = null!;
-        private SimpleButton _deleteButton = null!;
-        private SimpleButton _ageingButton = null!;
-        private LabelControl _statusLabel = null!;
+        private DataGridView _grid = null!;
+        private NativeComboBoxEdit _typeFilter = null!;
+        private NativeButton _refreshButton = null!;
+        private NativeButton _newSupplierButton = null!;
+        private NativeButton _newCustomerButton = null!;
+        private NativeButton _editButton = null!;
+        private NativeButton _deleteButton = null!;
+        private NativeButton _ageingButton = null!;
+        private NativeLabel _statusLabel = null!;
 
         public OutstandingListPage(
             IOutstandingService outstandingService,
@@ -58,17 +52,17 @@ namespace MMNextPOS.WinForms
             this.StartPosition = FormStartPosition.CenterParent;
 
             // Toolbar controls
-            _typeFilter = new ComboBoxEdit
+            _typeFilter = new NativeComboBoxEdit
             {
                 Location = new Point(70, 12),
                 Width = 180,
-                Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             _typeFilter.Properties.Items.AddRange(new[] { "All", "Supplier Outstanding", "Customer Outstanding" });
             _typeFilter.SelectedIndex = 0;
             _typeFilter.EditValueChanged += async (s, e) => await LoadAsync();
 
-            _refreshButton = new SimpleButton
+            _refreshButton = new NativeButton
             {
                 Text = "Refresh",
                 Location = new Point(260, 10),
@@ -77,7 +71,7 @@ namespace MMNextPOS.WinForms
             };
             _refreshButton.Click += async (s, e) => await LoadAsync();
 
-            _newSupplierButton = new SimpleButton
+            _newSupplierButton = new NativeButton
             {
                 Text = "New Supplier Outstanding",
                 Location = new Point(370, 10),
@@ -86,7 +80,7 @@ namespace MMNextPOS.WinForms
             };
             _newSupplierButton.Click += async (s, e) => await OpenNewSupplierOutstandingAsync();
 
-            _newCustomerButton = new SimpleButton
+            _newCustomerButton = new NativeButton
             {
                 Text = "New Customer Outstanding",
                 Location = new Point(560, 10),
@@ -95,7 +89,7 @@ namespace MMNextPOS.WinForms
             };
             _newCustomerButton.Click += async (s, e) => await OpenNewCustomerOutstandingAsync();
 
-            _editButton = new SimpleButton
+            _editButton = new NativeButton
             {
                 Text = "Edit",
                 Location = new Point(750, 10),
@@ -105,7 +99,7 @@ namespace MMNextPOS.WinForms
             };
             _editButton.Click += async (s, e) => await OnEditAsync();
 
-            _deleteButton = new SimpleButton
+            _deleteButton = new NativeButton
             {
                 Text = "Delete",
                 Location = new Point(860, 10),
@@ -115,7 +109,7 @@ namespace MMNextPOS.WinForms
             };
             _deleteButton.Click += async (s, e) => await OnDeleteAsync();
 
-            _ageingButton = new SimpleButton
+            _ageingButton = new NativeButton
             {
                 Text = "AR Ageing",
                 Location = new Point(970, 10),
@@ -125,14 +119,14 @@ namespace MMNextPOS.WinForms
             _ageingButton.Click += async (s, e) => await OpenAgeingReportAsync();
 
             // Toolbar
-            var toolbar = new PanelControl
+            var toolbar = new NativePanel
             {
                 Dock = DockStyle.Top,
                 Height = 50,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            toolbar.Controls.Add(new LabelControl { Text = "Type:", Location = new Point(10, 15), AutoSizeMode = LabelAutoSizeMode.None, Size = new Size(60, 25) });
+            toolbar.Controls.Add(new NativeLabel { Text = "Type:", Location = new Point(10, 15), AutoSizeMode = NativeLabelAutoSizeMode.None, Size = new Size(60, 25) });
             toolbar.Controls.Add(_typeFilter);
             toolbar.Controls.Add(_refreshButton);
             toolbar.Controls.Add(_newSupplierButton);
@@ -142,29 +136,19 @@ namespace MMNextPOS.WinForms
             toolbar.Controls.Add(_ageingButton);
 
             // Grid
-            _grid = new GridControl { Dock = DockStyle.Fill };
-            _gridView = new GridView(_grid)
-            {
-                OptionsBehavior = { ReadOnly = true },
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _grid
-            };
-            _grid.MainView = _gridView;
-            _grid.ViewCollection.Add(_gridView);
-
-            _gridView.FocusedRowChanged += OnFocusedRowChanged;
-            _gridView.DoubleClick += async (s, e) => await OnEditAsync();
+            _grid = NativeGridHelper.CreateListGrid();
+            _grid.SelectionChanged += OnSelectionChanged;
+            _grid.DoubleClick += async (s, e) => await OnEditAsync();
 
             ConfigureColumns();
 
             // Status bar
-            _statusLabel = new LabelControl
+            _statusLabel = new NativeLabel
             {
                 Text = "Ready",
                 Dock = DockStyle.Bottom,
                 Height = 30,
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Padding = new Padding(10, 0, 0, 0)
             };
 
@@ -188,20 +172,24 @@ namespace MMNextPOS.WinForms
 
         private void ConfigureColumns()
         {
-            _gridView.Columns.Clear();
-            _gridView.Columns.AddRange(new[]
+            _grid.Columns.Clear();
+            _grid.Columns.AddRange(new DataGridViewColumn[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Type", Caption = "Type", Width = 120, Visible = true },
-                new GridColumn { FieldName = "PartyName", Caption = "Supplier/Customer", Width = 200, Visible = true },
-                new GridColumn { FieldName = "TransactionDate", Caption = "Date", Width = 120, Visible = true, DisplayFormat = { FormatString = "g", FormatType = DevExpress.Utils.FormatType.DateTime } },
-                new GridColumn { FieldName = "DebitAmount", Caption = "Debit", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "CreditAmount", Caption = "Credit", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "Balance", Caption = "Balance", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 80, Visible = true },
-                new GridColumn { FieldName = "Description", Caption = "Description", Width = 200, Visible = true }
+                NativeGridHelper.TextColumn("Id", "ID", 60),
+                NativeGridHelper.TextColumn("Type", "Type", 120),
+                NativeGridHelper.TextColumn("PartyName", "Supplier/Customer", 200),
+                NativeGridHelper.TextColumn("TransactionDate", "Date", 120, "g"),
+                NativeGridHelper.TextColumn("DebitAmount", "Debit", 100, "c2"),
+                NativeGridHelper.TextColumn("CreditAmount", "Credit", 100, "c2"),
+                NativeGridHelper.TextColumn("Balance", "Balance", 100, "c2"),
+                NativeGridHelper.TextColumn("Status", "Status", 80),
+                NativeGridHelper.TextColumn("Description", "Description", 200)
             });
+            NativeGridHelper.FinalizeColumns<OutstandingDisplayItem>(_grid);
         }
+
+        private OutstandingDisplayItem? SelectedItem =>
+            _grid.CurrentRow?.DataBoundItem as OutstandingDisplayItem;
 
         private async Task LoadAsync()
         {
@@ -209,8 +197,8 @@ namespace MMNextPOS.WinForms
             {
                 SetWaitCursor(true);
                 var items = await GetItemsAsync();
-                _grid.DataSource = items;
-                _gridView.BestFitColumns();
+                _grid.DataSource = new SortableBindingList<OutstandingDisplayItem>(items);
+                NativeGridHelper.BestFitColumns(_grid);
                 UpdateStatusBar(items.Count);
             }
             catch (Exception ex)
@@ -287,18 +275,17 @@ namespace MMNextPOS.WinForms
             _statusLabel.Text = $"{count} outstanding entries";
         }
 
-        private void OnFocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
+        private void OnSelectionChanged(object? sender, EventArgs e)
         {
-            bool hasRow = _gridView.FocusedRowHandle >= 0;
+            bool hasRow = SelectedItem != null;
             _editButton.Enabled = hasRow;
             _deleteButton.Enabled = hasRow;
         }
 
         private async Task OnEditAsync()
         {
-            if (_gridView.FocusedRowHandle >= 0)
             {
-                var item = _gridView.GetRow(_gridView.FocusedRowHandle) as OutstandingDisplayItem;
+                var item = SelectedItem;
                 if (item != null)
                 {
                     if (item.Type == "Supplier")
@@ -333,9 +320,8 @@ namespace MMNextPOS.WinForms
 
         private async Task OnDeleteAsync()
         {
-            if (_gridView.FocusedRowHandle >= 0)
             {
-                var item = _gridView.GetRow(_gridView.FocusedRowHandle) as OutstandingDisplayItem;
+                var item = SelectedItem;
                 if (item != null && ShowConfirm($"Delete outstanding entry {item.Id}?"))
                 {
                     await RunAsync(async ct =>
@@ -376,17 +362,11 @@ namespace MMNextPOS.WinForms
         {
             await RunAsync(async ct =>
             {
+                // Ageing report runs on the template engine; preview is
+                // the native print-preview dialog (REPORTS-MIGRATION.md).
                 var report = new CustomerAgeingReport(_outstandingService, _customerService);
-                try
-                {
-                    await report.PopulateAsync(DateTime.Now, ct);
-                    using var tool = new ReportPrintTool(report);
-                    tool.ShowPreviewDialog();
-                }
-                finally
-                {
-                    report.Dispose();
-                }
+                await report.PopulateAsync(DateTime.Now, ct);
+                report.ShowPreview(this);
             });
         }
     }

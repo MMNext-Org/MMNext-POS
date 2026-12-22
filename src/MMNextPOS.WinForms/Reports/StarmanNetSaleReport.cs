@@ -1,171 +1,39 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Printing;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using DevExpress.XtraPrinting;
-using DevExpress.XtraReports.UI;
-using DevExpress.Drawing.Printing;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Reports.Engine;
 
 namespace MMNextPOS.WinForms.Reports
 {
     /// <summary>
     /// Starman Net Sale Report (rptStarNetSaleReport, T3) - multi-site net sales summary.
     /// </summary>
-    public class StarmanNetSaleReport : BaseReport
+    public class StarmanNetSaleReport : TableReportBase
     {
-        private XRTable? _detailTable;
-        private XRLabel? _reportDateLabel;
-        private XRLabel? _totalSalesLabel;
-        private XRLabel? _totalDiscountLabel;
-        private XRLabel? _totalTaxLabel;
-        private XRLabel? _totalNetLabel;
-
         public StarmanNetSaleReport(ISalesService salesService, ILocationService locationService)
+            : base(new TableTemplate(
+            "Starman Net Sale Report",
+            new[]
+            {
+                new TableColumn("Location", 1f, ReportTextAlign.Left),
+                new TableColumn("Sales Count", 0.9f, ReportTextAlign.Center),
+                new TableColumn("Subtotal", 1.2f, ReportTextAlign.Right),
+                new TableColumn("Discount", 0.9f, ReportTextAlign.Right),
+                new TableColumn("Tax", 1f, ReportTextAlign.Right),
+                new TableColumn("Net", 1f, ReportTextAlign.Right)
+            }))
         {
             _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
             _locationService = locationService ?? throw new ArgumentNullException(nameof(locationService));
-
-            InitializeReport();
-        }
-
-        private void InitializeReport()
-        {
-            Name = "rptStarNetSaleReport";
-            DisplayName = "Starman Net Sale Report";
-            PageWidth = 827;
-            PageHeight = 1169;
-            Margins = new Margins(50, 50, 50, 50);
-            PaperKind = DXPaperKind.A4;
-            Font = new Font("Segoe UI", 9);
-
-            var headerBand = new ReportHeaderBand { HeightF = 120 };
-            var detailBand = new DetailBand { HeightF = 25 };
-            var footerBand = new ReportFooterBand { HeightF = 80 };
-
-            Bands.Add(headerBand);
-            Bands.Add(detailBand);
-            Bands.Add(footerBand);
-
-            BuildHeader(headerBand);
-            BuildDetail(detailBand);
-            BuildFooter(footerBand);
-        }
-
-        private void BuildHeader(ReportHeaderBand band)
-        {
-            float yPos = 5;
-
-            var companyHeader = CreateCompanyHeader(yPos, 727);
-            band.Controls.Add(companyHeader);
-            yPos += 85;
-
-            var titleLabel = CreateReportTitle("Starman Net Sale Report", yPos, 727);
-            band.Controls.Add(titleLabel);
-            yPos += 35;
-
-            _reportDateLabel = new XRLabel
-            {
-                Text = "Date Range: ",
-                Font = new Font("Segoe UI", 10),
-                LocationF = new PointF(0, yPos),
-                SizeF = new SizeF(727, 22),
-                TextAlignment = TextAlignment.MiddleLeft
-            };
-            band.Controls.Add(_reportDateLabel);
-            yPos += 25;
-
-            var sep = new XRLine
-            {
-                LocationF = new PointF(0, yPos),
-                SizeF = new SizeF(727, 2),
-                ForeColor = Color.Black
-            };
-            band.Controls.Add(sep);
-            yPos += 5;
-
-            var headerTable = new XRTable
-            {
-                LocationF = new PointF(0, yPos),
-                SizeF = new SizeF(727, 25)
-            };
-            headerTable.Rows.Add(CreateHeaderRow(new[] { "Location", "Sales Count", "Subtotal", "Discount", "Tax", "Net" }));
-            band.Controls.Add(headerTable);
-        }
-
-        private void BuildDetail(DetailBand band)
-        {
-            _detailTable = new XRTable
-            {
-                LocationF = new PointF(0, 0),
-                SizeF = new SizeF(727, 25),
-                Font = new Font("Segoe UI", 9)
-            };
-            _detailTable.Rows.Add(CreateDetailRow(new[] { "", "", "", "", "", "" }));
-            band.Controls.Add(_detailTable);
-        }
-
-        private void BuildFooter(ReportFooterBand band)
-        {
-            float yPos = 5;
-
-            var sep = new XRLine
-            {
-                LocationF = new PointF(0, yPos),
-                SizeF = new SizeF(727, 2),
-                ForeColor = Color.Black
-            };
-            band.Controls.Add(sep);
-            yPos += 10;
-
-            _totalSalesLabel = new XRLabel
-            {
-                Text = "Total Subtotal: ",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                LocationF = new PointF(0, yPos),
-                SizeF = new SizeF(150, 22),
-                TextAlignment = TextAlignment.MiddleLeft
-            };
-            band.Controls.Add(_totalSalesLabel);
-
-            _totalDiscountLabel = new XRLabel
-            {
-                Text = "Total Discount: ",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                LocationF = new PointF(150, yPos),
-                SizeF = new SizeF(150, 22),
-                TextAlignment = TextAlignment.MiddleRight
-            };
-            band.Controls.Add(_totalDiscountLabel);
-
-            _totalTaxLabel = new XRLabel
-            {
-                Text = "Total Tax: ",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                LocationF = new PointF(300, yPos),
-                SizeF = new SizeF(100, 22),
-                TextAlignment = TextAlignment.MiddleRight
-            };
-            band.Controls.Add(_totalTaxLabel);
-
-            _totalNetLabel = new XRLabel
-            {
-                Text = "Total Net: ",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                LocationF = new PointF(400, yPos),
-                SizeF = new SizeF(150, 22),
-                TextAlignment = TextAlignment.MiddleRight
-            };
-            band.Controls.Add(_totalNetLabel);
         }
 
         public async Task PopulateAsync(DateTime dateFrom, DateTime dateTo, CancellationToken cancellationToken = default)
         {
+            BeginPopulate();
             var locations = await _locationService!.GetAllAsync(cancellationToken);
             var allSales = await _salesService!.GetAllAsync(dateFrom, dateTo.AddDays(1), null, null, null, cancellationToken);
 
@@ -174,16 +42,8 @@ namespace MMNextPOS.WinForms.Reports
                 .OrderBy(g => g.Key)
                 .ToList();
 
-            if (_reportDateLabel != null)
-                _reportDateLabel.Text = $"Date Range: {dateFrom:yyyy-MM-dd} to {dateTo:yyyy-MM-dd}";
+            AddParameterLine($"Date Range: {dateFrom:yyyy-MM-dd} to {dateTo:yyyy-MM-dd}");
 
-            if (_detailTable != null)
-            {
-                while (_detailTable.Rows.Count > 1)
-                {
-                    _detailTable.Rows.RemoveAt(_detailTable.Rows.Count - 1);
-                }
-            }
 
             decimal grandSubtotal = 0m;
             decimal grandDiscount = 0m;
@@ -202,22 +62,9 @@ namespace MMNextPOS.WinForms.Reports
                 var tax = locationSales.Sum(s => s.TaxAmount);
                 var net = locationSales.Sum(s => s.NetAmount);
 
-                var row = new XRTableRow { HeightF = 25 };
-                var cell0 = new XRTableCell { Text = location?.Name ?? "All Locations", TextAlignment = TextAlignment.MiddleLeft, Padding = new PaddingInfo(5, 3, 3, 3) };
-                var cell1 = new XRTableCell { Text = locationSales.Count.ToString(), TextAlignment = TextAlignment.MiddleCenter, Padding = new PaddingInfo(3) };
-                var cell2 = new XRTableCell { Text = FormatCurrency(subtotal), TextAlignment = TextAlignment.MiddleRight, Padding = new PaddingInfo(3, 10, 3, 3) };
-                var cell3 = new XRTableCell { Text = FormatCurrency(discount), TextAlignment = TextAlignment.MiddleRight, Padding = new PaddingInfo(3, 10, 3, 3) };
-                var cell4 = new XRTableCell { Text = FormatCurrency(tax), TextAlignment = TextAlignment.MiddleRight, Padding = new PaddingInfo(3, 10, 3, 3) };
-                var cell5 = new XRTableCell { Text = FormatCurrency(net), TextAlignment = TextAlignment.MiddleRight, Padding = new PaddingInfo(3, 10, 3, 3) };
 
-                row.Cells.Add(cell0);
-                row.Cells.Add(cell1);
-                row.Cells.Add(cell2);
-                row.Cells.Add(cell3);
-                row.Cells.Add(cell4);
-                row.Cells.Add(cell5);
 
-                _detailTable?.Rows.Add(row);
+                AddRow(location?.Name ?? "All Locations", locationSales.Count.ToString(), FormatCurrency(subtotal), FormatCurrency(discount), FormatCurrency(tax), FormatCurrency(net));
 
                 grandSubtotal += subtotal;
                 grandDiscount += discount;
@@ -225,23 +72,17 @@ namespace MMNextPOS.WinForms.Reports
                 grandNet += net;
             }
 
-            if (_totalSalesLabel != null)
-                _totalSalesLabel.Text = $"Total Subtotal: {FormatCurrency(grandSubtotal)}";
-            if (_totalDiscountLabel != null)
-                _totalDiscountLabel.Text = $"Total Discount: {FormatCurrency(grandDiscount)}";
-            if (_totalTaxLabel != null)
-                _totalTaxLabel.Text = $"Total Tax: {FormatCurrency(grandTax)}";
-            if (_totalNetLabel != null)
-                _totalNetLabel.Text = $"Total Net: {FormatCurrency(grandNet)}";
+            AddSummaryLine($"Total Subtotal: {FormatCurrency(grandSubtotal)}");
+            AddSummaryLine($"Total Discount: {FormatCurrency(grandDiscount)}");
+            AddSummaryLine($"Total Tax: {FormatCurrency(grandTax)}");
+            AddSummaryLine($"Total Net: {FormatCurrency(grandNet)}");
         }
 
         public async Task<byte[]> GenerateSummaryAsync(DateTime dateFrom, DateTime dateTo, CancellationToken cancellationToken = default)
         {
             await PopulateAsync(dateFrom, dateTo, cancellationToken);
 
-            using var stream = new MemoryStream();
-            this.ExportToPdf(stream);
-            return stream.ToArray();
+            return CreateDocument().ToCsvBytes();
         }
     }
 }

@@ -4,11 +4,6 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraEditors.Repository;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using System.ComponentModel; // Added for BindingList
@@ -19,10 +14,9 @@ namespace MMNextPOS.WinForms
     public class CustomerImportDialog : AsyncFormBase
     {
         private readonly ICustomerService _customerService;
-        private DevExpress.XtraGrid.GridControl _grid = null!;
-        private GridView _view = null!;
-        private TextEdit _filePathBox = null!;
-        private MemoEdit _errorMemo = null!;
+        private DataGridView _grid = null!;
+        private NativeTextEdit _filePathBox = null!;
+        private NativeMemoEdit _errorMemo = null!;
         private BindingList<ImportCustomerRow> _rows = new();
 
         public CustomerImportDialog(ICustomerService customerService)
@@ -48,7 +42,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50)); // Buttons
 
             // File selection
-            var filePanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var filePanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             var fileLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -59,8 +53,8 @@ namespace MMNextPOS.WinForms
             fileLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             fileLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
 
-            _filePathBox = new TextEdit { Dock = DockStyle.Fill, Properties = { NullValuePrompt = "Select CSV file..." } };
-            var btnBrowse = new SimpleButton { Text = "Browse", Dock = DockStyle.Fill };
+            _filePathBox = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { NullValuePrompt = "Select CSV file..." } };
+            var btnBrowse = new NativeButton { Text = "Browse", Dock = DockStyle.Fill };
             btnBrowse.Click += BtnBrowse_Click;
             fileLayout.Controls.Add(_filePathBox, 0, 0);
             fileLayout.Controls.Add(btnBrowse, 1, 0);
@@ -68,21 +62,19 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(filePanel, 0, 0);
 
             // Grid preview
-            _grid = new GridControl { Dock = DockStyle.Fill };
-            _view = new GridView(_grid) { OptionsSelection = { MultiSelect = false }, OptionsView = { ShowGroupPanel = false } };
-            _grid.MainView = _view;
-            _grid.ViewCollection.Add(_view);
+            _grid = NativeGridHelper.CreateListGrid();
+            _grid.AutoGenerateColumns = true;
             mainLayout.Controls.Add(_grid, 0, 1);
 
             // Error summary
-            _errorMemo = new MemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
+            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
             mainLayout.Controls.Add(_errorMemo, 0, 2);
 
             // Buttons
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-            var btnImport = new SimpleButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
+            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
             btnImport.Click += BtnImport_Click;
-            var btnCancel = new SimpleButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
+            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
             btnCancel.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             buttonPanel.Controls.Add(btnImport);
             buttonPanel.Controls.Add(btnCancel);
@@ -139,7 +131,7 @@ namespace MMNextPOS.WinForms
                 }
 
                 _grid.DataSource = _rows;
-                _view.BestFitColumns();
+                NativeGridHelper.BestFitColumns(_grid);
                 _errorMemo.Text = $"Loaded {_rows.Count} customer(s) from file.";
             }
             catch (Exception ex)
@@ -211,10 +203,9 @@ namespace MMNextPOS.WinForms
     public class SupplierImportDialog : AsyncFormBase
     {
         private readonly ISupplierService _supplierService;
-        private DevExpress.XtraGrid.GridControl _grid = null!;
-        private GridView _view = null!;
-        private TextEdit _filePathBox = null!;
-        private MemoEdit _errorMemo = null!;
+        private DataGridView _grid = null!;
+        private NativeTextEdit _filePathBox = null!;
+        private NativeMemoEdit _errorMemo = null!;
         private BindingList<ImportSupplierRow> _rows = new();
 
         public SupplierImportDialog(ISupplierService supplierService)
@@ -240,7 +231,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50)); // Buttons
 
             // File selection
-            var filePanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var filePanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             var fileLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -251,8 +242,8 @@ namespace MMNextPOS.WinForms
             fileLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             fileLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
 
-            _filePathBox = new TextEdit { Dock = DockStyle.Fill, Properties = { NullValuePrompt = "Select CSV file..." } };
-            var btnBrowse = new SimpleButton { Text = "Browse", Dock = DockStyle.Fill };
+            _filePathBox = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { NullValuePrompt = "Select CSV file..." } };
+            var btnBrowse = new NativeButton { Text = "Browse", Dock = DockStyle.Fill };
             btnBrowse.Click += BtnBrowse_Click;
             fileLayout.Controls.Add(_filePathBox, 0, 0);
             fileLayout.Controls.Add(btnBrowse, 1, 0);
@@ -260,21 +251,19 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(filePanel, 0, 0);
 
             // Grid preview
-            _grid = new GridControl { Dock = DockStyle.Fill };
-            _view = new GridView(_grid) { OptionsSelection = { MultiSelect = false }, OptionsView = { ShowGroupPanel = false } };
-            _grid.MainView = _view;
-            _grid.ViewCollection.Add(_view);
+            _grid = NativeGridHelper.CreateListGrid();
+            _grid.AutoGenerateColumns = true;
             mainLayout.Controls.Add(_grid, 0, 1);
 
             // Error summary
-            _errorMemo = new MemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
+            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
             mainLayout.Controls.Add(_errorMemo, 0, 2);
 
             // Buttons
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-            var btnImport = new SimpleButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
+            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
             btnImport.Click += BtnImport_Click;
-            var btnCancel = new SimpleButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
+            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
             btnCancel.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             buttonPanel.Controls.Add(btnImport);
             buttonPanel.Controls.Add(btnCancel);
@@ -332,7 +321,7 @@ namespace MMNextPOS.WinForms
                 }
 
                 _grid.DataSource = _rows;
-                _view.BestFitColumns();
+                NativeGridHelper.BestFitColumns(_grid);
                 _errorMemo.Text = $"Loaded {_rows.Count} supplier(s) from file.";
             }
             catch (Exception ex)

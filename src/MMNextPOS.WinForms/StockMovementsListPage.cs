@@ -4,10 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,20 +22,20 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Stock Movements";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "MovementNo", Caption = "Movement #", Width = 150, Visible = true },
-                new GridColumn { FieldName = "MovementType", Caption = "Type", Width = 120, Visible = true },
-                new GridColumn { FieldName = "MovementDate", Caption = "Date", Width = 120, Visible = true, DisplayFormat = { FormatString = "g", FormatType = DevExpress.Utils.FormatType.DateTime } },
-                new GridColumn { FieldName = "LocationId", Caption = "Location", Width = 100, Visible = true },
-                new GridColumn { FieldName = "SupplierId", Caption = "Supplier", Width = 100, Visible = true },
-                new GridColumn { FieldName = "CustomerId", Caption = "Customer", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Reason", Caption = "Reason", Width = 200, Visible = true },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 100, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "MovementNo", HeaderText = "Movement #", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "MovementType", HeaderText = "Type", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "MovementDate", HeaderText = "Date", Width = 120, Visible = true, DefaultCellStyle = { Format = "g" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "LocationId", HeaderText = "Location", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "SupplierId", HeaderText = "Supplier", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CustomerId", HeaderText = "Customer", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Reason", HeaderText = "Reason", Width = 200, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 100, Visible = true }
             });
         }
 
@@ -73,6 +69,7 @@ namespace MMNextPOS.WinForms
                 _serviceProvider.GetRequiredService<IProductService>(),
                 _serviceProvider.GetRequiredService<ICustomerService>(),
                 _serviceProvider.GetRequiredService<ISupplierService>(),
+                _serviceProvider.GetRequiredService<ILocationService>(),
                 movement);
         }
 

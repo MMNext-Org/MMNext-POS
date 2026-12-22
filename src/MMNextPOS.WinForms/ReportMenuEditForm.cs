@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -11,17 +10,17 @@ namespace MMNextPOS.WinForms
         private ReportMenus _reportMenu = null!;
         private bool _isNew = true;
 
-        private TextEdit _codeEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private TextEdit _parentCodeEdit = null!;
-        private TextEdit _formNameEdit = null!;
-        private TextEdit _assemblyNameEdit = null!;
-        private TextEdit _iconNameEdit = null!;
-        private SpinEdit _displayOrderEdit = null!;
-        private CheckEdit _isVisibleCheck = null!;
-        private CheckEdit _isReportCheck = null!;
-        private TextEdit _reportFileNameEdit = null!;
-        private MemoEdit _descriptionEdit = null!;
+        private NativeTextEdit _codeEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _parentCodeEdit = null!;
+        private NativeTextEdit _formNameEdit = null!;
+        private NativeTextEdit _assemblyNameEdit = null!;
+        private NativeTextEdit _iconNameEdit = null!;
+        private NativeSpinEdit _displayOrderEdit = null!;
+        private NativeCheckEdit _isVisibleCheck = null!;
+        private NativeCheckEdit _isReportCheck = null!;
+        private NativeTextEdit _reportFileNameEdit = null!;
+        private NativeMemoEdit _descriptionEdit = null!;
 
         public ReportMenuEditForm() : this(new ReportMenus()) { }
 
@@ -59,59 +58,59 @@ namespace MMNextPOS.WinForms
 
             // Code
             mainLayout.Controls.Add(CreateLabel("Code *:"), 0, 0);
-            _codeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _codeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _codeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_codeEdit, 1, 0);
 
             // Name
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, 1);
 
             // Parent Code
             mainLayout.Controls.Add(CreateLabel("Parent Code:"), 0, 2);
-            _parentCodeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _parentCodeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             mainLayout.Controls.Add(_parentCodeEdit, 1, 2);
 
             // Form Name
             mainLayout.Controls.Add(CreateLabel("Form Name:"), 0, 3);
-            _formNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _formNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_formNameEdit, 1, 3);
 
             // Assembly Name
             mainLayout.Controls.Add(CreateLabel("Assembly Name:"), 0, 4);
-            _assemblyNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _assemblyNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_assemblyNameEdit, 1, 4);
 
             // Icon Name
             mainLayout.Controls.Add(CreateLabel("Icon Name:"), 0, 5);
-            _iconNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _iconNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             mainLayout.Controls.Add(_iconNameEdit, 1, 5);
 
             // Display Order
             mainLayout.Controls.Add(CreateLabel("Display Order:"), 0, 6);
-            _displayOrderEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 9999 } };
+            _displayOrderEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 9999 } };
             mainLayout.Controls.Add(_displayOrderEdit, 1, 6);
 
             // Is Visible
             mainLayout.Controls.Add(CreateLabel("Visible:"), 0, 7);
-            _isVisibleCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isVisibleCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isVisibleCheck, 1, 7);
 
             // Is Report
             mainLayout.Controls.Add(CreateLabel("Is Report:"), 0, 8);
-            _isReportCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isReportCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isReportCheck, 1, 8);
 
             // Report File Name
             mainLayout.Controls.Add(CreateLabel("Report File:"), 0, 9);
-            _reportFileNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _reportFileNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             mainLayout.Controls.Add(_reportFileNameEdit, 1, 9);
 
             // Description
             mainLayout.Controls.Add(CreateLabel("Description:"), 0, 10);
-            _descriptionEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _descriptionEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_descriptionEdit, 1, 10);
 
             Controls.Add(mainLayout);
@@ -165,14 +164,14 @@ namespace MMNextPOS.WinForms
             menu.Description = _descriptionEdit.Text ?? string.Empty;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

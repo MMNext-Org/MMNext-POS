@@ -13,7 +13,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Infrastructure;
@@ -297,7 +296,7 @@ namespace MMNextPOS.WinForms
 
                 if (result != DialogResult.OK)
                 {
-                    XtraMessageBox.Show(
+                    MessageBox.Show(
                         status.Message,
                         "MMNext POS — License Required",
                         MessageBoxButtons.OK,
@@ -306,7 +305,7 @@ namespace MMNextPOS.WinForms
                 }
             }
 
-            XtraMessageBox.Show(
+            MessageBox.Show(
                 "License activation did not succeed after multiple attempts. The application will now exit.",
                 "MMNext POS — License Required",
                 MessageBoxButtons.OK,

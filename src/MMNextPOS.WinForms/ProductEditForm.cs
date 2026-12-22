@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -23,18 +22,18 @@ namespace MMNextPOS.WinForms
         private readonly IProductService _productService;
         private readonly bool _isNew;
 
-        private TextEdit _skuEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private TextEdit _barcodeEdit = null!;
-        private TextEdit _priceEdit = null!;
-        private TextEdit _stockEdit = null!;
-        private TextEdit _minStockEdit = null!;
-        private TextEdit _reorderPointEdit = null!;
-        private TextEdit _maxStockEdit = null!;
-        private TextEdit _shelfLifeEdit = null!;
-        private CheckEdit _serialTrackedCheck = null!;
-        private CheckEdit _batchTrackedCheck = null!;
-        private CheckEdit _isActiveCheck = null!;
+        private NativeTextEdit _skuEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _barcodeEdit = null!;
+        private NativeTextEdit _priceEdit = null!;
+        private NativeTextEdit _stockEdit = null!;
+        private NativeTextEdit _minStockEdit = null!;
+        private NativeTextEdit _reorderPointEdit = null!;
+        private NativeTextEdit _maxStockEdit = null!;
+        private NativeTextEdit _shelfLifeEdit = null!;
+        private NativeCheckEdit _serialTrackedCheck = null!;
+        private NativeCheckEdit _batchTrackedCheck = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
 
         public ProductEditForm(IProductService productService) : this(productService, new Product()) { }
 
@@ -73,67 +72,67 @@ namespace MMNextPOS.WinForms
 
             // SKU *
             mainLayout.Controls.Add(CreateLabel("SKU *:"), 0, 0);
-            _skuEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _skuEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _skuEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_skuEdit, 1, 0);
 
             // Name *
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, 1);
 
             // Barcode
             mainLayout.Controls.Add(CreateLabel("Barcode:"), 0, 2);
-            _barcodeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _barcodeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _barcodeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_barcodeEdit, 1, 2);
 
             // Price
             mainLayout.Controls.Add(CreateLabel("Price:"), 0, 3);
-            _priceEdit = new TextEdit { Dock = DockStyle.Fill };
+            _priceEdit = new NativeTextEdit { Dock = DockStyle.Fill };
             _priceEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_priceEdit, 1, 3);
 
             // Stock Quantity (create only)
             mainLayout.Controls.Add(CreateLabel("Initial Stock:"), 0, 4);
-            _stockEdit = new TextEdit { Dock = DockStyle.Fill };
+            _stockEdit = new NativeTextEdit { Dock = DockStyle.Fill };
             _stockEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_stockEdit, 1, 4);
 
             // Min Stock Alert Level
             mainLayout.Controls.Add(CreateLabel("Min Stock:"), 0, 5);
-            _minStockEdit = new TextEdit { Dock = DockStyle.Fill };
+            _minStockEdit = new NativeTextEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_minStockEdit, 1, 5);
 
             // Reorder Point
             mainLayout.Controls.Add(CreateLabel("Reorder Point:"), 0, 6);
-            _reorderPointEdit = new TextEdit { Dock = DockStyle.Fill };
+            _reorderPointEdit = new NativeTextEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_reorderPointEdit, 1, 6);
 
             // Max Stock Level
             mainLayout.Controls.Add(CreateLabel("Max Stock:"), 0, 7);
-            _maxStockEdit = new TextEdit { Dock = DockStyle.Fill };
+            _maxStockEdit = new NativeTextEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_maxStockEdit, 1, 7);
 
             // Shelf Life Days
             mainLayout.Controls.Add(CreateLabel("Shelf Life (days):"), 0, 8);
-            _shelfLifeEdit = new TextEdit { Dock = DockStyle.Fill };
+            _shelfLifeEdit = new NativeTextEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_shelfLifeEdit, 1, 8);
 
             // Serial Tracked
             mainLayout.Controls.Add(CreateLabel("Serial Tracked:"), 0, 9);
-            _serialTrackedCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _serialTrackedCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_serialTrackedCheck, 1, 9);
 
             // Batch Tracked
             mainLayout.Controls.Add(CreateLabel("Batch Tracked:"), 0, 10);
-            _batchTrackedCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _batchTrackedCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_batchTrackedCheck, 1, 10);
 
             // Active
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, 11);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 11);
 
             ContentPanel.Controls.Add(mainLayout);
@@ -274,14 +273,14 @@ namespace MMNextPOS.WinForms
                 string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase));
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

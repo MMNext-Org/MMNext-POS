@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -16,13 +15,13 @@ namespace MMNextPOS.WinForms
         private SalesReturn _salesReturn = null!;
         private bool _isNew = true;
 
-        private TextEdit _returnNoEdit = null!;
-        private SpinEdit _saleIdEdit = null!;
-        private SpinEdit _customerIdEdit = null!;
-        private DateEdit _returnDateEdit = null!;
-        private SpinEdit _totalAmountEdit = null!;
-        private MemoEdit _reasonEdit = null!;
-        private ComboBoxEdit _statusCombo = null!;
+        private NativeTextEdit _returnNoEdit = null!;
+        private NativeSpinEdit _saleIdEdit = null!;
+        private NativeSpinEdit _customerIdEdit = null!;
+        private NativeDateEdit _returnDateEdit = null!;
+        private NativeSpinEdit _totalAmountEdit = null!;
+        private NativeMemoEdit _reasonEdit = null!;
+        private NativeComboBoxEdit _statusCombo = null!;
 
         public SalesReturnEditForm() : this(new SalesReturn()) { }
 
@@ -60,38 +59,38 @@ namespace MMNextPOS.WinForms
 
             // Return No
             mainLayout.Controls.Add(CreateLabel("Return No *:"), 0, 0);
-            _returnNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _returnNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _returnNoEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_returnNoEdit, 1, 0);
 
             // Sale Id
             mainLayout.Controls.Add(CreateLabel("Sale Id:"), 0, 1);
-            _saleIdEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
+            _saleIdEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
             mainLayout.Controls.Add(_saleIdEdit, 1, 1);
 
             // Customer Id
             mainLayout.Controls.Add(CreateLabel("Customer Id:"), 0, 2);
-            _customerIdEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
+            _customerIdEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
             mainLayout.Controls.Add(_customerIdEdit, 1, 2);
 
             // Return Date
             mainLayout.Controls.Add(CreateLabel("Return Date:"), 0, 3);
-            _returnDateEdit = new DateEdit { Dock = DockStyle.Fill, Properties = { CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic } };
+            _returnDateEdit = new NativeDateEdit { Dock = DockStyle.Fill, Properties = { CalendarView = NativeCalendarView.Classic } };
             mainLayout.Controls.Add(_returnDateEdit, 1, 3);
 
             // Total Amount
             mainLayout.Controls.Add(CreateLabel("Total Amount:"), 0, 4);
-            _totalAmountEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = DevExpress.Utils.FormatType.Numeric } } };
+            _totalAmountEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = NativeFormatType.Numeric } } };
             mainLayout.Controls.Add(_totalAmountEdit, 1, 4);
 
             // Reason
             mainLayout.Controls.Add(CreateLabel("Reason:"), 0, 5);
-            _reasonEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _reasonEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_reasonEdit, 1, 5);
 
             // Status
             mainLayout.Controls.Add(CreateLabel("Status:"), 0, 6);
-            _statusCombo = new ComboBoxEdit { Dock = DockStyle.Fill, Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor } };
+            _statusCombo = new NativeComboBoxEdit { Dock = DockStyle.Fill, Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor } };
             _statusCombo.Properties.Items.AddRange(new[] { "Active", "Completed", "Voided" });
             mainLayout.Controls.Add(_statusCombo, 1, 6);
 
@@ -135,14 +134,14 @@ namespace MMNextPOS.WinForms
             salesReturn.Status = _statusCombo.EditValue?.ToString() ?? "Active";
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

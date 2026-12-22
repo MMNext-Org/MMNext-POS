@@ -5,10 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -26,30 +22,27 @@ namespace MMNextPOS.WinForms
         private readonly ICustomerService _customerService;
         private readonly ISupplierService _supplierService;
 
-        private SimpleButton _refreshButton = null!;
-        private DateEdit _asOfDateEdit = null!;
+        private NativeButton _refreshButton = null!;
+        private NativeDateEdit _asOfDateEdit = null!;
 
         // KPI tiles
-        private PanelControl _todaySalesCard = null!;
-        private LabelControl _todaySalesValue = null!;
-        private PanelControl _productCountCard = null!;
-        private LabelControl _productCountValue = null!;
-        private PanelControl _lowStockCard = null!;
-        private LabelControl _lowStockValue = null!;
-        private PanelControl _outstandingCard = null!;
-        private LabelControl _outstandingValue = null!;
-        private PanelControl _customerCountCard = null!;
-        private LabelControl _customerCountValue = null!;
-        private PanelControl _supplierCountCard = null!;
-        private LabelControl _supplierCountValue = null!;
+        private NativePanel _todaySalesCard = null!;
+        private NativeLabel _todaySalesValue = null!;
+        private NativePanel _productCountCard = null!;
+        private NativeLabel _productCountValue = null!;
+        private NativePanel _lowStockCard = null!;
+        private NativeLabel _lowStockValue = null!;
+        private NativePanel _outstandingCard = null!;
+        private NativeLabel _outstandingValue = null!;
+        private NativePanel _customerCountCard = null!;
+        private NativeLabel _customerCountValue = null!;
+        private NativePanel _supplierCountCard = null!;
+        private NativeLabel _supplierCountValue = null!;
 
         // Grids
-        private GridControl _recentSalesGrid = null!;
-        private GridView _recentSalesView = null!;
-        private GridControl _topProductsGrid = null!;
-        private GridView _topProductsView = null!;
-        private GridControl _lowStockGrid = null!;
-        private GridView _lowStockView = null!;
+        private DataGridView _recentSalesGrid = null!;
+        private DataGridView _topProductsGrid = null!;
+        private DataGridView _lowStockGrid = null!;
 
         public QuickSummaryDashboardPage(
             ISalesService salesService,
@@ -97,41 +90,41 @@ namespace MMNextPOS.WinForms
 
         private void BuildToolbar(TableLayoutPanel root)
         {
-            var panel = new PanelControl
+            var panel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            panel.Controls.Add(new LabelControl
+            panel.Controls.Add(new NativeLabel
             {
                 Text = "Quick Summary Dashboard",
                 Font = new Font("Segoe UI", 16, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0, 122, 204),
                 Location = new Point(0, 12),
                 Size = new Size(400, 28),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             });
 
-            panel.Controls.Add(new LabelControl
+            panel.Controls.Add(new NativeLabel
             {
                 Text = "As of:",
                 Location = new Point(430, 15),
                 Size = new Size(40, 22),
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } }
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             });
 
-            _asOfDateEdit = new DateEdit
+            _asOfDateEdit = new NativeDateEdit
             {
                 Location = new Point(478, 12),
                 Width = 130,
-                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = DevExpress.Utils.FormatType.DateTime } }
+                Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _asOfDateEdit.EditValue = DateTime.Today;
             panel.Controls.Add(_asOfDateEdit);
 
-            _refreshButton = new SimpleButton
+            _refreshButton = new NativeButton
             {
                 Text = "Refresh",
                 Location = new Point(620, 10),
@@ -143,25 +136,25 @@ namespace MMNextPOS.WinForms
             root.Controls.Add(panel, 0, 0);
         }
 
-        private PanelControl CreateKpiCard(string title, Color accent, out LabelControl valueLabel)
+        private NativePanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel)
         {
-            var card = new PanelControl
+            var card = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 Appearance = { BackColor = Color.White }
             };
 
-            var accentBar = new PanelControl
+            var accentBar = new NativePanel
             {
                 Dock = DockStyle.Left,
                 Width = 6,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 Appearance = { BackColor = accent }
             };
             card.Controls.Add(accentBar);
 
-            var titleLabel = new LabelControl
+            var titleLabel = new NativeLabel
             {
                 Text = title,
                 Font = new Font("Segoe UI", 10),
@@ -169,18 +162,18 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 24,
                 Padding = new Padding(12, 8, 12, 0),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             card.Controls.Add(titleLabel);
 
-            valueLabel = new LabelControl
+            valueLabel = new NativeLabel
             {
                 Text = "-",
                 Font = new Font("Segoe UI", 20, FontStyle.Bold),
                 ForeColor = accent,
                 Dock = DockStyle.Fill,
                 Padding = new Padding(12, 0, 12, 8),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             card.Controls.Add(valueLabel);
 
@@ -210,15 +203,7 @@ namespace MMNextPOS.WinForms
             root.Controls.Add(row, 0, 1);
         }
 
-        private GridControl CreateGrid(GridView view)
-        {
-            var grid = new GridControl();
-            view.OptionsSelection.MultiSelect = false;
-            view.OptionsView.ShowGroupPanel = false;
-            grid.MainView = view;
-            grid.ViewCollection.Add(view);
-            return grid;
-        }
+        private static DataGridView CreateGrid() => NativeGridHelper.CreateListGrid();
 
         private void BuildMiddleRow(TableLayoutPanel root)
         {
@@ -234,50 +219,46 @@ namespace MMNextPOS.WinForms
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             // Recent sales
-            var recentPanel = new PanelControl
+            var recentPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            var recentTitle = new LabelControl
+            var recentTitle = new NativeLabel
             {
                 Text = "Recent Sales",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
                 Dock = DockStyle.Top,
                 Height = 28,
                 Padding = new Padding(4, 2, 4, 0),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             recentPanel.Controls.Add(recentTitle);
 
-            _recentSalesView = new GridView();
-            _recentSalesGrid = CreateGrid(_recentSalesView);
-            _recentSalesGrid.Dock = DockStyle.Fill;
+            _recentSalesGrid = CreateGrid();
             recentPanel.Controls.Add(_recentSalesGrid);
             row.Controls.Add(recentPanel, 0, 0);
 
             // Top products
-            var topPanel = new PanelControl
+            var topPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            var topTitle = new LabelControl
+            var topTitle = new NativeLabel
             {
                 Text = "Top Selling Products",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
                 Dock = DockStyle.Top,
                 Height = 28,
                 Padding = new Padding(4, 2, 4, 0),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             topPanel.Controls.Add(topTitle);
 
-            _topProductsView = new GridView();
-            _topProductsGrid = CreateGrid(_topProductsView);
-            _topProductsGrid.Dock = DockStyle.Fill;
+            _topProductsGrid = CreateGrid();
             topPanel.Controls.Add(_topProductsGrid);
             row.Controls.Add(topPanel, 1, 0);
 
@@ -286,26 +267,24 @@ namespace MMNextPOS.WinForms
 
         private void BuildLowStockRow(TableLayoutPanel root)
         {
-            var panel = new PanelControl
+            var panel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            var lowStockTitle = new LabelControl
+            var lowStockTitle = new NativeLabel
             {
                 Text = "Low Stock Items",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
                 Dock = DockStyle.Top,
                 Height = 28,
                 Padding = new Padding(4, 2, 4, 0),
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             panel.Controls.Add(lowStockTitle);
 
-            _lowStockView = new GridView();
-            _lowStockGrid = CreateGrid(_lowStockView);
-            _lowStockGrid.Dock = DockStyle.Fill;
+            _lowStockGrid = CreateGrid();
             panel.Controls.Add(_lowStockGrid);
 
             root.Controls.Add(panel, 0, 3);
@@ -401,25 +380,15 @@ namespace MMNextPOS.WinForms
             _lowStockValue.ForeColor = lowStockCount > 0 ? Color.FromArgb(255, 193, 7) : Color.FromArgb(40, 167, 69);
             _outstandingValue.ForeColor = receivables > 0 ? Color.FromArgb(220, 53, 69) : Color.FromArgb(40, 167, 69);
 
-            BindGrid(_recentSalesGrid, _recentSalesView, recentSales);
-            BindGrid(_topProductsGrid, _topProductsView, topProducts);
-            BindGrid(_lowStockGrid, _lowStockView, lowStockRows);
+            BindGrid(_recentSalesGrid, recentSales);
+            BindGrid(_topProductsGrid, topProducts);
+            BindGrid(_lowStockGrid, lowStockRows);
         }
 
-        private void BindGrid(GridControl grid, GridView view, System.Collections.IEnumerable data)
+        private static void BindGrid(DataGridView grid, System.Collections.IEnumerable data)
         {
-            grid.DataSource = data;
-            view.PopulateColumns();
-
-            foreach (GridColumn col in view.Columns)
-            {
-                if (col.FieldName.EndsWith("Amount") || col.FieldName == "Price" || col.FieldName == "Value")
-                {
-                    col.DisplayFormat.FormatString = "C2";
-                    col.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
-                }
-                col.OptionsColumn.AllowEdit = false;
-            }
+            // Was DevExpress PopulateColumns(); "*Amount" fields here are TotalAmount.
+            NativeGridHelper.BindAutoColumns(grid, data, "TotalAmount", "Price", "Value");
         }
 
         protected override void OnShown(EventArgs e)

@@ -7,10 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -24,9 +20,9 @@ namespace MMNextPOS.WinForms
     public partial class SalesListPage : ListPage<Sale, ISalesService>
     {
         private readonly ISaleTempService _saleTempService;
-        private SimpleButton _resumeDraftButton = null!;
-        private SimpleButton _voidSaleButton = null!;
-        private SimpleButton _printReceiptButton = null!;
+        private NativeButton _resumeDraftButton = null!;
+        private NativeButton _voidSaleButton = null!;
+        private NativeButton _printReceiptButton = null!;
 
         public SalesListPage(
             ISalesService service,
@@ -55,19 +51,19 @@ namespace MMNextPOS.WinForms
             _printReceiptButton.ToolTip = "Print receipt for the selected sale";
             _printReceiptButton.Enabled = false; // disabled until a sale is selected
 
-            _gridView.SelectionChanged += PrintReceiptButton_SelectionChanged;
+            _grid.SelectionChanged += PrintReceiptButton_SelectionChanged;
         }
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "Sale #", Width = 80, Visible = true },
-                new GridColumn { FieldName = "CustomerName", Caption = "Customer", Width = 200, Visible = true },
-                new GridColumn { FieldName = "SaleDate", Caption = "Date", Width = 150, Visible = true },
-                new GridColumn { FieldName = "TotalAmount", Caption = "Total", Width = 120, Visible = true, DisplayFormat = { FormatString = "c2" } },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 120, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "Sale #", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CustomerName", HeaderText = "Customer", Width = 200, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "SaleDate", HeaderText = "Date", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "TotalAmount", HeaderText = "Total", Width = 120, Visible = true, DefaultCellStyle = { Format = "c2" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 120, Visible = true }
             });
         }
 
@@ -75,14 +71,14 @@ namespace MMNextPOS.WinForms
         {
             var sales = await _service.GetAllAsync();
 
-            // Apply date from filter. _filterDateFrom is null when the DateEdit shows
+            // Apply date from filter. _filterDateFrom is null when the NativeDateEdit shows
             // NullDate (DateTime.MinValue / no date picked), so no filter is applied.
             if (_filterDateFrom.HasValue)
             {
                 sales = sales.Where(s => s.SaleDate >= _filterDateFrom.Value).ToList();
             }
 
-            // Apply date to filter. _filterDateTo is null when the DateEdit shows
+            // Apply date to filter. _filterDateTo is null when the NativeDateEdit shows
             // NullDate (DateTime.MinValue / no date picked), so no filter is applied.
             if (_filterDateTo.HasValue)
             {
@@ -162,16 +158,10 @@ namespace MMNextPOS.WinForms
                 SetWaitCursor(true);
 
                 // Get selected sale
-                if (_gridView.FocusedRowHandle < 0)
-                {
-                    ShowInfo("Please select a sale to void.");
-                    return;
-                }
-
-                var sale = _gridView.GetRow(_gridView.FocusedRowHandle) as Sale;
+                var sale = SelectedEntity;
                 if (sale == null)
                 {
-                    ShowError("Failed to get selected sale.");
+                    ShowInfo("Please select a sale to void.");
                     return;
                 }
 
@@ -314,7 +304,7 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private DevExpress.Utils.Svg.SvgImage? GetResumeDraftIcon()
+        private System.Drawing.Image? GetResumeDraftIcon()
         {
             return null;
         }
@@ -322,17 +312,11 @@ namespace MMNextPOS.WinForms
         private async Task OnPrintReceiptAsync()
         {
             // Validate that a sale is selected
-            if (_gridView.FocusedRowHandle < 0)
-            {
-                ShowInfo("Please select a sale to print.");
-                return;
-            }
-
             // Retrieve the selected sale
-            var sale = _gridView.GetRow(_gridView.FocusedRowHandle) as Sale;
+            var sale = SelectedEntity;
             if (sale == null)
             {
-                ShowError("Failed to retrieve selected sale.");
+                ShowInfo("Please select a sale to print.");
                 return;
             }
 
@@ -375,21 +359,20 @@ namespace MMNextPOS.WinForms
 
         private void PrintReceiptButton_SelectionChanged(object? sender, EventArgs e)
         {
-            _printReceiptButton.Enabled = _gridView.FocusedRowHandle >= 0;
+            _printReceiptButton.Enabled = SelectedEntity != null;
         }
     }
 
     /// <summary>
     /// Dialog for selecting a draft to resume.
     /// </summary>
-    public class DraftSelectorForm : XtraForm
+    public class DraftSelectorForm : Form
     {
         public SaleTemp? SelectedDraft { get; private set; }
 
-        private readonly DevExpress.XtraGrid.GridControl _grid = new();
-        private readonly GridView _view = new();
-        private readonly SimpleButton _okButton = new();
-        private readonly SimpleButton _cancelButton = new();
+        private readonly DataGridView _grid = NativeGridHelper.CreateListGrid();
+        private readonly NativeButton _okButton = new();
+        private readonly NativeButton _cancelButton = new();
 
         public DraftSelectorForm(IEnumerable<SaleTemp> drafts)
         {
@@ -408,24 +391,19 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
 
-            _grid.Dock = DockStyle.Fill;
-            _view.GridControl = _grid;
-            _view.OptionsBehavior.Editable = false;
-            _view.OptionsSelection.MultiSelect = false;
-            _view.Columns.AddRange(new[]
+            _grid.Columns.AddRange(new DataGridViewColumn[]
             {
-                new DevExpress.XtraGrid.Columns.GridColumn { FieldName = "Id", Caption = "Draft #", Width = 80 },
-                new DevExpress.XtraGrid.Columns.GridColumn { FieldName = "CustomerName", Caption = "Customer", Width = 200 },
-                new DevExpress.XtraGrid.Columns.GridColumn { FieldName = "SaleDate", Caption = "Date", Width = 150 },
-                new DevExpress.XtraGrid.Columns.GridColumn { FieldName = "TotalAmount", Caption = "Total", Width = 120, DisplayFormat = { FormatString = "c2" } },
-                new DevExpress.XtraGrid.Columns.GridColumn { FieldName = "Status", Caption = "Status", Width = 100 }
+                NativeGridHelper.TextColumn("Id", "Draft #", 80),
+                NativeGridHelper.TextColumn("CustomerName", "Customer", 200),
+                NativeGridHelper.TextColumn("SaleDate", "Date", 150),
+                NativeGridHelper.TextColumn("TotalAmount", "Total", 120, "c2"),
+                NativeGridHelper.TextColumn("Status", "Status", 100)
             });
-            _grid.DataSource = drafts.ToList();
-            _grid.MainView = _view;
-            _grid.ViewCollection.Add(_view);
-            _view.DoubleClick += (s, e) => { if (_view.FocusedRowHandle >= 0) AcceptSelection(); };
+            NativeGridHelper.FinalizeColumns<SaleTemp>(_grid);
+            _grid.DataSource = new SortableBindingList<SaleTemp>(drafts);
+            _grid.DoubleClick += (s, e) => { if (_grid.CurrentRow != null) AcceptSelection(); };
 
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             _okButton.Text = "Resume";
             _okButton.Location = new Point(10, 10);
             _okButton.Width = 100;
@@ -448,7 +426,7 @@ namespace MMNextPOS.WinForms
 
         private void AcceptSelection()
         {
-            var row = _view.GetRow(_view.FocusedRowHandle) as SaleTemp;
+            var row = _grid.CurrentRow?.DataBoundItem as SaleTemp;
             if (row != null)
             {
                 SelectedDraft = row;

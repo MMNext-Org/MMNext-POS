@@ -4,9 +4,6 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -20,18 +17,17 @@ namespace MMNextPOS.WinForms
         private Assembly _assembly = null!;
         private bool _isNew = true;
 
-        private TextEdit _assemblyNoEdit = null!;
-        private SpinEdit _outputProductIdEdit = null!;
-        private SpinEdit _outputQuantityEdit = null!;
-        private DateEdit _assemblyDateEdit = null!;
-        private SpinEdit _totalCostEdit = null!;
-        private SpinEdit _locationIdEdit = null!;
-        private ComboBoxEdit _statusCombo = null!;
-        private MemoEdit _notesEdit = null!;
+        private NativeTextEdit _assemblyNoEdit = null!;
+        private NativeSpinEdit _outputProductIdEdit = null!;
+        private NativeSpinEdit _outputQuantityEdit = null!;
+        private NativeDateEdit _assemblyDateEdit = null!;
+        private NativeSpinEdit _totalCostEdit = null!;
+        private NativeSpinEdit _locationIdEdit = null!;
+        private NativeComboBoxEdit _statusCombo = null!;
+        private NativeMemoEdit _notesEdit = null!;
 
-        private GridControl _detailsGrid = null!;
-        private GridView _detailsView = null!;
-        private SimpleButton _removeDetailButton = null!;
+        private DataGridView _detailsGrid = null!;
+        private NativeButton _removeDetailButton = null!;
         private BindingList<AssemblyDetail> _details = null!;
 
         public AssemblyEditForm() : this(new Assembly(), null) { }
@@ -71,68 +67,71 @@ namespace MMNextPOS.WinForms
 
             // Assembly No
             mainLayout.Controls.Add(CreateLabel("Assembly No *:"), 0, 0);
-            _assemblyNoEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _assemblyNoEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _assemblyNoEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_assemblyNoEdit, 1, 0);
 
             // Output Product
             mainLayout.Controls.Add(CreateLabel("Output Product Id *:"), 0, 1);
-            _outputProductIdEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
+            _outputProductIdEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
             _outputProductIdEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_outputProductIdEdit, 1, 1);
 
             // Output Quantity
             mainLayout.Controls.Add(CreateLabel("Output Quantity *:"), 0, 2);
-            _outputQuantityEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = int.MaxValue } };
+            _outputQuantityEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = int.MaxValue } };
             _outputQuantityEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_outputQuantityEdit, 1, 2);
 
             // Assembly Date
             mainLayout.Controls.Add(CreateLabel("Assembly Date:"), 0, 3);
-            _assemblyDateEdit = new DateEdit { Dock = DockStyle.Fill, Properties = { CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic } };
+            _assemblyDateEdit = new NativeDateEdit { Dock = DockStyle.Fill, Properties = { CalendarView = NativeCalendarView.Classic } };
             mainLayout.Controls.Add(_assemblyDateEdit, 1, 3);
 
             // Total Cost
             mainLayout.Controls.Add(CreateLabel("Total Cost:"), 0, 4);
-            _totalCostEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = DevExpress.Utils.FormatType.Numeric } } };
+            _totalCostEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = decimal.MaxValue, DisplayFormat = { FormatString = "n2", FormatType = NativeFormatType.Numeric } } };
             mainLayout.Controls.Add(_totalCostEdit, 1, 4);
 
             // Location Id (0 = none)
             mainLayout.Controls.Add(CreateLabel("Location Id:"), 0, 5);
-            _locationIdEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
+            _locationIdEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = int.MaxValue } };
             mainLayout.Controls.Add(_locationIdEdit, 1, 5);
 
             // Status
             mainLayout.Controls.Add(CreateLabel("Status:"), 0, 6);
-            _statusCombo = new ComboBoxEdit { Dock = DockStyle.Fill, Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor } };
+            _statusCombo = new NativeComboBoxEdit { Dock = DockStyle.Fill, Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor } };
             _statusCombo.Properties.Items.AddRange(new[] { "Active", "Completed", "Cancelled" });
             mainLayout.Controls.Add(_statusCombo, 1, 6);
 
             // Notes
             mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 7);
-            _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_notesEdit, 1, 7);
 
             // Remove detail button
-            _removeDetailButton = new SimpleButton { Text = "Remove Selected Component", Dock = DockStyle.Left, Width = 200 };
+            _removeDetailButton = new NativeButton { Text = "Remove Selected Component", Dock = DockStyle.Left, Width = 200 };
             _removeDetailButton.Click += (s, e) =>
             {
-                if (_detailsView.FocusedRowHandle >= 0)
-                    _detailsView.DeleteRow(_detailsView.FocusedRowHandle);
+                _detailsGrid.EndEdit();
+                if (_detailsGrid.CurrentRow?.DataBoundItem is AssemblyDetail detail)
+                    _details.Remove(detail);
             };
             mainLayout.Controls.Add(CreateLabel("Components:"), 0, 8);
             mainLayout.Controls.Add(_removeDetailButton, 1, 8);
 
-            // Details grid (editable; add rows via the new item row at top)
-            _detailsGrid = new GridControl { Dock = DockStyle.Fill };
-            _detailsView = new GridView(_detailsGrid)
-            {
-                OptionsBehavior = { Editable = true, AllowAddRows = DevExpress.Utils.DefaultBoolean.True },
-                OptionsView = { NewItemRowPosition = NewItemRowPosition.Top, ShowGroupPanel = false },
-                GridControl = _detailsGrid
-            };
-            _detailsGrid.MainView = _detailsView;
-            _detailsGrid.ViewCollection.Add(_detailsView);
+            // Details grid (editable; add rows via the new item row at the
+            // bottom — native DataGridView has no top new-item row)
+            _detailsGrid = NativeGridHelper.CreateListGrid();
+            _detailsGrid.ReadOnly = false;
+            _detailsGrid.AllowUserToAddRows = true;
+            _detailsGrid.AllowUserToDeleteRows = true;
+            _detailsGrid.Columns.AddRange(
+                NativeGridHelper.TextColumn(nameof(AssemblyDetail.ComponentProductId), "Component Product Id", 170),
+                NativeGridHelper.TextColumn(nameof(AssemblyDetail.Quantity), "Quantity", 100),
+                NativeGridHelper.TextColumn(nameof(AssemblyDetail.UnitCost), "Unit Cost", 120, "n2"),
+                NativeGridHelper.TextColumn(nameof(AssemblyDetail.LineTotal), "Line Total", 120, "n2"));
+            NativeGridHelper.FinalizeColumns<AssemblyDetail>(_detailsGrid);
             _detailsGrid.DataSource = _details;
             mainLayout.Controls.Add(_detailsGrid, 0, 9);
             mainLayout.SetColumnSpan(_detailsGrid, 2);
@@ -146,8 +145,7 @@ namespace MMNextPOS.WinForms
         /// </summary>
         public IReadOnlyList<AssemblyDetail> GetDetails()
         {
-            _detailsView.CloseEditor();
-            _detailsView.UpdateCurrentRow();
+            _detailsGrid.EndEdit();
 
             var lines = new List<AssemblyDetail>();
             foreach (var detail in _details)
@@ -206,14 +204,14 @@ namespace MMNextPOS.WinForms
             assembly.Notes = string.IsNullOrWhiteSpace(_notesEdit.Text) ? null : _notesEdit.Text.Trim();
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

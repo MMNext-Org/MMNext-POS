@@ -1,9 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.DXErrorProvider;
 
 
 namespace MMNextPOS.WinForms
@@ -14,18 +13,19 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public abstract class EditFormBase : AsyncFormBase
     {
-        protected SimpleButton _okButton = null!;
-        protected SimpleButton _cancelButton = null!;
-        protected PanelControl _buttonPanel = null!;
+        protected Button _okButton = null!;
+        protected Button _cancelButton = null!;
+        protected Panel _buttonPanel = null!;
 
         /// <summary>
         /// Scrollable content container added above the button panel. Derived forms
         /// should add their controls to this panel so they never get covered by
         /// the bottom button bar.
         /// </summary>
-        protected PanelControl ContentPanel { get; private set; } = null!;
+        protected Panel ContentPanel { get; private set; } = null!;
 
-        private readonly DXErrorProvider _errorProvider = new();
+        private readonly ErrorProvider _errorProvider = new();
+        private readonly HashSet<Control> _controlsWithErrors = new();
 
         protected EditFormBase()
         {
@@ -34,7 +34,7 @@ namespace MMNextPOS.WinForms
 
         protected virtual void InitializeBaseComponents()
         {
-            _okButton = new SimpleButton
+            _okButton = new Button
             {
                 Text = "OK",
                 DialogResult = DialogResult.OK,
@@ -43,7 +43,7 @@ namespace MMNextPOS.WinForms
             };
             _okButton.Click += (s, e) => { if (ValidateForm()) DialogResult = DialogResult.OK; };
 
-            _cancelButton = new SimpleButton
+            _cancelButton = new Button
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
@@ -53,20 +53,20 @@ namespace MMNextPOS.WinForms
 
             // Scrollable content panel – docked Fill so derived content fills the
             // area above the button panel.
-            ContentPanel = new PanelControl
+            ContentPanel = new Panel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 AutoScroll = true
             };
 
             // Button panel docked to the bottom; added AFTER ContentPanel so it
             // stays on top and is never covered by derived content.
-            _buttonPanel = new PanelControl
+            _buttonPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
                 Height = 60,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
             // Right-aligned flow layout for OK/Cancel buttons (DPI/localization resilient).
@@ -91,20 +91,31 @@ namespace MMNextPOS.WinForms
         }
 
         /// <summary>
-        /// Sets a field-level error shown via the shared DxErrorProvider.
+        /// Sets a field-level error shown via the shared ErrorProvider.
         /// </summary>
         protected void SetFieldError(Control control, string errorText)
         {
             if (string.IsNullOrEmpty(errorText))
+            {
                 _errorProvider.SetError(control, string.Empty);
+                _controlsWithErrors.Remove(control);
+            }
             else
+            {
                 _errorProvider.SetError(control, errorText);
+                _controlsWithErrors.Add(control);
+            }
         }
 
         /// <summary>
-        /// Clears all field-level errors from the shared DxErrorProvider.
+        /// Clears all field-level errors from the shared ErrorProvider.
         /// </summary>
-        protected void ClearErrors() => _errorProvider.ClearErrors();
+        protected void ClearErrors()
+        {
+            foreach (var control in _controlsWithErrors)
+                _errorProvider.SetError(control, string.Empty);
+            _controlsWithErrors.Clear();
+        }
 
         /// <summary>
         /// Validates the form. Override in derived classes.

@@ -5,12 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraTab;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -22,29 +16,28 @@ namespace MMNextPOS.WinForms
         private bool _isNew = true;
 
         // Tab pages
-        private XtraTabPage? _generalTab;
-        private XtraTabPage? _addressTab;
-        private XtraTabPage? _contactTab;
-        private XtraTabPage? _historyTab;
-        private XtraTabControl? _tabControl;
+        private TabPage? _generalTab;
+        private TabPage? _addressTab;
+        private TabPage? _contactTab;
+        private TabPage? _historyTab;
+        private TabControl? _tabControl;
 
         // General tab controls
-        private TextEdit _codeEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private CheckEdit _isActiveCheck = null!;
+        private NativeTextEdit _codeEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
 
         // Address tab controls
-        private MemoEdit _addressEdit = null!;
+        private NativeMemoEdit _addressEdit = null!;
 
         // Contact tab controls
-        private TextEdit _phoneEdit = null!;
-        private TextEdit _emailEdit = null!;
-        private TextEdit _customerTypeEdit = null!;
+        private NativeTextEdit _phoneEdit = null!;
+        private NativeTextEdit _emailEdit = null!;
+        private NativeTextEdit _customerTypeEdit = null!;
 
         // History tab controls
-        private GridControl _historyGrid = null!;
-        private GridView _historyView = null!;
-        private LabelControl _historyTotalLabel = null!;
+        private DataGridView _historyGrid = null!;
+        private NativeLabel _historyTotalLabel = null!;
 
         public ISalesService? SalesService { get; set; }
 
@@ -69,16 +62,16 @@ namespace MMNextPOS.WinForms
             MinimizeBox = false;
 
             // Tab control
-            _tabControl = new XtraTabControl
+            _tabControl = new TabControl
             {
                 Dock = DockStyle.Fill,
                 Location = new Point(0, 0)
             };
 
-            _tabControl.TabPages.Add(_generalTab = new XtraTabPage { Text = "General" });
-            _tabControl.TabPages.Add(_addressTab = new XtraTabPage { Text = "Address" });
-            _tabControl.TabPages.Add(_contactTab = new XtraTabPage { Text = "Contact" });
-            _tabControl.TabPages.Add(_historyTab = new XtraTabPage { Text = "History" });
+            _tabControl.TabPages.Add(_generalTab = new TabPage { Text = "General" });
+            _tabControl.TabPages.Add(_addressTab = new TabPage { Text = "Address" });
+            _tabControl.TabPages.Add(_contactTab = new TabPage { Text = "Contact" });
+            _tabControl.TabPages.Add(_historyTab = new TabPage { Text = "History" });
 
             Controls.Add(_tabControl);
 
@@ -101,22 +94,20 @@ namespace MMNextPOS.WinForms
 
             // Code
             generalLayout.Controls.Add(CreateLabel("Code *:"), 0, 0);
-            _codeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _codeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             _codeEdit.EditValueChanged += (s, e) => ValidateForm();
             generalLayout.Controls.Add(_codeEdit, 1, 0);
 
             // Name
             generalLayout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 150 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             generalLayout.Controls.Add(_nameEdit, 1, 1);
 
             // Is Active
             generalLayout.Controls.Add(CreateLabel("Active:"), 0, 2);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             generalLayout.Controls.Add(_isActiveCheck, 1, 2);
-
-            _tabControl.TabPages.Add(_generalTab);
 
             // --- ADDRESS TAB ---
             var addressLayout = new TableLayoutPanel
@@ -134,7 +125,7 @@ namespace MMNextPOS.WinForms
 
             // Address
             addressLayout.Controls.Add(CreateLabel("Address:"), 0, 0);
-            _addressEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _addressEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             addressLayout.Controls.Add(_addressEdit, 1, 0);
 
             _addressTab.Controls.Add(addressLayout);
@@ -156,17 +147,17 @@ namespace MMNextPOS.WinForms
 
             // Phone
             contactLayout.Controls.Add(CreateLabel("Phone:"), 0, 0);
-            _phoneEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _phoneEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             contactLayout.Controls.Add(_phoneEdit, 1, 0);
 
             // Email
             contactLayout.Controls.Add(CreateLabel("Email:"), 0, 1);
-            _emailEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _emailEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             contactLayout.Controls.Add(_emailEdit, 1, 1);
 
             // Customer Type
             contactLayout.Controls.Add(CreateLabel("Customer Type:"), 0, 2);
-            _customerTypeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _customerTypeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             contactLayout.Controls.Add(_customerTypeEdit, 1, 2);
 
             _contactTab.Controls.Add(contactLayout);
@@ -186,23 +177,18 @@ namespace MMNextPOS.WinForms
             _historyTab.Controls.Add(historyLayout);
 
             // History grid
-            _historyGrid = new GridControl { Dock = DockStyle.Fill };
-            _historyView = new GridView(_historyGrid) { OptionsSelection = { MultiSelect = false }, OptionsView = { ShowGroupPanel = false } };
-            _historyGrid.MainView = _historyView;
-            _historyGrid.ViewCollection.Add(_historyView);
+            _historyGrid = NativeGridHelper.CreateListGrid();
             historyLayout.Controls.Add(_historyGrid, 0, 0);
 
             // History total
-            _historyTotalLabel = new LabelControl
+            _historyTotalLabel = new NativeLabel
             {
                 Text = "No sales history.",
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
             historyLayout.Controls.Add(_historyTotalLabel, 0, 1);
-
-            _tabControl.TabPages.Add(_historyTab);
 
             // Tab control already added to Controls
             ContentPanel.Controls.Add(_tabControl);
@@ -271,42 +257,38 @@ namespace MMNextPOS.WinForms
                     PaymentMethod = s.PaymentMethod ?? "Cash"
                 }).ToList();
 
-                _historyGrid?.BeginInvoke(() =>
+                _historyGrid?.BeginInvoke(new Action(() =>
                 {
-                    _historyGrid.DataSource = historyData;
-                    _historyView.PopulateColumns();
+                    NativeGridHelper.BindAutoColumns(_historyGrid, historyData,
+                        "SubTotal", "DiscountAmount", "TaxAmount", "TotalAmount", "PaidAmount");
 
-                    if (_historyView.Columns["Id"] != null)
-                        _historyView.Columns["Id"].Caption = "ID";
-                    if (_historyView.Columns["InvoiceNo"] != null)
-                        _historyView.Columns["InvoiceNo"].Caption = "Invoice No.";
-                    if (_historyView.Columns["SaleDate"] != null)
-                        _historyView.Columns["SaleDate"].Caption = "Date";
-                    if (_historyView.Columns["Status"] != null)
-                        _historyView.Columns["Status"].Caption = "Status";
-                    if (_historyView.Columns["SubTotal"] != null)
-                        _historyView.Columns["SubTotal"].Caption = "Subtotal";
-                    if (_historyView.Columns["DiscountAmount"] != null)
-                        _historyView.Columns["DiscountAmount"].Caption = "Discount";
-                    if (_historyView.Columns["TaxAmount"] != null)
-                        _historyView.Columns["TaxAmount"].Caption = "Tax";
-                    if (_historyView.Columns["TotalAmount"] != null)
-                        _historyView.Columns["TotalAmount"].Caption = "Total";
-                    if (_historyView.Columns["PaidAmount"] != null)
-                        _historyView.Columns["PaidAmount"].Caption = "Paid";
-                    if (_historyView.Columns["PaymentMethod"] != null)
-                        _historyView.Columns["PaymentMethod"].Caption = "Method";
+                    void SetCaption(string name, string caption)
+                    {
+                        if (_historyGrid.Columns[name] is { } column)
+                            column.HeaderText = caption;
+                    }
+
+                    SetCaption("Id", "ID");
+                    SetCaption("InvoiceNo", "Invoice No.");
+                    SetCaption("SaleDate", "Date");
+                    SetCaption("Status", "Status");
+                    SetCaption("SubTotal", "Subtotal");
+                    SetCaption("DiscountAmount", "Discount");
+                    SetCaption("TaxAmount", "Tax");
+                    SetCaption("TotalAmount", "Total");
+                    SetCaption("PaidAmount", "Paid");
+                    SetCaption("PaymentMethod", "Method");
 
                     var totalSales = sales.Sum(s => s.TotalAmount);
                     _historyTotalLabel.Text = $"Total Sales: {totalSales:C2} ({sales.Count} sale{(sales.Count == 1 ? "" : "s")})";
-                });
+                }));
             }
             catch (Exception ex)
             {
-                _historyGrid?.BeginInvoke(() =>
+                _historyGrid?.BeginInvoke(new Action(() =>
                 {
                     _historyTotalLabel.Text = $"Error loading history: {ex.Message}";
-                });
+                }));
             }
         }
 
@@ -322,14 +304,14 @@ namespace MMNextPOS.WinForms
             customer.IsActive = _isActiveCheck.Checked;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

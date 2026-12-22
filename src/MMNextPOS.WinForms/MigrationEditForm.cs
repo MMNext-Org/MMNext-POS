@@ -3,7 +3,6 @@ using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -19,19 +18,19 @@ namespace MMNextPOS.WinForms
         private readonly IMigrationService _service;
         private readonly bool _isNew;
 
-        private TextEdit _nameEdit = null!;
-        private TextEdit _descriptionEdit = null!;
-        private ComboBoxEdit _sourceTypeCombo = null!;
-        private MemoEdit _sourceConnectionEdit = null!;
-        private ComboBoxEdit _targetTypeCombo = null!;
-        private MemoEdit _targetConnectionEdit = null!;
-        private ComboBoxEdit _scheduleTypeCombo = null!;
-        private SpinEdit _maxRetriesEdit = null!;
-        private CheckEdit _isActiveCheck = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _descriptionEdit = null!;
+        private NativeComboBoxEdit _sourceTypeCombo = null!;
+        private NativeMemoEdit _sourceConnectionEdit = null!;
+        private NativeComboBoxEdit _targetTypeCombo = null!;
+        private NativeMemoEdit _targetConnectionEdit = null!;
+        private NativeComboBoxEdit _scheduleTypeCombo = null!;
+        private NativeSpinEdit _maxRetriesEdit = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
 
-        private SimpleButton _runButton = null!;
-        private SimpleButton _cancelButton2 = null!;
-        private SimpleButton _historyButton = null!;
+        private NativeButton _runButton = null!;
+        private NativeButton _cancelButton2 = null!;
+        private NativeButton _historyButton = null!;
 
         public MigrationEditForm(DataMigration migration, IMigrationService service)
         {
@@ -55,17 +54,17 @@ namespace MMNextPOS.WinForms
             AutoScroll = true;
 
             // Action toolbar (run/cancel/history only make sense once saved)
-            var toolbar = new PanelControl
+            var toolbar = new NativePanel
             {
                 Dock = DockStyle.Top,
                 Height = 52,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
-            _runButton = new SimpleButton { Text = "Run Migration", Width = 120, Height = 32, Location = new Point(10, 10), Enabled = !_isNew };
+            _runButton = new NativeButton { Text = "Run Migration", Width = 120, Height = 32, Location = new Point(10, 10), Enabled = !_isNew };
             _runButton.Click += async (s, e) => await RunMigrationAsync();
-            _cancelButton2 = new SimpleButton { Text = "Cancel Run", Width = 100, Height = 32, Location = new Point(140, 10), Enabled = !_isNew };
+            _cancelButton2 = new NativeButton { Text = "Cancel Run", Width = 100, Height = 32, Location = new Point(140, 10), Enabled = !_isNew };
             _cancelButton2.Click += async (s, e) => await CancelMigrationAsync();
-            _historyButton = new SimpleButton { Text = "History", Width = 100, Height = 32, Location = new Point(250, 10), Enabled = !_isNew };
+            _historyButton = new NativeButton { Text = "History", Width = 100, Height = 32, Location = new Point(250, 10), Enabled = !_isNew };
             _historyButton.Click += async (s, e) => await ShowHistoryAsync();
             toolbar.Controls.Add(_runButton);
             toolbar.Controls.Add(_cancelButton2);
@@ -88,12 +87,12 @@ namespace MMNextPOS.WinForms
             int row = 0;
 
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, row);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Description:"), 0, row);
-            _descriptionEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _descriptionEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_descriptionEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Source Type:"), 0, row);
@@ -101,7 +100,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_sourceTypeCombo, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Source Connection:"), 0, row);
-            _sourceConnectionEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _sourceConnectionEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_sourceConnectionEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Target Type:"), 0, row);
@@ -109,7 +108,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_targetTypeCombo, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Target Connection:"), 0, row);
-            _targetConnectionEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _targetConnectionEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_targetConnectionEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Schedule Type:"), 0, row);
@@ -117,11 +116,11 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_scheduleTypeCombo, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Max Retries:"), 0, row);
-            _maxRetriesEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 10, IsFloatValue = false } };
+            _maxRetriesEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 10, IsFloatValue = false } };
             mainLayout.Controls.Add(_maxRetriesEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, row);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_isActiveCheck, 1, row++);
 
             Controls.Add(mainLayout);
@@ -225,18 +224,18 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private static ComboBoxEdit CreateCombo(string[] items)
+        private static NativeComboBoxEdit CreateCombo(string[] items)
         {
-            var combo = new ComboBoxEdit
+            var combo = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
-                Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             combo.Properties.Items.AddRange(items);
             return combo;
         }
 
-        private static void SelectByText(ComboBoxEdit combo, string value)
+        private static void SelectByText(NativeComboBoxEdit combo, string value)
         {
             for (int i = 0; i < combo.Properties.Items.Count; i++)
             {
@@ -249,14 +248,14 @@ namespace MMNextPOS.WinForms
             combo.SelectedIndex = combo.Properties.Items.Count > 0 ? 0 : -1;
         }
 
-        private static LabelControl CreateLabel(string text)
+        private static NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

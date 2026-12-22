@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 
 namespace MMNextPOS.WinForms
@@ -10,14 +9,14 @@ namespace MMNextPOS.WinForms
     /// Admin page to verify the MySQL connection and inspect server metadata.
     /// Uses IConnectionTestService; results are audit-logged by the service.
     /// </summary>
-    public class ConnectionTestPage : XtraUserControl
+    public class ConnectionTestPage : UserControl
     {
         private readonly IConnectionTestService _connectionTestService;
 
-        private SimpleButton _testButton = null!;
-        private SimpleButton _serverInfoButton = null!;
-        private LabelControl _resultLabel = null!;
-        private MemoEdit _detailsMemo = null!;
+        private NativeButton _testButton = null!;
+        private NativeButton _serverInfoButton = null!;
+        private NativeLabel _resultLabel = null!;
+        private NativeMemoEdit _detailsMemo = null!;
 
         public ConnectionTestPage(IConnectionTestService connectionTestService)
         {
@@ -40,22 +39,22 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            var titleLabel = new LabelControl
+            var titleLabel = new NativeLabel
             {
                 Text = "Database Connection Test",
                 Dock = DockStyle.Fill,
                 Appearance = { Font = new Font("Segoe UI", 12, FontStyle.Bold) },
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             mainLayout.Controls.Add(titleLabel, 0, 0);
 
-            var buttonPanel = new PanelControl
+            var buttonPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            _testButton = new SimpleButton
+            _testButton = new NativeButton
             {
                 Text = "Test Connection",
                 Location = new Point(0, 12),
@@ -64,7 +63,7 @@ namespace MMNextPOS.WinForms
             };
             _testButton.Click += async (s, e) => await TestConnectionAsync();
 
-            _serverInfoButton = new SimpleButton
+            _serverInfoButton = new NativeButton
             {
                 Text = "Get Server Info",
                 Location = new Point(150, 12),
@@ -87,14 +86,14 @@ namespace MMNextPOS.WinForms
             resultLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
             resultLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            _resultLabel = new LabelControl
+            _resultLabel = new NativeLabel
             {
                 Text = "Press \"Test Connection\" to verify the database connection.",
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
 
-            _detailsMemo = new MemoEdit
+            _detailsMemo = new NativeMemoEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { ReadOnly = true }

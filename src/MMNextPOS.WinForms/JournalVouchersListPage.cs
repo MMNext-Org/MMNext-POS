@@ -4,10 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -34,21 +30,21 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Journal Vouchers";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "VoucherNo", Caption = "Voucher #", Width = 140, Visible = true },
-                new GridColumn { FieldName = "VoucherDate", Caption = "Date", Width = 120, Visible = true,
-                    DisplayFormat = { FormatString = "g", FormatType = DevExpress.Utils.FormatType.DateTime } },
-                new GridColumn { FieldName = "ReferenceNo", Caption = "Reference", Width = 120, Visible = true },
-                new GridColumn { FieldName = "Description", Caption = "Description", Width = 260, Visible = true },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 90, Visible = true },
-                new GridColumn { FieldName = "TotalDebit", Caption = "Debit", Width = 130, Visible = true,
-                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "TotalCredit", Caption = "Credit", Width = 130, Visible = true,
-                    DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } }
+                new DataGridViewTextBoxColumn { DataPropertyName = "VoucherNo", HeaderText = "Voucher #", Width = 140, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "VoucherDate", HeaderText = "Date", Width = 120, Visible = true,
+                    DefaultCellStyle = { Format = "g" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ReferenceNo", HeaderText = "Reference", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Description", HeaderText = "Description", Width = 260, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "TotalDebit", HeaderText = "Debit", Width = 130, Visible = true,
+                    DefaultCellStyle = { Format = "c2" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "TotalCredit", HeaderText = "Credit", Width = 130, Visible = true,
+                    DefaultCellStyle = { Format = "c2" } }
             });
         }
 
@@ -70,8 +66,7 @@ namespace MMNextPOS.WinForms
 
         private async Task PostSelectedAsync()
         {
-            if (_gridView.FocusedRowHandle < 0) return;
-            var entity = _gridView.GetRow(_gridView.FocusedRowHandle) as JournalVoucher;
+            var entity = SelectedEntity;
             if (entity == null) return;
 
             if (entity.Status != "Draft")
@@ -94,8 +89,7 @@ namespace MMNextPOS.WinForms
 
         private async Task VoidSelectedAsync()
         {
-            if (_gridView.FocusedRowHandle < 0) return;
-            var entity = _gridView.GetRow(_gridView.FocusedRowHandle) as JournalVoucher;
+            var entity = SelectedEntity;
             if (entity == null) return;
 
             if (entity.Status == "Voided")
@@ -161,8 +155,7 @@ namespace MMNextPOS.WinForms
 
         protected override async Task OnDeleteAsync()
         {
-            if (_gridView.FocusedRowHandle < 0) return;
-            var entity = _gridView.GetRow(_gridView.FocusedRowHandle) as JournalVoucher;
+            var entity = SelectedEntity;
             if (entity == null) return;
 
             if (entity.Status != "Draft")

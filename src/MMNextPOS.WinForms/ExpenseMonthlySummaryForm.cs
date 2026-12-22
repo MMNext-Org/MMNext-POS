@@ -2,10 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -20,14 +16,13 @@ namespace MMNextPOS.WinForms
         private readonly IExpenseService _expenseService;
         private readonly IServiceProvider _serviceProvider;
 
-        private LabelControl _lblPeriodFrom = null!;
-        private LabelControl _lblPeriodTo = null!;
-        private DateEdit _dateFromEdit = null!;
-        private DateEdit _dateToEdit = null!;
-        private SimpleButton _btnGenerate = null!;
-        private GridControl _grid = null!;
-        private GridView _view = null!;
-        private LabelControl _lblTotal = null!;
+        private NativeLabel _lblPeriodFrom = null!;
+        private NativeLabel _lblPeriodTo = null!;
+        private NativeDateEdit _dateFromEdit = null!;
+        private NativeDateEdit _dateToEdit = null!;
+        private NativeButton _btnGenerate = null!;
+        private DataGridView _grid = null!;
+        private NativeLabel _lblTotal = null!;
 
         public ExpenseMonthlySummaryForm(IExpenseService expenseService, IServiceProvider serviceProvider)
         {
@@ -61,7 +56,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30)); // Total
 
             // Period selector
-            var periodPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var periodPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             var periodLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -74,10 +69,10 @@ namespace MMNextPOS.WinForms
             periodLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
             periodLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
 
-            _lblPeriodFrom = new LabelControl { Text = "From:", AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Fill };
-            _dateFromEdit = new DateEdit { Dock = DockStyle.Fill };
-            _lblPeriodTo = new LabelControl { Text = "To:", AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Fill };
-            _dateToEdit = new DateEdit { Dock = DockStyle.Fill };
+            _lblPeriodFrom = new NativeLabel { Text = "From:", AutoSizeMode = NativeLabelAutoSizeMode.None, Dock = DockStyle.Fill };
+            _dateFromEdit = new NativeDateEdit { Dock = DockStyle.Fill };
+            _lblPeriodTo = new NativeLabel { Text = "To:", AutoSizeMode = NativeLabelAutoSizeMode.None, Dock = DockStyle.Fill };
+            _dateToEdit = new NativeDateEdit { Dock = DockStyle.Fill };
 
             periodLayout.Controls.Add(_lblPeriodFrom, 0, 0);
             periodLayout.Controls.Add(_dateFromEdit, 1, 0);
@@ -87,7 +82,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(periodPanel, 0, 0);
 
             // Buttons
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
             var buttonLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -99,9 +94,9 @@ namespace MMNextPOS.WinForms
             buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
             buttonLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
 
-            _btnGenerate = new SimpleButton { Text = "Generate", Dock = DockStyle.Fill };
+            _btnGenerate = new NativeButton { Text = "Generate", Dock = DockStyle.Fill };
             _btnGenerate.Click += async (s, e) => await RunAsync(_ => GenerateSummaryAsync(CancellationToken));
-            var btnClose = new SimpleButton { Text = "Close", Dock = DockStyle.Fill };
+            var btnClose = new NativeButton { Text = "Close", Dock = DockStyle.Fill };
             btnClose.Click += (s, e) => this.Close();
 
             buttonLayout.Controls.Add(_btnGenerate, 0, 0);
@@ -113,19 +108,17 @@ namespace MMNextPOS.WinForms
             CancelButton = btnClose;
 
             // Grid
-            _grid = new GridControl { Dock = DockStyle.Fill };
-            _view = new GridView(_grid) { OptionsSelection = { MultiSelect = false }, OptionsView = { ShowGroupPanel = false } };
-            _grid.MainView = _view;
+            _grid = NativeGridHelper.CreateListGrid();
             mainLayout.Controls.Add(_grid, 0, 2);
 
             // Total
-            _lblTotal = new LabelControl
+            _lblTotal = new NativeLabel
             {
                 Dock = DockStyle.Fill,
                 Text = "Total: $0.00",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Font = new System.Drawing.Font("Segoe UI", 12, FontStyle.Bold),
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } }
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             };
             mainLayout.Controls.Add(_lblTotal, 0, 3);
 
@@ -157,7 +150,7 @@ namespace MMNextPOS.WinForms
                 // Group by month and payment type
                 var grouped = expenses
                     .GroupBy(e => new { e.ExpenseDate.Year, e.ExpenseDate.Month })
-                    .Select(g => new
+                    .Select(g => new MonthlySummaryRow
                     {
                         MonthYear = $"{g.Key.Month:D2}/{g.Key.Year}",
                         TotalAmount = g.Sum(e => e.Amount),
@@ -171,17 +164,16 @@ namespace MMNextPOS.WinForms
                     .OrderBy(g => g.MonthYear)
                     .ToList();
 
-                // Bind to grid
-                _grid.DataSource = grouped;
-
-                // Format columns
-                _view.Columns.Clear();
-                _view.Columns.AddRange(new[]
+                // Format columns, then bind (sortable via SortableBindingList)
+                _grid.Columns.Clear();
+                _grid.Columns.AddRange(new DataGridViewColumn[]
                 {
-                    new GridColumn { FieldName = "MonthYear", Caption = "Month", Width = 100, Visible = true },
-                    new GridColumn { FieldName = "TotalAmount", Caption = "Total", Width = 120, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                    new GridColumn { FieldName = "Count", Caption = "Count", Width = 70, Visible = true, DisplayFormat = { FormatString = "n0", FormatType = DevExpress.Utils.FormatType.Numeric } }
+                    NativeGridHelper.TextColumn("MonthYear", "Month", 100),
+                    NativeGridHelper.TextColumn("TotalAmount", "Total", 120, "c2"),
+                    NativeGridHelper.TextColumn("Count", "Count", 70, "n0")
                 });
+                NativeGridHelper.FinalizeColumns<MonthlySummaryRow>(_grid);
+                _grid.DataSource = new SortableBindingList<MonthlySummaryRow>(grouped);
 
                 // Calculate total
                 decimal grandTotal = grouped.Sum(g => g.TotalAmount);
@@ -191,6 +183,14 @@ namespace MMNextPOS.WinForms
             {
                 ShowError($"Failed to generate summary: {ex.Message}");
             }
+        }
+
+        private sealed class MonthlySummaryRow
+        {
+            public string MonthYear { get; set; } = string.Empty;
+            public decimal TotalAmount { get; set; }
+            public int Count { get; set; }
+            public Dictionary<string, decimal> ByType { get; set; } = new();
         }
     }
 }

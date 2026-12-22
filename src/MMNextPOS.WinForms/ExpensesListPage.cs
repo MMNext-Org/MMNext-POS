@@ -4,10 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,21 +22,21 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Expenses";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "ExpenseNo", Caption = "Expense #", Width = 120, Visible = true },
-                new GridColumn { FieldName = "ExpenseTypeId", Caption = "Type", Width = 100, Visible = true },
-                new GridColumn { FieldName = "ExpenseDate", Caption = "Date", Width = 120, Visible = true, DisplayFormat = { FormatString = "g", FormatType = DevExpress.Utils.FormatType.DateTime } },
-                new GridColumn { FieldName = "Amount", Caption = "Amount", Width = 120, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "PaymentMethod", Caption = "Method", Width = 100, Visible = true },
-                new GridColumn { FieldName = "LocationId", Caption = "Location", Width = 100, Visible = true },
-                new GridColumn { FieldName = "VendorId", Caption = "Vendor", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Description", Caption = "Description", Width = 200, Visible = true },
-                new GridColumn { FieldName = "Status", Caption = "Status", Width = 100, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ExpenseNo", HeaderText = "Expense #", Width = 120, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ExpenseTypeId", HeaderText = "Type", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ExpenseDate", HeaderText = "Date", Width = 120, Visible = true, DefaultCellStyle = { Format = "g" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Amount", HeaderText = "Amount", Width = 120, Visible = true, DefaultCellStyle = { Format = "c2" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "PaymentMethod", HeaderText = "Method", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "LocationId", HeaderText = "Location", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "VendorId", HeaderText = "Vendor", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Description", HeaderText = "Description", Width = 200, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 100, Visible = true }
             });
         }
 

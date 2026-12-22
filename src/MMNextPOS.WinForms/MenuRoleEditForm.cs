@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -10,11 +9,11 @@ namespace MMNextPOS.WinForms
         private MenuRole _menuRole = null!;
         private bool _isNew = true;
 
-        private TextEdit _menuCodeEdit = null!;
-        private CheckEdit _canViewCheck = null!;
-        private CheckEdit _canCreateCheck = null!;
-        private CheckEdit _canEditCheck = null!;
-        private CheckEdit _canDeleteCheck = null!;
+        private NativeTextEdit _menuCodeEdit = null!;
+        private NativeCheckEdit _canViewCheck = null!;
+        private NativeCheckEdit _canCreateCheck = null!;
+        private NativeCheckEdit _canEditCheck = null!;
+        private NativeCheckEdit _canDeleteCheck = null!;
 
         public MenuRoleEditForm() : this(new MenuRole()) { }
 
@@ -52,25 +51,25 @@ namespace MMNextPOS.WinForms
 
             // Menu Code
             mainLayout.Controls.Add(CreateLabel("Menu Code *:"), 0, 0);
-            _menuCodeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _menuCodeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _menuCodeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_menuCodeEdit, 1, 0);
 
             // Permissions
             mainLayout.Controls.Add(CreateLabel("Can View:"), 0, 1);
-            _canViewCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _canViewCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_canViewCheck, 1, 1);
 
             mainLayout.Controls.Add(CreateLabel("Can Create:"), 0, 2);
-            _canCreateCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _canCreateCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_canCreateCheck, 1, 2);
 
             mainLayout.Controls.Add(CreateLabel("Can Edit:"), 0, 3);
-            _canEditCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _canEditCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_canEditCheck, 1, 3);
 
             mainLayout.Controls.Add(CreateLabel("Can Delete:"), 0, 4);
-            _canDeleteCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _canDeleteCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_canDeleteCheck, 1, 4);
 
             Controls.Add(mainLayout);
@@ -104,14 +103,14 @@ namespace MMNextPOS.WinForms
             menuRole.CanDelete = _canDeleteCheck.Checked;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -24,19 +21,19 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Menu Permissions";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "RoleId", Caption = "Role ID", Width = 90, Visible = true },
-                new GridColumn { FieldName = "MenuCode", Caption = "Menu Code", Width = 150, Visible = true },
-                new GridColumn { FieldName = "CanView", Caption = "View", Width = 70, Visible = true },
-                new GridColumn { FieldName = "CanCreate", Caption = "Create", Width = 70, Visible = true },
-                new GridColumn { FieldName = "CanEdit", Caption = "Edit", Width = 70, Visible = true },
-                new GridColumn { FieldName = "CanDelete", Caption = "Delete", Width = 70, Visible = true },
-                new GridColumn { FieldName = "CanExport", Caption = "Export", Width = 70, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "RoleId", HeaderText = "Role ID", Width = 90, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "MenuCode", HeaderText = "Menu Code", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CanView", HeaderText = "View", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CanCreate", HeaderText = "Create", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CanEdit", HeaderText = "Edit", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CanDelete", HeaderText = "Delete", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "CanExport", HeaderText = "Export", Width = 70, Visible = true }
             });
         }
 

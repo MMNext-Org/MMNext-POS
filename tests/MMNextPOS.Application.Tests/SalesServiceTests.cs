@@ -108,6 +108,62 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
+        public async Task CreateSaleAsync_WithLocationId_DecrementsStockAtThatLocation()
+        {
+            // Arrange: multi-branch sale must take stock from its own location, not location 1.
+            SetupHappyPath(productId: 1, initialStock: 10);
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1, TotalAmount = 15m, LocationId = 7 };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 2, UnitPrice = 5m }
+            };
+
+            // Act
+            await service.CreateSaleAsync(sale, details);
+
+            // Assert
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(1, 2, 7, "Sale", It.IsAny<CancellationToken>()), Times.Once);
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), 1, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_WithoutLocationId_FallsBackToDefaultLocation()
+        {
+            // Arrange: legacy sale with no location keeps the old default-location behaviour.
+            SetupHappyPath(productId: 1, initialStock: 10);
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1, TotalAmount = 15m, LocationId = null };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 2, UnitPrice = 5m }
+            };
+
+            // Act
+            await service.CreateSaleAsync(sale, details);
+
+            // Assert
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(1, 2, SalesService.DefaultStockLocationId, "Sale", It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateSaleAsync_WithInvalidLocationId_ThrowsValidationException()
+        {
+            // Arrange
+            SetupHappyPath(productId: 1, initialStock: 10);
+            var service = CreateService();
+            var sale = new Sale { CustomerId = 1, TotalAmount = 15m, LocationId = 0 };
+            var details = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 2, UnitPrice = 5m }
+            };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<ValidationException>(() => service.CreateSaleAsync(sale, details));
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
         public async Task CreateSaleAsync_InsufficientStock_ThrowsInsufficientStockException()
         {
             // Arrange
@@ -1224,6 +1280,132 @@ namespace MMNextPOS.Application.Tests
             // Act & Assert
             await Assert.ThrowsAsync<ValidationException>(() =>
                 service.CreateSaleAsync(sale, details, new SalePaymentRequest { AmountTendered = -1m }));
+        }
+
+        // ───────────────────────── ProcessReturnAsync ─────────────────────────
+
+        private void SetupReturnScenario(SaleDetail originalDetail, List<SalesReturnDetail>? alreadyReturned = null)
+        {
+            _saleRepoMock.Setup(r => r.GetByIdAsync(10, It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(new Sale { Id = 10, CustomerId = 0, Status = "Completed" });
+            _saleDetailRepoMock.Setup(r => r.GetBySaleIdAsync(10, It.IsAny<CancellationToken>()))
+                               .ReturnsAsync(new List<SaleDetail> { originalDetail });
+            _salesReturnDetailRepoMock.Setup(r => r.GetBySaleDetailIdAsync(originalDetail.Id, It.IsAny<CancellationToken>()))
+                                      .ReturnsAsync(alreadyReturned ?? new List<SalesReturnDetail>());
+            _returnNumberGeneratorMock.Setup(n => n.NextAsync("RET", It.IsAny<CancellationToken>()))
+                                      .ReturnsAsync("RET-2026-000001");
+            _salesReturnRepoMock.Setup(r => r.AddAsync(It.IsAny<SalesReturn>(), It.IsAny<CancellationToken>()))
+                                .ReturnsAsync((SalesReturn sr, CancellationToken ct) => { sr.Id = 99; return sr; });
+            _salesReturnDetailRepoMock.Setup(r => r.AddAsync(It.IsAny<SalesReturnDetail>(), It.IsAny<CancellationToken>()))
+                                      .ReturnsAsync((SalesReturnDetail d, CancellationToken ct) => d);
+            _productRepoMock.Setup(r => r.TryIncrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(true);
+            _unitOfWorkMock.Setup(r => r.BeginTransactionAsync(It.IsAny<CancellationToken>()))
+                           .Returns(Task.CompletedTask);
+            _unitOfWorkMock.Setup(r => r.CommitAsync(It.IsAny<CancellationToken>()))
+                           .Returns(Task.CompletedTask);
+            _unitOfWorkMock.Setup(r => r.RollbackAsync(It.IsAny<CancellationToken>()))
+                           .Returns(Task.CompletedTask);
+        }
+
+        [Fact]
+        public async Task ProcessReturnAsync_CallerSuppliedPrice_IsIgnoredAndRefundProratedFromOriginalLine()
+        {
+            // Original: 4 x 100 - 40 discount + 20 tax = 380 line total.
+            // Returning 2 must refund half of 380 = 190, whatever price the caller claims.
+            var original = new SaleDetail
+            {
+                Id = 5, SaleId = 10, ProductId = 1, Quantity = 4,
+                UnitPrice = 100m, DiscountAmount = 40m, TaxAmount = 20m, LineTotal = 380m
+            };
+            SetupReturnScenario(original);
+            SalesReturnDetail? capturedDetail = null;
+            _salesReturnDetailRepoMock.Setup(r => r.AddAsync(It.IsAny<SalesReturnDetail>(), It.IsAny<CancellationToken>()))
+                                      .Callback((SalesReturnDetail d, CancellationToken ct) => capturedDetail = d)
+                                      .ReturnsAsync((SalesReturnDetail d, CancellationToken ct) => d);
+
+            var service = CreateService();
+            var result = await service.ProcessReturnAsync(new SalesReturnRequest
+            {
+                SaleId = 10,
+                Lines = new List<SalesReturnLineRequest>
+                {
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 2, UnitPrice = 9999m }
+                }
+            });
+
+            Assert.Equal(190m, result.TotalAmount);
+            Assert.NotNull(capturedDetail);
+            Assert.Equal(100m, capturedDetail!.UnitPrice);
+            Assert.Equal("RET-2026-000001", result.ReturnNo);
+            _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ProcessReturnAsync_DuplicateLinesExceedingSoldQuantity_ThrowsValidationException()
+        {
+            // Sold 3; two lines of 2 each must not slip past the cap separately.
+            var original = new SaleDetail { Id = 5, SaleId = 10, ProductId = 1, Quantity = 3, UnitPrice = 50m, LineTotal = 150m };
+            SetupReturnScenario(original);
+
+            var service = CreateService();
+            await Assert.ThrowsAsync<ValidationException>(() => service.ProcessReturnAsync(new SalesReturnRequest
+            {
+                SaleId = 10,
+                Lines = new List<SalesReturnLineRequest>
+                {
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 2, UnitPrice = 50m },
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 2, UnitPrice = 50m }
+                }
+            }));
+
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _salesReturnRepoMock.Verify(r => r.AddAsync(It.IsAny<SalesReturn>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ProcessReturnAsync_DuplicateLinesWithinLimit_AreAggregatedIntoOneDetail()
+        {
+            var original = new SaleDetail { Id = 5, SaleId = 10, ProductId = 1, Quantity = 3, UnitPrice = 50m, LineTotal = 150m };
+            SetupReturnScenario(original);
+
+            var service = CreateService();
+            var result = await service.ProcessReturnAsync(new SalesReturnRequest
+            {
+                SaleId = 10,
+                Lines = new List<SalesReturnLineRequest>
+                {
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 1, UnitPrice = 50m },
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 1, UnitPrice = 50m }
+                }
+            });
+
+            Assert.Equal(100m, result.TotalAmount);
+            _salesReturnDetailRepoMock.Verify(
+                r => r.AddAsync(It.Is<SalesReturnDetail>(d => d.Quantity == 2), It.IsAny<CancellationToken>()),
+                Times.Once);
+            _productRepoMock.Verify(
+                r => r.TryIncrementStockAsync(1, 2, It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task ProcessReturnAsync_ProductMismatch_ThrowsValidationException()
+        {
+            var original = new SaleDetail { Id = 5, SaleId = 10, ProductId = 1, Quantity = 3, UnitPrice = 50m, LineTotal = 150m };
+            SetupReturnScenario(original);
+
+            var service = CreateService();
+            await Assert.ThrowsAsync<ValidationException>(() => service.ProcessReturnAsync(new SalesReturnRequest
+            {
+                SaleId = 10,
+                Lines = new List<SalesReturnLineRequest>
+                {
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 2, Quantity = 1, UnitPrice = 50m }
+                }
+            }));
+
+            _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }

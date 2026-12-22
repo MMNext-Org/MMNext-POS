@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -11,15 +10,15 @@ namespace MMNextPOS.WinForms
         private Language _language = null!;
         private bool _isNew = true;
 
-        private TextEdit _codeEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private TextEdit _nativeNameEdit = null!;
-        private TextEdit _cultureCodeEdit = null!;
-        private TextEdit _flagIconEdit = null!;
-        private SpinEdit _displayOrderEdit = null!;
-        private CheckEdit _isDefaultCheck = null!;
-        private CheckEdit _isActiveCheck = null!;
-        private CheckEdit _isRTLCheck = null!;
+        private NativeTextEdit _codeEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _nativeNameEdit = null!;
+        private NativeTextEdit _cultureCodeEdit = null!;
+        private NativeTextEdit _flagIconEdit = null!;
+        private NativeSpinEdit _displayOrderEdit = null!;
+        private NativeCheckEdit _isDefaultCheck = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
+        private NativeCheckEdit _isRTLCheck = null!;
 
         public LanguageEditForm() : this(new Language()) { }
 
@@ -57,49 +56,49 @@ namespace MMNextPOS.WinForms
 
             // Code (ISO 639-1)
             mainLayout.Controls.Add(CreateLabel("Code *:"), 0, 0);
-            _codeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 10 } };
+            _codeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 10 } };
             _codeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_codeEdit, 1, 0);
 
             // Name (English)
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, 1);
 
             // Native Name
             mainLayout.Controls.Add(CreateLabel("Native Name:"), 0, 2);
-            _nativeNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _nativeNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             mainLayout.Controls.Add(_nativeNameEdit, 1, 2);
 
             // Culture Code (e.g., en-US, my-MM)
             mainLayout.Controls.Add(CreateLabel("Culture Code:"), 0, 3);
-            _cultureCodeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _cultureCodeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
             mainLayout.Controls.Add(_cultureCodeEdit, 1, 3);
 
             // Flag Icon (emoji or path)
             mainLayout.Controls.Add(CreateLabel("Flag Icon:"), 0, 4);
-            _flagIconEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _flagIconEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             mainLayout.Controls.Add(_flagIconEdit, 1, 4);
 
             // Display Order
             mainLayout.Controls.Add(CreateLabel("Display Order:"), 0, 5);
-            _displayOrderEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 9999 } };
+            _displayOrderEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 9999 } };
             mainLayout.Controls.Add(_displayOrderEdit, 1, 5);
 
             // Is Default
             mainLayout.Controls.Add(CreateLabel("Default:"), 0, 6);
-            _isDefaultCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isDefaultCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_isDefaultCheck, 1, 6);
 
             // Is Active
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, 7);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_isActiveCheck, 1, 7);
 
             // Is RTL
             mainLayout.Controls.Add(CreateLabel("Right-to-Left:"), 0, 8);
-            _isRTLCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isRTLCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_isRTLCheck, 1, 8);
 
             ContentPanel.Controls.Add(mainLayout);
@@ -149,14 +148,14 @@ namespace MMNextPOS.WinForms
             language.IsRTL = _isRTLCheck.Checked;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

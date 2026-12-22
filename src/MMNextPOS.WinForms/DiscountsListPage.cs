@@ -4,10 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,19 +22,19 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Discounts";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Code", Caption = "Code", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Name", Caption = "Name", Width = 200, Visible = true },
-                new GridColumn { FieldName = "Rate", Caption = "Rate", Width = 100, Visible = true, DisplayFormat = { FormatString = "p2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "MinimumAmount", Caption = "Min Amount", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "MaximumAmount", Caption = "Max Amount", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "IsActive", Caption = "Active", Width = 70, Visible = true },
-                new GridColumn { FieldName = "DisplayOrder", Caption = "Display Order", Width = 100, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Code", HeaderText = "Code", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Name", Width = 200, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Rate", HeaderText = "Rate", Width = 100, Visible = true, DefaultCellStyle = { Format = "p2" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "MinimumAmount", HeaderText = "Min Amount", Width = 100, Visible = true, DefaultCellStyle = { Format = "c2" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "MaximumAmount", HeaderText = "Max Amount", Width = 100, Visible = true, DefaultCellStyle = { Format = "c2" } },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "DisplayOrder", HeaderText = "Display Order", Width = 100, Visible = true }
             });
         }
 

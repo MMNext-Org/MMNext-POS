@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -11,12 +10,12 @@ namespace MMNextPOS.WinForms
         private Currency _currency = null!;
         private bool _isNew = true;
 
-        private TextEdit _codeEdit = null!;
-        private TextEdit _nameEdit = null!;
-        private TextEdit _symbolEdit = null!;
-        private SpinEdit _exchangeRateEdit = null!;
-        private CheckEdit _isActiveCheck = null!;
-        private CheckEdit _isDefaultCheck = null!;
+        private NativeTextEdit _codeEdit = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _symbolEdit = null!;
+        private NativeSpinEdit _exchangeRateEdit = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
+        private NativeCheckEdit _isDefaultCheck = null!;
 
         public CurrencyEditForm() : this(new Currency()) { }
 
@@ -54,41 +53,41 @@ namespace MMNextPOS.WinForms
 
             // Code
             mainLayout.Controls.Add(CreateLabel("Code *:"), 0, 0);
-            _codeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 3, CharacterCasing = CharacterCasing.Upper } };
+            _codeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 3, CharacterCasing = CharacterCasing.Upper } };
             _codeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_codeEdit, 1, 0);
 
             // Name
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, 1);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 50 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, 1);
 
             // Symbol
             mainLayout.Controls.Add(CreateLabel("Symbol:"), 0, 2);
-            _symbolEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 5 } };
+            _symbolEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 5 } };
             mainLayout.Controls.Add(_symbolEdit, 1, 2);
 
             // Exchange Rate
             mainLayout.Controls.Add(CreateLabel("Exchange Rate *:"), 0, 3);
-            _exchangeRateEdit = new SpinEdit
+            _exchangeRateEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 0.000001m, MaxValue = 999999m, IsFloatValue = true, Increment = 0.0001m }
             };
-            _exchangeRateEdit.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+            _exchangeRateEdit.Properties.DisplayFormat.FormatType = NativeFormatType.Numeric;
             _exchangeRateEdit.Properties.DisplayFormat.FormatString = "n6";
             _exchangeRateEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_exchangeRateEdit, 1, 3);
 
             // Is Active
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, 4);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 4);
 
             // Is Default
             mainLayout.Controls.Add(CreateLabel("Default:"), 0, 5);
-            _isDefaultCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isDefaultCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isDefaultCheck, 1, 5);
 
             ContentPanel.Controls.Add(mainLayout);
@@ -135,14 +134,14 @@ namespace MMNextPOS.WinForms
             currency.IsDefault = _isDefaultCheck.Checked;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

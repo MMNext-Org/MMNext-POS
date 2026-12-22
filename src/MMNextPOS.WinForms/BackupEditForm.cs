@@ -3,7 +3,6 @@ using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -19,25 +18,25 @@ namespace MMNextPOS.WinForms
         private readonly IBackupService _service;
         private readonly bool _isNew;
 
-        private TextEdit _nameEdit = null!;
-        private TextEdit _descriptionEdit = null!;
-        private ComboBoxEdit _frequencyCombo = null!;
-        private TextEdit _executionTimeEdit = null!;
-        private SpinEdit _retentionDaysEdit = null!;
-        private TextEdit _backupPathEdit = null!;
-        private ComboBoxEdit _storageTypeCombo = null!;
-        private CheckEdit _includeDatabaseCheck = null!;
-        private CheckEdit _includeFilesCheck = null!;
-        private CheckEdit _includeLogsCheck = null!;
-        private CheckEdit _includeImagesCheck = null!;
-        private CheckEdit _compressBackupCheck = null!;
-        private CheckEdit _encryptBackupCheck = null!;
-        private TextEdit _encryptionPasswordEdit = null!;
-        private CheckEdit _isActiveCheck = null!;
+        private NativeTextEdit _nameEdit = null!;
+        private NativeTextEdit _descriptionEdit = null!;
+        private NativeComboBoxEdit _frequencyCombo = null!;
+        private NativeTextEdit _executionTimeEdit = null!;
+        private NativeSpinEdit _retentionDaysEdit = null!;
+        private NativeTextEdit _backupPathEdit = null!;
+        private NativeComboBoxEdit _storageTypeCombo = null!;
+        private NativeCheckEdit _includeDatabaseCheck = null!;
+        private NativeCheckEdit _includeFilesCheck = null!;
+        private NativeCheckEdit _includeLogsCheck = null!;
+        private NativeCheckEdit _includeImagesCheck = null!;
+        private NativeCheckEdit _compressBackupCheck = null!;
+        private NativeCheckEdit _encryptBackupCheck = null!;
+        private NativeTextEdit _encryptionPasswordEdit = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
 
-        private SimpleButton _runButton = null!;
-        private SimpleButton _historyButton = null!;
-        private SimpleButton _restoreButton = null!;
+        private NativeButton _runButton = null!;
+        private NativeButton _historyButton = null!;
+        private NativeButton _restoreButton = null!;
 
         public BackupEditForm(BackupSetting setting, IBackupService service)
         {
@@ -61,17 +60,17 @@ namespace MMNextPOS.WinForms
             AutoScroll = true;
 
             // Action toolbar (run/history/restore only make sense once saved)
-            var toolbar = new PanelControl
+            var toolbar = new NativePanel
             {
                 Dock = DockStyle.Top,
                 Height = 52,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
-            _runButton = new SimpleButton { Text = "Run Backup", Width = 110, Height = 32, Location = new Point(10, 10), Enabled = !_isNew };
+            _runButton = new NativeButton { Text = "Run Backup", Width = 110, Height = 32, Location = new Point(10, 10), Enabled = !_isNew };
             _runButton.Click += async (s, e) => await RunBackupAsync();
-            _historyButton = new SimpleButton { Text = "History", Width = 100, Height = 32, Location = new Point(130, 10), Enabled = !_isNew };
+            _historyButton = new NativeButton { Text = "History", Width = 100, Height = 32, Location = new Point(130, 10), Enabled = !_isNew };
             _historyButton.Click += async (s, e) => await ShowHistoryAsync();
-            _restoreButton = new SimpleButton { Text = "Restore", Width = 100, Height = 32, Location = new Point(240, 10), Enabled = !_isNew };
+            _restoreButton = new NativeButton { Text = "Restore", Width = 100, Height = 32, Location = new Point(240, 10), Enabled = !_isNew };
             _restoreButton.Click += async (s, e) => await RestoreAsync();
             toolbar.Controls.Add(_runButton);
             toolbar.Controls.Add(_historyButton);
@@ -94,12 +93,12 @@ namespace MMNextPOS.WinForms
             int row = 0;
 
             mainLayout.Controls.Add(CreateLabel("Name *:"), 0, row);
-            _nameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _nameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _nameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_nameEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Description:"), 0, row);
-            _descriptionEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _descriptionEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_descriptionEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Frequency:"), 0, row);
@@ -107,15 +106,15 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_frequencyCombo, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Execution Time (HH:mm):"), 0, row);
-            _executionTimeEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 5 } };
+            _executionTimeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 5 } };
             mainLayout.Controls.Add(_executionTimeEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Retention Days:"), 0, row);
-            _retentionDaysEdit = new SpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 3650, IsFloatValue = false } };
+            _retentionDaysEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 3650, IsFloatValue = false } };
             mainLayout.Controls.Add(_retentionDaysEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Backup Path:"), 0, row);
-            _backupPathEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _backupPathEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_backupPathEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Storage Type:"), 0, row);
@@ -123,35 +122,35 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_storageTypeCombo, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Database:"), 0, row);
-            _includeDatabaseCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _includeDatabaseCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_includeDatabaseCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Files:"), 0, row);
-            _includeFilesCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _includeFilesCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_includeFilesCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Logs:"), 0, row);
-            _includeLogsCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _includeLogsCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_includeLogsCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Images:"), 0, row);
-            _includeImagesCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _includeImagesCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_includeImagesCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Compress Backup:"), 0, row);
-            _compressBackupCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _compressBackupCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_compressBackupCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Encrypt Backup:"), 0, row);
-            _encryptBackupCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _encryptBackupCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_encryptBackupCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Encryption Password:"), 0, row);
-            _encryptionPasswordEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100, PasswordChar = '*' } };
+            _encryptionPasswordEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100, PasswordChar = '*' } };
             mainLayout.Controls.Add(_encryptionPasswordEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, row);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
             mainLayout.Controls.Add(_isActiveCheck, 1, row++);
 
             ContentPanel.Controls.Add(mainLayout);
@@ -296,18 +295,18 @@ namespace MMNextPOS.WinForms
             }
         }
 
-        private static ComboBoxEdit CreateCombo(string[] items)
+        private static NativeComboBoxEdit CreateCombo(string[] items)
         {
-            var combo = new ComboBoxEdit
+            var combo = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
-                Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             combo.Properties.Items.AddRange(items);
             return combo;
         }
 
-        private static void SelectByText(ComboBoxEdit combo, string value)
+        private static void SelectByText(NativeComboBoxEdit combo, string value)
         {
             for (int i = 0; i < combo.Properties.Items.Count; i++)
             {
@@ -320,14 +319,14 @@ namespace MMNextPOS.WinForms
             combo.SelectedIndex = combo.Properties.Items.Count > 0 ? 0 : -1;
         }
 
-        private static LabelControl CreateLabel(string text)
+        private static NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

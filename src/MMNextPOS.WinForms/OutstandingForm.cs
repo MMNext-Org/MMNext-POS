@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -22,14 +21,14 @@ namespace MMNextPOS.WinForms
         private bool _isNewMode = true;
         private bool _isSupplierOutstanding;
 
-        private LookUpEdit _partyLookup = null!;
-        private DateEdit _transactionDateEdit = null!;
-        private SpinEdit _debitAmountEdit = null!;
-        private SpinEdit _creditAmountEdit = null!;
-        private TextEdit _descriptionEdit = null!;
-        private ComboBoxEdit _statusCombo = null!;
-        private SimpleButton _saveButton = null!;
-        private SimpleButton _cancelButton = null!;
+        private NativeLookUpEdit _partyLookup = null!;
+        private NativeDateEdit _transactionDateEdit = null!;
+        private NativeSpinEdit _debitAmountEdit = null!;
+        private NativeSpinEdit _creditAmountEdit = null!;
+        private NativeTextEdit _descriptionEdit = null!;
+        private NativeComboBoxEdit _statusCombo = null!;
+        private NativeButton _saveButton = null!;
+        private NativeButton _cancelButton = null!;
 
         public OutstandingForm(
             IOutstandingService outstandingService,
@@ -95,8 +94,8 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
 
-            var scrollPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-            var scrollableControl = new XtraScrollableControl { Dock = DockStyle.Fill };
+            var scrollPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
+            var scrollableControl = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var formLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -115,7 +114,7 @@ namespace MMNextPOS.WinForms
 
             // Party (Supplier or Customer)
             formLayout.Controls.Add(CreateLabel($"{entityName} *:"), 0, 0);
-            _partyLookup = new LookUpEdit
+            _partyLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -125,8 +124,8 @@ namespace MMNextPOS.WinForms
                     NullText = $"Select {entityName.ToLower()}...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             _partyLookup.EditValueChanged += (_, _) => ValidateForm();
@@ -134,14 +133,14 @@ namespace MMNextPOS.WinForms
 
             // Transaction Date
             formLayout.Controls.Add(CreateLabel("Transaction Date *:"), 0, 1);
-            _transactionDateEdit = new DateEdit
+            _transactionDateEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
                 EditValue = DateTime.Today,
                 Properties =
                 {
                     AutoHeight = false,
-                    CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic
+                    CalendarView = NativeCalendarView.Classic
                 }
             };
             _transactionDateEdit.EditValueChanged += (_, _) => ValidateForm();
@@ -150,7 +149,7 @@ namespace MMNextPOS.WinForms
             // Debit Amount
             var debitLabel = _isSupplierOutstanding ? "Amount Paid (Debit) *:" : "Amount Owed (Debit) *:";
             formLayout.Controls.Add(CreateLabel(debitLabel), 0, 2);
-            _debitAmountEdit = new SpinEdit
+            _debitAmountEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -168,7 +167,7 @@ namespace MMNextPOS.WinForms
             // Credit Amount
             var creditLabel = _isSupplierOutstanding ? "Amount Owed (Credit) *:" : "Amount Paid (Credit) *:";
             formLayout.Controls.Add(CreateLabel(creditLabel), 0, 3);
-            _creditAmountEdit = new SpinEdit
+            _creditAmountEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -185,7 +184,7 @@ namespace MMNextPOS.WinForms
 
             // Description
             formLayout.Controls.Add(CreateLabel("Description:"), 0, 4);
-            _descriptionEdit = new TextEdit
+            _descriptionEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, MaxLength = 500 }
@@ -194,13 +193,13 @@ namespace MMNextPOS.WinForms
 
             // Status
             formLayout.Controls.Add(CreateLabel("Status:"), 0, 5);
-            _statusCombo = new ComboBoxEdit
+            _statusCombo = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
                 {
                     AutoHeight = false,
-                    TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor,
+                    TextEditStyle = NativeTextEditStyle.DisableTextEditor,
                     Items = { "Open", "Closed" }
                 }
             };
@@ -212,8 +211,8 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(scrollPanel, 0, 0);
 
             // Button Panel
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-            _saveButton = new SimpleButton
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
+            _saveButton = new NativeButton
             {
                 Text = _isNewMode ? "Save" : "Update",
                 Location = new Point(10, 20),
@@ -223,7 +222,7 @@ namespace MMNextPOS.WinForms
             };
             _saveButton.Click += OnSaveClick;
 
-            _cancelButton = new SimpleButton
+            _cancelButton = new NativeButton
             {
                 Text = "Cancel",
                 Location = new Point(140, 20),
@@ -241,14 +240,14 @@ namespace MMNextPOS.WinForms
             Load += OnFormLoad;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

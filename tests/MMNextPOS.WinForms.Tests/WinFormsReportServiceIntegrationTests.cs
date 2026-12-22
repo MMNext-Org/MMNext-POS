@@ -138,7 +138,7 @@ namespace MMNextPOS.WinForms.Tests
         }
 
         [Fact(Skip = "Requires MySQL database via Testcontainers/Docker - run in Infrastructure.Tests project")]
-        public async Task GenerateDailySaleSummaryAsync_ValidDate_ReturnsPdfBytes()
+        public async Task GenerateDailySaleSummaryAsync_ValidDate_ReturnsCsvBytes()
         {
             // Arrange
             var serviceProvider = CreateWinFormsReportService();

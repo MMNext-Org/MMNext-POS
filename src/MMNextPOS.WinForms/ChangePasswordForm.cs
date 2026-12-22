@@ -1,8 +1,6 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.WinForms;
@@ -19,15 +17,15 @@ namespace MMNextPOS.WinForms
         private readonly IUserSession _userSession;
 
         // UI Controls
-        private PanelControl _mainPanel = null!;
-        private LabelControl _titleLabel = null!;
-        private LabelControl _subtitleLabel = null!;
-        private TextEdit _currentPasswordEdit = null!;
-        private TextEdit _newPasswordEdit = null!;
-        private TextEdit _confirmPasswordEdit = null!;
-        private SimpleButton _changeButton = null!;
-        private SimpleButton _cancelButton = null!;
-        private LabelControl _statusLabel = null!;
+        private NativePanel _mainPanel = null!;
+        private NativeLabel _titleLabel = null!;
+        private NativeLabel _subtitleLabel = null!;
+        private NativeTextEdit _currentPasswordEdit = null!;
+        private NativeTextEdit _newPasswordEdit = null!;
+        private NativeTextEdit _confirmPasswordEdit = null!;
+        private NativeButton _changeButton = null!;
+        private NativeButton _cancelButton = null!;
+        private NativeLabel _statusLabel = null!;
 
         public ChangePasswordForm(
             IUserService userService,
@@ -54,10 +52,10 @@ namespace MMNextPOS.WinForms
             this.KeyPreview = true;
 
             // Main panel with padding
-            _mainPanel = new PanelControl
+            _mainPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyle.None,
                 Padding = new Padding(40, 30, 40, 30)
             };
             this.Controls.Add(_mainPanel);
@@ -88,47 +86,47 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));  // 15 status label (fills remainder)
 
             // Title
-            _titleLabel = new LabelControl
+            _titleLabel = new NativeLabel
             {
                 Text = "Change Password",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = HorzAlignment.Center } },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center } },
                 Font = new System.Drawing.Font("Segoe UI", 20F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(_titleLabel, 0, 0);
 
             // Subtitle
-            _subtitleLabel = new LabelControl
+            _subtitleLabel = new NativeLabel
             {
                 Text = "Enter your current and new password",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = HorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
                 Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(_subtitleLabel, 0, 1);
 
             // Spacer
-            var spacer1 = new PanelControl
+            var spacer1 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             layout.Controls.Add(spacer1, 0, 2);
 
             // Current password label
-            var currentPasswordLabel = new LabelControl
+            var currentPasswordLabel = new NativeLabel
             {
                 Text = "Current Password",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(currentPasswordLabel, 0, 3);
 
             // Current password edit
-            _currentPasswordEdit = new TextEdit
+            _currentPasswordEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
@@ -147,25 +145,25 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_currentPasswordEdit, 0, 4);
 
             // Spacer
-            var spacer2 = new PanelControl
+            var spacer2 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             layout.Controls.Add(spacer2, 0, 5);
 
             // New password label
-            var newPasswordLabel = new LabelControl
+            var newPasswordLabel = new NativeLabel
             {
                 Text = "New Password",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(newPasswordLabel, 0, 6);
 
             // New password edit
-            _newPasswordEdit = new TextEdit
+            _newPasswordEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
@@ -184,25 +182,25 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_newPasswordEdit, 0, 7);
 
             // Spacer
-            var spacer3 = new PanelControl
+            var spacer3 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             layout.Controls.Add(spacer3, 0, 8);
 
             // Confirm password label
-            var confirmPasswordLabel = new LabelControl
+            var confirmPasswordLabel = new NativeLabel
             {
                 Text = "Confirm New Password",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(confirmPasswordLabel, 0, 9);
 
             // Confirm password edit
-            _confirmPasswordEdit = new TextEdit
+            _confirmPasswordEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
@@ -221,15 +219,15 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_confirmPasswordEdit, 0, 10);
 
             // Spacer
-            var spacer4 = new PanelControl
+            var spacer4 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             layout.Controls.Add(spacer4, 0, 11);
 
             // Change button
-            _changeButton = new SimpleButton
+            _changeButton = new NativeButton
             {
                 Text = "Change Password",
                 Dock = DockStyle.Fill,
@@ -245,7 +243,7 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_changeButton, 0, 12);
 
             // Cancel button
-            _cancelButton = new SimpleButton
+            _cancelButton = new NativeButton
             {
                 Text = "Cancel",
                 Dock = DockStyle.Fill,
@@ -256,26 +254,26 @@ namespace MMNextPOS.WinForms
                     BackColor = System.Drawing.Color.Transparent,
                     ForeColor = System.Drawing.Color.FromArgb(100, 100, 100)
                 },
-                ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple
+                ButtonStyle = NativeBorderStyle.Simple
             };
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             layout.Controls.Add(_cancelButton, 0, 13);
 
             // Spacer
-            var spacer5 = new PanelControl
+            var spacer5 = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
             layout.Controls.Add(spacer5, 0, 14);
 
             // Status label
-            _statusLabel = new LabelControl
+            _statusLabel = new NativeLabel
             {
                 Text = "",
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = HorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(_statusLabel, 0, 15);

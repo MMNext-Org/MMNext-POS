@@ -4,10 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
@@ -26,22 +22,22 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Report Menus";
 
-        protected override void ConfigureColumns(GridView view)
+        protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
             view.Columns.AddRange(new[]
             {
-                new GridColumn { FieldName = "Id", Caption = "ID", Width = 60, Visible = true },
-                new GridColumn { FieldName = "Code", Caption = "Code", Width = 100, Visible = true },
-                new GridColumn { FieldName = "Name", Caption = "Name", Width = 200, Visible = true },
-                new GridColumn { FieldName = "ParentCode", Caption = "Parent Code", Width = 100, Visible = true },
-                new GridColumn { FieldName = "FormName", Caption = "Form Name", Width = 150, Visible = true },
-                new GridColumn { FieldName = "AssemblyName", Caption = "Assembly", Width = 150, Visible = true },
-                new GridColumn { FieldName = "IconName", Caption = "Icon", Width = 100, Visible = true },
-                new GridColumn { FieldName = "DisplayOrder", Caption = "Display Order", Width = 100, Visible = true },
-                new GridColumn { FieldName = "IsVisible", Caption = "Visible", Width = 70, Visible = true },
-                new GridColumn { FieldName = "IsReport", Caption = "Is Report", Width = 80, Visible = true },
-                new GridColumn { FieldName = "ReportFileName", Caption = "Report File", Width = 150, Visible = true }
+                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Code", HeaderText = "Code", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Name", Width = 200, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ParentCode", HeaderText = "Parent Code", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "FormName", HeaderText = "Form Name", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "AssemblyName", HeaderText = "Assembly", Width = 150, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IconName", HeaderText = "Icon", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "DisplayOrder", HeaderText = "Display Order", Width = 100, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsVisible", HeaderText = "Visible", Width = 70, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "IsReport", HeaderText = "Is Report", Width = 80, Visible = true },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ReportFileName", HeaderText = "Report File", Width = 150, Visible = true }
             });
         }
 

@@ -6,12 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraEditors.Repository;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -28,20 +22,19 @@ namespace MMNextPOS.WinForms
         private readonly ISupplierService _supplierService;
 
         // UI Controls
-        private LookUpEdit _movementTypeCombo = null!;
-        private LookUpEdit _locationLookup = null!;
-        private LookUpEdit _supplierLookup = null!;
-        private DateEdit _movementDateEdit = null!;
-        private TextEdit _referenceNoEdit = null!;
-        private MemoEdit _notesEdit = null!;
+        private NativeLookUpEdit _movementTypeCombo = null!;
+        private NativeLookUpEdit _locationLookup = null!;
+        private NativeLookUpEdit _supplierLookup = null!;
+        private NativeDateEdit _movementDateEdit = null!;
+        private NativeTextEdit _referenceNoEdit = null!;
+        private NativeMemoEdit _notesEdit = null!;
 
-        private DevExpress.XtraGrid.GridControl _detailsGrid = null!;
-        private GridView _detailsView = null!;
-        private SimpleButton _addLineButton = null!;
-        private SimpleButton _removeLineButton = null!;
-        private LabelControl _totalLabel = null!;
-        private SimpleButton _saveButton = null!;
-        private SimpleButton _cancelButton = null!;
+        private DataGridView _detailsGrid = null!;
+        private NativeButton _addLineButton = null!;
+        private NativeButton _removeLineButton = null!;
+        private NativeLabel _totalLabel = null!;
+        private NativeButton _saveButton = null!;
+        private NativeButton _cancelButton = null!;
 
         private BindingList<StockMovementDetailViewModel> _lineItems = new();
         private List<Product> _allProducts = new();
@@ -95,10 +88,10 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
 
             // Header panel
-            var headerPanel = new PanelControl
+            var headerPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
             var headerLayout = new TableLayoutPanel
@@ -120,7 +113,7 @@ namespace MMNextPOS.WinForms
 
             // Movement Type
             headerLayout.Controls.Add(CreateLabel("Type *:"), 0, 0);
-            _movementTypeCombo = new LookUpEdit
+            _movementTypeCombo = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -130,7 +123,7 @@ namespace MMNextPOS.WinForms
                     NullText = "Select type...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor
+                    TextEditStyle = NativeTextEditStyle.DisableTextEditor
                 }
             };
             _movementTypeCombo.Properties.DataSource = new[]
@@ -149,7 +142,7 @@ namespace MMNextPOS.WinForms
 
             // Location
             headerLayout.Controls.Add(CreateLabel("Location *:"), 2, 0);
-            _locationLookup = new LookUpEdit
+            _locationLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -159,15 +152,15 @@ namespace MMNextPOS.WinForms
                     NullText = "Select location...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             headerLayout.Controls.Add(_locationLookup, 3, 0);
 
             // Supplier (for Receive)
             headerLayout.Controls.Add(CreateLabel("Supplier:"), 4, 0);
-            _supplierLookup = new LookUpEdit
+            _supplierLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -177,29 +170,29 @@ namespace MMNextPOS.WinForms
                     NullText = "Select supplier...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             headerLayout.Controls.Add(_supplierLookup, 5, 0);
 
             // Movement Date
             headerLayout.Controls.Add(CreateLabel("Date *:"), 0, 1);
-            _movementDateEdit = new DateEdit
+            _movementDateEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
                 EditValue = DateTime.Today,
                 Properties =
                 {
                     AutoHeight = false,
-                    CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic
+                    CalendarView = NativeCalendarView.Classic
                 }
             };
             headerLayout.Controls.Add(_movementDateEdit, 1, 1);
 
             // Reference No
             headerLayout.Controls.Add(CreateLabel("Ref #:"), 2, 1);
-            _referenceNoEdit = new TextEdit
+            _referenceNoEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MaxLength = 50 }
@@ -208,7 +201,7 @@ namespace MMNextPOS.WinForms
 
             // Notes
             headerLayout.Controls.Add(CreateLabel("Notes:"), 0, 2);
-            _notesEdit = new MemoEdit
+            _notesEdit = new NativeMemoEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, MaxLength = 500 }
@@ -219,41 +212,31 @@ namespace MMNextPOS.WinForms
             headerPanel.Controls.Add(headerLayout);
             mainLayout.Controls.Add(headerPanel, 0, 0);
 
-            // Details Grid
-            _detailsGrid = new DevExpress.XtraGrid.GridControl { Dock = DockStyle.Fill };
-            _detailsView = new GridView(_detailsGrid)
+            // Details Grid (native DataGridView; Qty/Unit Price editable,
+            // everything else read-only, as with the old spin editors)
+            _detailsGrid = NativeGridHelper.CreateEditableGrid();
+            _detailsGrid.Columns.AddRange(new DataGridViewColumn[]
             {
-                OptionsSelection = { MultiSelect = false },
-                OptionsView = { ShowGroupPanel = false, EnableAppearanceEvenRow = true, EnableAppearanceOddRow = true },
-                GridControl = _detailsGrid
-            };
-            _detailsGrid.MainView = _detailsView;
-            _detailsGrid.ViewCollection.Add(_detailsView);
-
-            _detailsView.Columns.Clear();
-            _detailsView.Columns.AddRange(new[]
-            {
-                new GridColumn { FieldName = "ProductName", Caption = "Product", Width = 250, Visible = true, OptionsColumn = { ReadOnly = true } },
-                new GridColumn { FieldName = "Sku", Caption = "SKU", Width = 100, Visible = true, OptionsColumn = { ReadOnly = true } },
-                new GridColumn { FieldName = "Quantity", Caption = "Qty", Width = 80, Visible = true, ColumnEdit = new RepositoryItemSpinEdit { MinValue = 1, MaxValue = 9999 } },
-                new GridColumn { FieldName = "UnitCost", Caption = "Unit Cost", Width = 100, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, ColumnEdit = new RepositoryItemSpinEdit() { MinValue = 0, MaxValue = 999999 } },
-                new GridColumn { FieldName = "LineTotal", Caption = "Total", Width = 120, Visible = true, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, OptionsColumn = { ReadOnly = true } },
-                new GridColumn { FieldName = "SerialNumber", Caption = "Serial #", Width = 120, Visible = true },
-                new GridColumn { FieldName = "Notes", Caption = "Notes", Width = 150, Visible = true },
+                NativeGridHelper.TextColumn("ProductName", "Product", 250),
+                NativeGridHelper.TextColumn("Sku", "SKU", 100),
+                NativeGridHelper.MakeEditable(NativeGridHelper.TextColumn("Quantity", "Qty", 80)),
+                NativeGridHelper.MakeEditable(NativeGridHelper.TextColumn("UnitCost", "Unit Cost", 100, "c2")),
+                NativeGridHelper.TextColumn("LineTotal", "Total", 120, "c2"),
+                NativeGridHelper.MakeEditable(NativeGridHelper.TextColumn("SerialNumber", "Serial #", 120)),
+                NativeGridHelper.MakeEditable(NativeGridHelper.TextColumn("Notes", "Notes", 150))
             });
-
-            _detailsView.CellValueChanged += DetailsView_CellValueChanged;
+            _detailsGrid.CellValueChanged += DetailsView_CellValueChanged;
             _detailsGrid.DataSource = _lineItems;
 
             // Add/Remove line buttons
-            var lineButtonsPanel = new PanelControl
+            var lineButtonsPanel = new NativePanel
             {
                 Dock = DockStyle.Bottom,
                 Height = 40,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            _addLineButton = new SimpleButton
+            _addLineButton = new NativeButton
             {
                 Text = "Add Line",
                 Location = new Point(10, 5),
@@ -262,7 +245,7 @@ namespace MMNextPOS.WinForms
             };
             _addLineButton.Click += async (s, e) => await AddProductLineAsync();
 
-            _removeLineButton = new SimpleButton
+            _removeLineButton = new NativeButton
             {
                 Text = "Remove Line",
                 Location = new Point(120, 5),
@@ -275,30 +258,30 @@ namespace MMNextPOS.WinForms
             lineButtonsPanel.Controls.Add(_removeLineButton);
 
             // Total panel
-            var totalPanel = new PanelControl
+            var totalPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            _totalLabel = new LabelControl
+            _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
                 Appearance = { Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
                 Location = new Point(10, 10),
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(300, 30)
             };
             totalPanel.Controls.Add(_totalLabel);
 
             // Bottom buttons
-            var buttonPanel = new PanelControl
+            var buttonPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+                BorderStyle = BorderStyle.None
             };
 
-            _saveButton = new SimpleButton
+            _saveButton = new NativeButton
             {
                 Text = "Save",
                 Location = new Point(10, 15),
@@ -307,7 +290,7 @@ namespace MMNextPOS.WinForms
             };
             _saveButton.Click += async (s, e) => await SaveMovementAsync();
 
-            _cancelButton = new SimpleButton
+            _cancelButton = new NativeButton
             {
                 Text = "Cancel",
                 Location = new Point(120, 15),
@@ -330,14 +313,14 @@ namespace MMNextPOS.WinForms
             Controls.Add(lineButtonsPanel);
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }
@@ -356,10 +339,10 @@ namespace MMNextPOS.WinForms
                 _locationLookup.Properties.NullText = "Select location...";
                 _locationLookup.Properties.ShowHeader = false;
                 _locationLookup.Properties.AutoHeight = false;
-                _locationLookup.Properties.BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup;
-                _locationLookup.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter;
-                _locationLookup.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("Name", "Name"));
-                _locationLookup.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("Code", "Code"));
+                _locationLookup.Properties.BestFitMode = NativeBestFitMode.BestFitResizePopup;
+                _locationLookup.Properties.SearchMode = NativeSearchMode.AutoFilter;
+                _locationLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Name", "Name"));
+                _locationLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Code", "Code"));
                 _locationLookup.Properties.Columns["Id"].Visible = false;
                 _locationLookup.Properties.Columns["Address"].Visible = false;
                 _locationLookup.Properties.Columns["City"].Visible = false;
@@ -377,10 +360,10 @@ namespace MMNextPOS.WinForms
                 _supplierLookup.Properties.NullText = "Select supplier...";
                 _supplierLookup.Properties.ShowHeader = false;
                 _supplierLookup.Properties.AutoHeight = false;
-                _supplierLookup.Properties.BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup;
-                _supplierLookup.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter;
-                _supplierLookup.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("Name", "Name"));
-                _supplierLookup.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("Code", "Code"));
+                _supplierLookup.Properties.BestFitMode = NativeBestFitMode.BestFitResizePopup;
+                _supplierLookup.Properties.SearchMode = NativeSearchMode.AutoFilter;
+                _supplierLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Name", "Name"));
+                _supplierLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Code", "Code"));
                 _supplierLookup.Properties.Columns["Id"].Visible = false;
                 _supplierLookup.Properties.Columns["Address"].Visible = false;
                 _supplierLookup.Properties.Columns["City"].Visible = false;
@@ -436,7 +419,7 @@ namespace MMNextPOS.WinForms
             if (existing != null)
             {
                 existing.Quantity++;
-                _detailsView.RefreshData();
+                _detailsGrid.Refresh();
                 UpdateTotal();
                 return Task.CompletedTask;
             }
@@ -452,36 +435,34 @@ namespace MMNextPOS.WinForms
             };
 
             _lineItems.Add(line);
-            _detailsView.BestFitColumns();
+            NativeGridHelper.BestFitColumns(_detailsGrid);
             UpdateTotal();
             return Task.CompletedTask;
         }
 
         private void RemoveSelectedLine()
         {
-            var rowHandle = _detailsView.FocusedRowHandle;
-            if (rowHandle >= 0)
+            if (_detailsGrid.CurrentRow?.DataBoundItem is StockMovementDetailViewModel line)
             {
-                var line = _detailsView.GetRow(rowHandle) as StockMovementDetailViewModel;
-                if (line != null)
-                {
-                    _lineItems.Remove(line);
-                    UpdateTotal();
-                }
+                _lineItems.Remove(line);
+                UpdateTotal();
             }
         }
 
-        private void DetailsView_CellValueChanged(object sender, DevExpress.XtraGrid.Views.Base.CellValueChangedEventArgs e)
+        private void DetailsView_CellValueChanged(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.Column.FieldName == "Quantity" || e.Column.FieldName == "UnitCost")
-            {
-                var line = _detailsView.GetRow(e.RowHandle) as StockMovementDetailViewModel;
-                if (line != null)
-                {
-                    _detailsView.RefreshRow(e.RowHandle);
-                    UpdateTotal();
-                }
-            }
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            var fieldName = _detailsGrid.Columns[e.ColumnIndex].DataPropertyName;
+            if (fieldName != "Quantity" && fieldName != "UnitCost") return;
+            if (_detailsGrid.Rows[e.RowIndex].DataBoundItem is not StockMovementDetailViewModel line) return;
+
+            // Spin-editor ranges were Qty 1..9999, Unit Cost 0..999999.
+            if (line.Quantity < 1) line.Quantity = 1;
+            if (line.Quantity > 9999) line.Quantity = 9999;
+            if (line.UnitCost < 0) line.UnitCost = 0;
+            if (line.UnitCost > 999999) line.UnitCost = 999999;
+            _detailsGrid.InvalidateRow(e.RowIndex);
+            UpdateTotal();
         }
 
         private void UpdateTotal()

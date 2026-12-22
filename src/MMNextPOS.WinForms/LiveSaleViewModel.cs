@@ -99,7 +99,7 @@ namespace MMNextPOS.WinForms
             try
             {
                 var customers = await _customerService.GetAllAsync();
-                // In a real UI, bind the LookUpEdit's DataSource to this list
+                // In a real UI, bind the NativeLookUpEdit's DataSource to this list
                 // For now, just store for later use
             }
             catch (Exception ex)

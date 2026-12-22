@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
@@ -11,14 +10,14 @@ namespace MMNextPOS.WinForms
         private EmailSetting _emailSetting = null!;
         private bool _isNew = true;
 
-        private TextEdit _smtpHostEdit = null!;
-        private SpinEdit _smtpPortEdit = null!;
-        private TextEdit _smtpUsernameEdit = null!;
-        private TextEdit _smtpPasswordEdit = null!;
-        private TextEdit _fromAddressEdit = null!;
-        private TextEdit _fromNameEdit = null!;
-        private CheckEdit _enableTlsCheck = null!;
-        private CheckEdit _isActiveCheck = null!;
+        private NativeTextEdit _smtpHostEdit = null!;
+        private NativeSpinEdit _smtpPortEdit = null!;
+        private NativeTextEdit _smtpUsernameEdit = null!;
+        private NativeTextEdit _smtpPasswordEdit = null!;
+        private NativeTextEdit _fromAddressEdit = null!;
+        private NativeTextEdit _fromNameEdit = null!;
+        private NativeCheckEdit _enableTlsCheck = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
 
         public EmailSettingEditForm() : this(new EmailSetting()) { }
 
@@ -56,13 +55,13 @@ namespace MMNextPOS.WinForms
 
             // SMTP Host
             mainLayout.Controls.Add(CreateLabel("SMTP Host *:"), 0, 0);
-            _smtpHostEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _smtpHostEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             _smtpHostEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_smtpHostEdit, 1, 0);
 
             // SMTP Port
             mainLayout.Controls.Add(CreateLabel("SMTP Port *:"), 0, 1);
-            _smtpPortEdit = new SpinEdit
+            _smtpPortEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 65535, IsFloatValue = false }
@@ -72,36 +71,36 @@ namespace MMNextPOS.WinForms
 
             // SMTP Username
             mainLayout.Controls.Add(CreateLabel("Username *:"), 0, 2);
-            _smtpUsernameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _smtpUsernameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _smtpUsernameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_smtpUsernameEdit, 1, 2);
 
             // SMTP Password
             mainLayout.Controls.Add(CreateLabel("Password *:"), 0, 3);
-            _smtpPasswordEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100, PasswordChar = '*' } };
+            _smtpPasswordEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100, PasswordChar = '*' } };
             _smtpPasswordEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_smtpPasswordEdit, 1, 3);
 
             // From Address
             mainLayout.Controls.Add(CreateLabel("From Address *:"), 0, 4);
-            _fromAddressEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _fromAddressEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _fromAddressEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_fromAddressEdit, 1, 4);
 
             // From Name
             mainLayout.Controls.Add(CreateLabel("From Name *:"), 0, 5);
-            _fromNameEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _fromNameEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
             _fromNameEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_fromNameEdit, 1, 5);
 
             // Enable TLS
             mainLayout.Controls.Add(CreateLabel("TLS:"), 0, 6);
-            _enableTlsCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _enableTlsCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_enableTlsCheck, 1, 6);
 
             // Is Active
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, 7);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 7);
 
             ContentPanel.Controls.Add(mainLayout);
@@ -161,14 +160,14 @@ namespace MMNextPOS.WinForms
             email.IsActive = _isActiveCheck.Checked;
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }
