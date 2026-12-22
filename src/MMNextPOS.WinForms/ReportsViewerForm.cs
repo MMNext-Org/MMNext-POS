@@ -300,6 +300,14 @@ namespace MMNextPOS.WinForms
                         SetStatus("Ready");
                         return;
                     }
+                    else if (report is VoucherReportBase voucherReport)
+                    {
+                        // Voucher/invoice/receipt reports also run on the
+                        // template engine and preview natively.
+                        voucherReport.ShowPreview(this);
+                        SetStatus("Ready");
+                        return;
+                    }
                     else
                     {
                         _currentReport = (XtraReport)report;

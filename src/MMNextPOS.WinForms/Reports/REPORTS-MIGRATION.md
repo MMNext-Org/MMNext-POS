@@ -208,3 +208,52 @@ manual test လုပ်နိုင်မှ ထိပါ။
   LiveSale/NewSale ဆိုင်တာတွေ manual test နဲ့), StarReorder (Populate
   မရှိတဲ့ scaffold), empty placeholder ၁၀ ခု ဆုံးဖြတ်, BaseReport/
   ReportParameterForms ဖယ်။
+
+## 7. တတိယအဆင့် ပြီးစီးမှု — Voucher/slip/invoice/receipt (2026-12-22)
+
+- Engine တိုး: `Reports/Engine/VoucherReport.cs` (`VoucherTemplate` —
+  A4/A5/Thermal80 paper, signature line option; `VoucherReportDocument` —
+  thermal အတွက် content အလိုက် အမြင့်တွက်ပြီး page တစ်မျက်နှာတည်း၊
+  TableReportDocument rendering ကို paper/font size နဲ့ ပြန်သုံး) +
+  `Reports/Engine/ReportPdf.cs` (dependency-free PDF writer — page ကို
+  GDI+ နဲ့ render ပြီး JPEG XObject အဖြစ် ထည့်တယ်၊ Pyidaungsu shaping
+  print အတိုင်း ထိန်းတယ်၊ text selectable မဟုတ်တာ trade-off) +
+  `Reports/VoucherReportBase.cs` (meta line / row / totals line,
+  `ExportToPdf(Stream)` signature ထိန်းထားလို့ NewSale/LiveSale receipt
+  caller တွေ မပြင်ရဘူး)။ TableTemplate မှာ CustomPageSetup/FontSizePt
+  ထည့်တယ်။
+- **Voucher/slip ၁၈ ခု** ပြောင်းပြီး: LiveSale slip (thermal) +
+  LiveSale/StockAdjust/StockAssembly/StockReturn/StockTransfer A4/A5
+  voucher များ (signature line ပါ) + Purchase/SalePrice/SubSale/
+  Warehouse slip များ (မူလ A4 paper အတိုင်း ထိန်း — နာမည်သာ slip,
+  column ၆–၇ ခု thermal မှာ မဆန့်လို့)။ Query/aggregation logic
+  အတိအကျ ထိန်းထား၊ `GenerateSummaryAsync` က CSV မဟုတ်ဘဲ တကယ့်
+  PDF byte ပြန်ပေးတယ်။
+- **Invoice/receipt ၃ ခု**: SaleInvoice/PurchaseInvoice A4 + signature,
+  SaleReceipt 80 mm thermal (translated header/label, ThankYou/
+  VisitAgain footer)။ မူလ bug တွေ မှတ်တမ်းတင်ပြီး ထိန်းထား:
+  invoice/receipt row ပထမ cell က `#` အစား qty၊ PurchaseInvoice
+  header 7 column / row 4 cell မကိုက်တာကို row အတိုင်း 4 column
+  ပြင်၊ `_purchaseDetails` ဘယ်တော့မှ မဖြည့်တဲ့ bug ကို ဒီအတိုင်း ထိန်း။
+- **StarReorder**: scaffold မဟုတ်ဘူး — reorder query အစစ်ရှိပြီး menu
+  entry ရှိလို့ မဖျက်ဘဲ VoucherTemplate ပြောင်းတယ်။ **Empty
+  placeholder ၁၀ ခု ဖျက်ပြီး** (MonthlyPurchaseTransaction,
+  PurchaseBySupplier, StockAssemblyVoucherSlip, StockBalance,
+  StockLedger, StockTransfer, StockTransferVoucherSlip,
+  SubSaleDetailSlip, SubSaleDetailSlipSingleLine, SupplierAging —
+  class မရှိ၊ caller မရှိ၊ git history မှာ ပြန်ယူလို့ရတယ်)။
+- **BaseReport ဖျက်ပြီး**၊ ReportParameterForms native WinForms
+  (parameter key contract မပြောင်း; Entity code numeric ဖြစ်ရင်
+  EntityId ပါ ထည့်ပေးလို့ viewer bug တစ်ခု ပျောက်တယ်)။
+  WinForms ReportService က XtraReport dynamic/.repx loading အစား
+  template document PDF ထုတ်တယ်; ReportsViewerForm မှာ
+  VoucherReportBase native preview ချိတ်တယ်။
+- Test: `VoucherReportEngineTests` (paper size, thermal height,
+  signature CSV, PDF header/EOF)။
+- DevExpress file စုစုပေါင်း 81 → **63**; Reports folder ထဲမှာ
+  DevExpress code **0** (comment ပဲ ကျန်)။ XtraGrid 6, XtraEditors 54
+  ကျန်တယ် (NewSale/LiveSale + shell/viewer စသည်)။
+- ကျန်အဆင့်: NewSale/LiveSale grid+editors (manual test နဲ့),
+  ReportsViewerForm/shell editors, DevExpress package ဖယ်ပြီး DX1001
+  ပျောက်မယ်။ Windows ပေါ်မှာ thermal slip/invoice တကယ် print
+  ထုတ်ပြီး Myanmar shaping + paper height စစ်ရန် လိုသေးတယ်။

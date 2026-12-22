@@ -51,12 +51,15 @@ namespace MMNextPOS.WinForms.Reports.Engine
     public sealed record TableTemplate(
         string Title,
         IReadOnlyList<TableColumn> Columns,
-        bool Landscape = false)
+        bool Landscape = false,
+        ReportPageSetup? CustomPageSetup = null,
+        float FontSizePt = 9f)
     {
-        /// <summary>Page setup; landscape suits wide (7+ column) tables.</summary>
-        public ReportPageSetup PageSetup => Landscape
+        /// <summary>Page setup; landscape suits wide (7+ column) tables.
+        /// Voucher templates supply A5/thermal setups via CustomPageSetup.</summary>
+        public ReportPageSetup PageSetup => CustomPageSetup ?? (Landscape
             ? ReportPageSetup.A4Landscape(10f)
-            : ReportPageSetup.A4(12f);
+            : ReportPageSetup.A4(12f));
     }
 
     /// <summary>
@@ -71,14 +74,16 @@ namespace MMNextPOS.WinForms.Reports.Engine
     /// </summary>
     public sealed class TableReportDocument : IReportDocument
     {
-        private const float CompanyHeaderHeightMm = 16f;
-        private const float TitleHeightMm = 9f;
-        private const float ParameterLineHeightMm = 5.5f;
-        private const float HeaderRowHeightMm = 8f;
-        private const float MinRowHeightMm = 6.5f;
-        private const float SummaryLineHeightMm = 6f;
-        private const float FooterHeightMm = 8f;
-        private const float CellPaddingMm = 1.2f;
+        private float CompanyHeaderHeightMm => 16f * Scale;
+        private float TitleHeightMm => 9f * Scale;
+        private float ParameterLineHeightMm => 5.5f * Scale;
+        private float HeaderRowHeightMm => 8f * Scale;
+        private float MinRowHeightMm => 6.5f * Scale;
+        private float SummaryLineHeightMm => 6f * Scale;
+        private float FooterHeightMm => 8f * Scale;
+        private float CellPaddingMm => 1.2f * Scale;
+
+        private float Scale => Math.Clamp(_template.FontSizePt, 6f, 12f) / 9f;
 
         private static readonly Color BrandBlue = Color.FromArgb(0, 122, 204);
         private static readonly Color HeaderBackColor = BrandBlue;
@@ -301,25 +306,25 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private float DrawCompanyHeader(Graphics graphics, float left, float y, float width)
         {
-            using var nameFont = new Font("Segoe UI", 16f, FontStyle.Bold);
-            using var detailFont = new Font("Segoe UI", 8.5f);
+            using var nameFont = new Font("Segoe UI", 16f * Scale, FontStyle.Bold);
+            using var detailFont = new Font("Segoe UI", 8.5f * Scale);
             using var brandBrush = new SolidBrush(BrandBlue);
             using var grayBrush = new SolidBrush(Color.Gray);
 
             graphics.DrawString("MMNext POS", nameFont, brandBrush, left, y);
-            graphics.DrawString("Modern Point of Sale System", detailFont, grayBrush, left, y + 8f);
+            graphics.DrawString("Modern Point of Sale System", detailFont, grayBrush, left, y + (8f * Scale));
 
             string printed = $"Printed: {_printedAt:yyyy-MM-dd HH:mm:ss}";
             var printedSize = graphics.MeasureString(printed, detailFont);
-            graphics.DrawString(printed, detailFont, grayBrush, left + width - printedSize.Width, y + 8f);
+            graphics.DrawString(printed, detailFont, grayBrush, left + width - printedSize.Width, y + (8f * Scale));
 
             return y + CompanyHeaderHeightMm;
         }
 
         private float DrawTitleBlock(Graphics graphics, float left, float y, float width)
         {
-            using var titleFont = new Font("Segoe UI", 14f, FontStyle.Bold);
-            using var paramFont = FontHelper.CreateMyanmarFont(9.5f);
+            using var titleFont = new Font("Segoe UI", 14f * Scale, FontStyle.Bold);
+            using var paramFont = FontHelper.CreateMyanmarFont(9.5f * Scale);
             using var titleBrush = new SolidBrush(Color.FromArgb(51, 51, 51));
             using var paramBrush = new SolidBrush(Color.Black);
             using var centerFormat = new StringFormat { Alignment = StringAlignment.Center };
@@ -341,7 +346,7 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private float DrawHeaderRow(Graphics graphics, float left, float y)
         {
-            using var font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            using var font = new Font("Segoe UI", 9f * Scale, FontStyle.Bold);
             using var backBrush = new SolidBrush(HeaderBackColor);
             using var textBrush = new SolidBrush(Color.White);
             using var gridPen = new Pen(Color.White, 0.2f);
@@ -427,7 +432,7 @@ namespace MMNextPOS.WinForms.Reports.Engine
             graphics.DrawLine(rulePen, left, y, left + width, y);
             y += 2f;
 
-            using var font = FontHelper.CreateMyanmarFontBold(9.5f);
+            using var font = FontHelper.CreateMyanmarFontBold(9.5f * Scale);
             using var brush = new SolidBrush(Color.Black);
             foreach (string line in _summaryLines)
             {
@@ -440,7 +445,7 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private void DrawPageFooter(Graphics graphics, float left, float width, int pageIndex)
         {
-            using var font = new Font("Segoe UI", 8f);
+            using var font = new Font("Segoe UI", 8f * Scale);
             using var brush = new SolidBrush(Color.Gray);
             using var centerFormat = new StringFormat { Alignment = StringAlignment.Center };
             float y = PageSetup.PaperHeightMm - PageSetup.MarginMm - FooterHeightMm + 2f;
@@ -449,9 +454,9 @@ namespace MMNextPOS.WinForms.Reports.Engine
                 font, brush, new RectangleF(left, y, width, FooterHeightMm), centerFormat);
         }
 
-        private static Font RowFont(TableRowStyle style) => style == TableRowStyle.Normal
-            ? FontHelper.CreateMyanmarFont(9f)
-            : FontHelper.CreateMyanmarFontBold(9f);
+        private Font RowFont(TableRowStyle style) => style == TableRowStyle.Normal
+            ? FontHelper.CreateMyanmarFont(_template.FontSizePt)
+            : FontHelper.CreateMyanmarFontBold(_template.FontSizePt);
 
         private IReadOnlyList<string> PadCells(IReadOnlyList<string?> cells)
         {

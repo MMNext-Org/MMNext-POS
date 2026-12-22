@@ -9,7 +9,7 @@ namespace MMNextPOS.WinForms.Reports
     /// <summary>
     /// Base class for summary-table reports on the template engine
     /// (see REPORTS-MIGRATION.md). Replaces the XtraReport
-    /// <see cref="BaseReport"/> versions: the concrete report keeps its
+    /// the former XtraReport BaseReport versions: the concrete report keeps its
     /// constructor and PopulateAsync query/aggregation logic, but instead
     /// of building XRTable rows and setting XRLabel text it calls
     /// <see cref="AddRow(string[])"/>, <see cref="AddParameterLine"/> and

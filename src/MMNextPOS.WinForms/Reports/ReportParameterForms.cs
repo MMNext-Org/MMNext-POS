@@ -2,20 +2,21 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraEditors.Repository;
-using MMNextPOS.Application.Services;
 
 namespace MMNextPOS.WinForms.Reports
 {
     /// <summary>
-    /// Base class for report parameter forms.
+    /// Base class for report parameter forms. Native WinForms (formerly
+    /// XtraForm + DevExpress editors); the parameter dictionary contract
+    /// (DateFrom/DateTo/LocationId/IncludeDetails, EntityCode/EntityId)
+    /// is unchanged for ReportsViewerForm.
     /// </summary>
-    public abstract class ReportParameterForm : XtraForm
+    public abstract class ReportParameterForm : Form
     {
         protected Dictionary<string, object> _parameters = new();
         protected bool _isValid = false;
+
+        private readonly Panel _paramPanel;
 
         protected ReportParameterForm(string title)
         {
@@ -30,46 +31,39 @@ namespace MMNextPOS.WinForms.Reports
             ShowInTaskbar = false;
             KeyPreview = true;
 
-            InitializeBaseComponents();
-        }
-
-        protected virtual void InitializeBaseComponents()
-        {
             var mainLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 3,
+                RowCount = 2,
                 Padding = new Padding(20)
             };
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            // Parameter controls will be added by derived classes
-            var paramPanel = new PanelControl
-            {
-                Dock = DockStyle.Fill,
-                BorderStyle = BorderStyles.NoBorder
-            };
-            mainLayout.Controls.Add(paramPanel, 0, 0);
+            _paramPanel = new Panel { Dock = DockStyle.Fill };
+            mainLayout.Controls.Add(_paramPanel, 0, 0);
 
-            // Buttons
-            var buttonPanel = new PanelControl
-            {
-                Dock = DockStyle.Fill,
-                BorderStyle = BorderStyles.NoBorder
-            };
-            var okButton = new SimpleButton
+            var buttonPanel = new Panel { Dock = DockStyle.Fill };
+            var okButton = new Button
             {
                 Text = "Generate",
-                DialogResult = DialogResult.OK,
                 Width = 100,
                 Height = 35,
                 Location = new Point(220, 12)
             };
-            okButton.Click += (s, e) => { if (ValidateParameters()) _isValid = true; else DialogResult = DialogResult.None; };
+            okButton.Click += (s, e) =>
+            {
+                if (ValidateParameters())
+                {
+                    _isValid = true;
+                    DialogResult = DialogResult.OK;
+                    Close();
+                }
+            };
 
-            var cancelButton = new SimpleButton
+            var cancelButton = new Button
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
@@ -83,19 +77,46 @@ namespace MMNextPOS.WinForms.Reports
             mainLayout.Controls.Add(buttonPanel, 0, 1);
 
             Controls.Add(mainLayout);
+            AcceptButton = okButton;
+            CancelButton = cancelButton;
         }
 
-        protected virtual bool ValidateParameters()
-        {
-            return true;
-        }
+        /// <summary>Panel derived forms fill with parameter controls.</summary>
+        protected Panel ParameterPanel => _paramPanel;
 
-        public Dictionary<string, object> GetParameters()
-        {
-            return _parameters;
-        }
+        protected virtual bool ValidateParameters() => true;
+
+        public Dictionary<string, object> GetParameters() => _parameters;
 
         public bool IsValid => _isValid;
+
+        protected static Label CreateLabel(string text) => new()
+        {
+            Text = text,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleRight,
+            Padding = new Padding(0, 0, 10, 0)
+        };
+
+        protected static TableLayoutPanel CreateLayout(int rows)
+        {
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = rows,
+                Padding = new Padding(0)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            for (int i = 0; i < rows - 1; i++)
+            {
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
+            }
+
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            return layout;
+        }
     }
 
     /// <summary>
@@ -103,66 +124,46 @@ namespace MMNextPOS.WinForms.Reports
     /// </summary>
     public class DateRangeParameterForm : ReportParameterForm
     {
-        private DateEdit _dateFromEdit = null!;
-        private DateEdit _dateToEdit = null!;
-        private LookUpEdit _locationEdit = null!;
-        private CheckEdit _includeDetailsCheck = null!;
+        private readonly DateTimePicker _dateFromEdit;
+        private readonly DateTimePicker _dateToEdit;
+        private readonly ComboBox _locationEdit;
+        private readonly CheckBox _includeDetailsCheck;
 
         public DateRangeParameterForm(string title, string reportName) : base(title)
         {
-            InitializeParameters();
-        }
+            var layout = CreateLayout(5);
 
-        private void InitializeParameters()
-        {
-            var paramPanel = Controls.OfType<TableLayoutPanel>().First().Controls.OfType<PanelControl>().First();
-            paramPanel.Controls.Clear();
-
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 5,
-                Padding = new Padding(0)
-            };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 4; i++)
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            // Date From
             layout.Controls.Add(CreateLabel("Date From *:"), 0, 0);
-            _dateFromEdit = new DateEdit
+            _dateFromEdit = new DateTimePicker
             {
                 Dock = DockStyle.Fill,
-                Properties = { AutoHeight = false, CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic }
+                Format = DateTimePickerFormat.Short,
+                Value = DateTime.Today.AddDays(-30)
             };
-            _dateFromEdit.EditValue = DateTime.Today.AddDays(-30);
             layout.Controls.Add(_dateFromEdit, 1, 0);
 
-            // Date To
             layout.Controls.Add(CreateLabel("Date To *:"), 0, 1);
-            _dateToEdit = new DateEdit
+            _dateToEdit = new DateTimePicker
             {
                 Dock = DockStyle.Fill,
-                Properties = { AutoHeight = false, CalendarView = DevExpress.XtraEditors.Repository.CalendarView.Classic }
+                Format = DateTimePickerFormat.Short,
+                Value = DateTime.Today
             };
-            _dateToEdit.EditValue = DateTime.Today;
             layout.Controls.Add(_dateToEdit, 1, 1);
 
-            // Location (optional - will be populated from service)
+            // Location (optional - populated from service by caller)
             layout.Controls.Add(CreateLabel("Location:"), 0, 2);
-            _locationEdit = new LookUpEdit
+            _locationEdit = new ComboBox
             {
                 Dock = DockStyle.Fill,
-                Properties = { TextEditStyle = TextEditStyles.Standard, NullText = "All Locations" }
+                DropDownStyle = ComboBoxStyle.DropDownList
             };
+            _locationEdit.Items.Add("All Locations");
+            _locationEdit.SelectedIndex = 0;
             layout.Controls.Add(_locationEdit, 1, 2);
 
-            // Include Details
             layout.Controls.Add(CreateLabel("Options:"), 0, 3);
-            _includeDetailsCheck = new CheckEdit
+            _includeDetailsCheck = new CheckBox
             {
                 Dock = DockStyle.Fill,
                 Text = "Include detailed breakdown",
@@ -170,44 +171,25 @@ namespace MMNextPOS.WinForms.Reports
             };
             layout.Controls.Add(_includeDetailsCheck, 1, 3);
 
-            paramPanel.Controls.Add(layout);
+            ParameterPanel.Controls.Add(layout);
         }
 
         protected override bool ValidateParameters()
         {
-            if (_dateFromEdit.EditValue == null || _dateToEdit.EditValue == null)
-            {
-                XtraMessageBox.Show(this, "Please select both From and To dates.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return false;
-            }
-
-            var fromDate = _dateFromEdit.DateTime;
-            var toDate = _dateToEdit.DateTime;
+            var fromDate = _dateFromEdit.Value.Date;
+            var toDate = _dateToEdit.Value.Date;
 
             if (fromDate > toDate)
             {
-                XtraMessageBox.Show(this, "From date cannot be after To date.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "From date cannot be after To date.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
 
             _parameters["DateFrom"] = fromDate;
             _parameters["DateTo"] = toDate;
-            _parameters["LocationId"] = _locationEdit.EditValue ?? 0;
+            _parameters["LocationId"] = _locationEdit.SelectedValue ?? 0;
             _parameters["IncludeDetails"] = _includeDetailsCheck.Checked;
-
             return true;
-        }
-
-        private LabelControl CreateLabel(string text)
-        {
-            return new LabelControl
-            {
-                Text = text,
-                Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
-                Padding = new Padding(0, 0, 10, 0)
-            };
         }
     }
 
@@ -216,107 +198,81 @@ namespace MMNextPOS.WinForms.Reports
     /// </summary>
     public class EntityParameterForm : ReportParameterForm
     {
-        private LookUpEdit _entityLookup = null!;
-        private TextEdit _entityCodeEdit = null!;
-        private RadioGroup _selectionMode = null!;
+        private readonly ComboBox _entityLookup;
+        private readonly TextBox _entityCodeEdit;
+        private readonly RadioButton _byCodeRadio;
+        private readonly RadioButton _byLookupRadio;
 
         public EntityParameterForm(string title, string entityLabel) : base(title)
         {
-            InitializeParameters(entityLabel);
-        }
+            var layout = CreateLayout(4);
 
-        private void InitializeParameters(string entityLabel)
-        {
-            var paramPanel = Controls.OfType<TableLayoutPanel>().First().Controls.OfType<PanelControl>().First();
-            paramPanel.Controls.Clear();
-
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 4,
-                Padding = new Padding(0)
-            };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 3; i++)
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            // Selection Mode
             layout.Controls.Add(CreateLabel("Select by:"), 0, 0);
-            _selectionMode = new RadioGroup
-            {
-                Dock = DockStyle.Fill,
-                Properties = { Items = { new RadioGroupItem("Code", "By Code/Number"), new RadioGroupItem("Lookup", "Select from List") }, Columns = 2 }
-            };
-            _selectionMode.SelectedIndex = 0;
-            _selectionMode.SelectedIndexChanged += (s, e) => UpdateVisibility();
-            layout.Controls.Add(_selectionMode, 1, 0);
+            var modePanel = new FlowLayoutPanel { Dock = DockStyle.Fill };
+            _byCodeRadio = new RadioButton { Text = "By Code/Number", Checked = true, AutoSize = true };
+            _byLookupRadio = new RadioButton { Text = "Select from List", AutoSize = true };
+            _byCodeRadio.CheckedChanged += (s, e) => UpdateVisibility();
+            modePanel.Controls.Add(_byCodeRadio);
+            modePanel.Controls.Add(_byLookupRadio);
+            layout.Controls.Add(modePanel, 1, 0);
 
-            // Code/Number Input
             layout.Controls.Add(CreateLabel($"{entityLabel} Code:"), 0, 1);
-            _entityCodeEdit = new TextEdit
-            {
-                Dock = DockStyle.Fill,
-                Properties = { MaxLength = 50 }
-            };
+            _entityCodeEdit = new TextBox { Dock = DockStyle.Fill, MaxLength = 50 };
             layout.Controls.Add(_entityCodeEdit, 1, 1);
 
-            // Lookup (populated from service)
+            // Lookup (populated from service by caller)
             layout.Controls.Add(CreateLabel($"Select {entityLabel}:"), 0, 2);
-            _entityLookup = new LookUpEdit
+            _entityLookup = new ComboBox
             {
                 Dock = DockStyle.Fill,
-                Properties = { TextEditStyle = TextEditStyles.Standard, NullText = $"Select {entityLabel}...", DisplayMember = "DisplayText", ValueMember = "Id" }
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                DisplayMember = "DisplayText",
+                ValueMember = "Id"
             };
             layout.Controls.Add(_entityLookup, 1, 2);
 
-            paramPanel.Controls.Add(layout);
+            ParameterPanel.Controls.Add(layout);
             UpdateVisibility();
         }
 
         private void UpdateVisibility()
         {
-            var isCodeMode = _selectionMode.SelectedIndex == 0;
-            _entityCodeEdit.Visible = isCodeMode;
-            _entityLookup.Visible = !isCodeMode;
+            _entityCodeEdit.Visible = _byCodeRadio.Checked;
+            _entityLookup.Visible = !_byCodeRadio.Checked;
         }
 
         protected override bool ValidateParameters()
         {
-            if (_selectionMode.SelectedIndex == 0)
+            if (_byCodeRadio.Checked)
             {
                 if (string.IsNullOrWhiteSpace(_entityCodeEdit.Text))
                 {
-                    XtraMessageBox.Show(this, "Please enter a code/number.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, "Please enter a code/number.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 }
-                _parameters["EntityCode"] = _entityCodeEdit.Text.Trim();
+
+                string code = _entityCodeEdit.Text.Trim();
+                _parameters["EntityCode"] = code;
+                // ReportsViewerForm populates by EntityId; a numeric code
+                // is the id, so supply both (the XtraForm version only set
+                // EntityCode and the viewer then failed on EntityId).
+                if (int.TryParse(code, out int entityId))
+                {
+                    _parameters["EntityId"] = entityId;
+                }
             }
             else
             {
-                if (_entityLookup.EditValue == null)
+                if (_entityLookup.SelectedValue == null)
                 {
-                    XtraMessageBox.Show(this, "Please select an entity.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, "Please select an entity.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 }
-                _parameters["EntityId"] = Convert.ToInt32(_entityLookup.EditValue);
+
+                _parameters["EntityId"] = Convert.ToInt32(_entityLookup.SelectedValue);
             }
 
             return true;
-        }
-
-        private LabelControl CreateLabel(string text)
-        {
-            return new LabelControl
-            {
-                Text = text,
-                Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
-                Padding = new Padding(0, 0, 10, 0)
-            };
         }
     }
 }
