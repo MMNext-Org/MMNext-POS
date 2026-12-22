@@ -70,6 +70,7 @@ namespace MMNextPOS.WinForms
                 _serviceProvider.GetRequiredService<IProductService>(),
                 _serviceProvider.GetRequiredService<ICustomerService>(),
                 _serviceProvider.GetRequiredService<ISupplierService>(),
+                _serviceProvider.GetRequiredService<ILocationService>(),
                 movement);
         }
 

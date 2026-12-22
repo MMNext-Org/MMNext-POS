@@ -364,17 +364,11 @@ namespace MMNextPOS.WinForms
         {
             await RunAsync(async ct =>
             {
+                // Ageing report runs on the template engine; preview is
+                // the native print-preview dialog (REPORTS-MIGRATION.md).
                 var report = new CustomerAgeingReport(_outstandingService, _customerService);
-                try
-                {
-                    await report.PopulateAsync(DateTime.Now, ct);
-                    using var tool = new ReportPrintTool(report);
-                    tool.ShowPreviewDialog();
-                }
-                finally
-                {
-                    report.Dispose();
-                }
+                await report.PopulateAsync(DateTime.Now, ct);
+                report.ShowPreview(this);
             });
         }
     }

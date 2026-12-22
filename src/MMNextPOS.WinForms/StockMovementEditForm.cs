@@ -17,6 +17,7 @@ namespace MMNextPOS.WinForms
         private readonly IProductService? _productService;
         private readonly ICustomerService? _customerService;
         private readonly ISupplierService? _supplierService;
+        private readonly ILocationService? _locationService;
 
         // UI Controls
         private NativeLookUpEdit _productLookup = null!;
@@ -46,11 +47,23 @@ namespace MMNextPOS.WinForms
             ICustomerService? customerService,
             ISupplierService? supplierService,
             StockMovement movement)
+            : this(inventoryService, productService, customerService, supplierService, null, movement)
+        {
+        }
+
+        public StockMovementEditForm(
+            IInventoryService? inventoryService,
+            IProductService? productService,
+            ICustomerService? customerService,
+            ISupplierService? supplierService,
+            ILocationService? locationService,
+            StockMovement movement)
         {
             _inventoryService = inventoryService;
             _productService = productService;
             _customerService = customerService;
             _supplierService = supplierService;
+            _locationService = locationService;
             _movement = movement ?? new StockMovement();
             _isNew = _movement.Id == 0;
 
@@ -61,7 +74,7 @@ namespace MMNextPOS.WinForms
         private void InitializeComponent()
         {
             this.Text = _isNew ? "New Stock Movement" : "Edit Stock Movement";
-            this.Size = new Size(700, 550);
+            this.Size = new Size(700, 640);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = false;
@@ -73,24 +86,20 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 14,
+                RowCount = 15,
                 Padding = new Padding(20)
             };
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            for (int i = 0; i < 13; i++)
+            for (int i = 0; i < 12; i++)
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 90));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            // Product / movement date editors are used by LoadEntityData,
-            // ValidateForm and SaveMovementAsync but were never created
-            // (the form threw NullReferenceException on open). They have no
-            // layout row and no lookup in this form ever gets a data
-            // source, so instantiate them off-layout to preserve the
-            // existing UI/validation instead of redesigning the form here.
             _productLookup = new NativeLookUpEdit
             {
+                Dock = DockStyle.Fill,
                 Properties =
                 {
                     DisplayMember = "Name",
@@ -102,8 +111,12 @@ namespace MMNextPOS.WinForms
                     SearchMode = NativeSearchMode.AutoFilter
                 }
             };
-            _productLookup.EditValueChanged += (s, e) => ValidateForm();
-            _movementDateEdit = new NativeDateEdit();
+            _productLookup.EditValueChanged += (s, e) =>
+            {
+                ValidateForm();
+                UpdateAvailableStock();
+            };
+            _movementDateEdit = new NativeDateEdit { Dock = DockStyle.Fill };
 
             // Movement No
             mainLayout.Controls.Add(CreateLabel("Movement # *:"), 0, 0);
@@ -123,10 +136,19 @@ namespace MMNextPOS.WinForms
             };
             _movementTypeCombo.Properties.Items.AddRange(new[] { "Issue", "Receive", "Adjust", "Damaged", "Lost" });
             _movementTypeCombo.SelectedIndex = 0;
+            _movementTypeCombo.EditValueChanged += (s, e) => OnMovementTypeChanged();
             mainLayout.Controls.Add(_movementTypeCombo, 1, 1);
 
+            // Product
+            mainLayout.Controls.Add(CreateLabel("Product *:"), 0, 2);
+            mainLayout.Controls.Add(_productLookup, 1, 2);
+
+            // Movement date
+            mainLayout.Controls.Add(CreateLabel("Date *:"), 0, 3);
+            mainLayout.Controls.Add(_movementDateEdit, 1, 3);
+
             // Location
-            mainLayout.Controls.Add(CreateLabel("Location *:"), 0, 2);
+            mainLayout.Controls.Add(CreateLabel("Location:"), 0, 4);
             _locationLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
@@ -142,36 +164,36 @@ namespace MMNextPOS.WinForms
                 }
             };
             _locationLookup.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_locationLookup, 1, 3);
+            mainLayout.Controls.Add(_locationLookup, 1, 4);
 
             // Quantity
-            mainLayout.Controls.Add(CreateLabel("Quantity *:"), 0, 4);
+            mainLayout.Controls.Add(CreateLabel("Quantity *:"), 0, 5);
             _quantityEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 999999, IsFloatValue = true, Increment = 1m }
             };
             _quantityEdit.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_quantityEdit, 1, 4);
+            mainLayout.Controls.Add(_quantityEdit, 1, 5);
 
             // Available Stock (read-only)
-            mainLayout.Controls.Add(CreateLabel("Available Stock:"), 0, 5);
+            mainLayout.Controls.Add(CreateLabel("Available Stock:"), 0, 6);
             _availableStockLabel = new NativeLabel
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Appearance = { ForeColor = Color.DarkGreen, Font = new Font("Segoe UI", 10, FontStyle.Bold) }
             };
-            mainLayout.Controls.Add(_availableStockLabel, 1, 5);
+            mainLayout.Controls.Add(_availableStockLabel, 1, 6);
 
             // Reason
-            mainLayout.Controls.Add(CreateLabel("Reason *:"), 0, 6);
+            mainLayout.Controls.Add(CreateLabel("Reason *:"), 0, 7);
             _reasonEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             _reasonEdit.EditValueChanged += (s, e) => ValidateForm();
-            mainLayout.Controls.Add(_reasonEdit, 1, 6);
+            mainLayout.Controls.Add(_reasonEdit, 1, 7);
 
             // Supplier (for Issue/Damaged/Lost movements)
-            mainLayout.Controls.Add(CreateLabel("Supplier:"), 0, 7);
+            mainLayout.Controls.Add(CreateLabel("Supplier:"), 0, 8);
             _supplierLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
@@ -186,10 +208,10 @@ namespace MMNextPOS.WinForms
                     SearchMode = NativeSearchMode.AutoFilter
                 }
             };
-            mainLayout.Controls.Add(_supplierLookup, 1, 7);
+            mainLayout.Controls.Add(_supplierLookup, 1, 8);
 
             // Customer (for Issue movements)
-            mainLayout.Controls.Add(CreateLabel("Customer:"), 0, 8);
+            mainLayout.Controls.Add(CreateLabel("Customer:"), 0, 9);
             _customerLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
@@ -204,20 +226,20 @@ namespace MMNextPOS.WinForms
                     SearchMode = NativeSearchMode.AutoFilter
                 }
             };
-            mainLayout.Controls.Add(_customerLookup, 1, 8);
+            mainLayout.Controls.Add(_customerLookup, 1, 9);
 
             // Status
-            mainLayout.Controls.Add(CreateLabel("Status *:"), 0, 9);
+            mainLayout.Controls.Add(CreateLabel("Status *:"), 0, 10);
             _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
-            mainLayout.Controls.Add(_isActiveCheck, 1, 9);
+            mainLayout.Controls.Add(_isActiveCheck, 1, 10);
 
             // Notes
-            mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 10);
+            mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 11);
             _notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
-            mainLayout.Controls.Add(_notesEdit, 1, 10);
+            mainLayout.Controls.Add(_notesEdit, 1, 11);
 
             // Detail lines grid (never bound to data in this form)
-            mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 11);
+            mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 12);
             var detailGrid = NativeGridHelper.CreateListGrid();
             detailGrid.Columns.AddRange(
                 NativeGridHelper.TextColumn("ProductName", "Product", 150),
@@ -227,7 +249,7 @@ namespace MMNextPOS.WinForms
                 NativeGridHelper.TextColumn("AvailableStock", "Stock", 100),
                 NativeGridHelper.TextColumn("Actions", "", 80));
             NativeGridHelper.FinalizeColumns<StockMovementDetailViewModel>(detailGrid);
-            mainLayout.Controls.Add(detailGrid, 1, 11);
+            mainLayout.Controls.Add(detailGrid, 1, 12);
 
             // Buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
@@ -235,10 +257,59 @@ namespace MMNextPOS.WinForms
             _okButton.Click += async (s, e) => { if (ValidateForm()) await SaveMovementAsync(); };
             _cancelButton = new Button { Text = "Cancel", Dock = DockStyle.Left, Width = 100 };
             _cancelButton.Click += (s, e) => DialogResult = DialogResult.Cancel;
-            mainLayout.Controls.Add(_okButton, 1, 13);
-            mainLayout.Controls.Add(_cancelButton, 0, 13);
+            mainLayout.Controls.Add(_okButton, 1, 14);
+            mainLayout.Controls.Add(_cancelButton, 0, 14);
 
             ContentPanel.Controls.Add(mainLayout);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _ = RunAsync(LoadLookupsAsync);
+        }
+
+        /// <summary>
+        /// Loads product/location/supplier/customer lookup data, then
+        /// re-applies the movement's selected values (lookups cannot show
+        /// a selection before their data source exists).
+        /// </summary>
+        private async Task LoadLookupsAsync(CancellationToken cancellationToken)
+        {
+            if (_productService != null)
+            {
+                var products = await _productService.GetAllAsync(cancellationToken);
+                _productLookup.Properties.DataSource = products
+                    .Where(p => p.IsActive && !p.IsDeleted)
+                    .OrderBy(p => p.Name)
+                    .ToList();
+            }
+
+            if (_locationService != null)
+            {
+                var locations = await _locationService.GetAllAsync(cancellationToken);
+                _locationLookup.Properties.DataSource = locations.OrderBy(l => l.Name).ToList();
+            }
+
+            if (_supplierService != null)
+            {
+                var suppliers = await _supplierService.GetAllAsync(cancellationToken);
+                _supplierLookup.Properties.DataSource = suppliers.OrderBy(x => x.Name).ToList();
+            }
+
+            if (_customerService != null)
+            {
+                var customers = await _customerService.GetAllAsync(cancellationToken);
+                _customerLookup.Properties.DataSource = customers.OrderBy(x => x.Name).ToList();
+            }
+
+            _productLookup.EditValue = _movement.ProductId;
+            _locationLookup.EditValue = _movement.LocationId;
+            _supplierLookup.EditValue = _movement.SupplierId;
+            _customerLookup.EditValue = _movement.CustomerId;
+            OnMovementTypeChanged();
+            UpdateAvailableStock();
+            ValidateForm();
         }
 
         private async Task UpdateAvailableStockAsync()
@@ -300,11 +371,15 @@ namespace MMNextPOS.WinForms
                 movement.MovementType = _movementTypeCombo.Text;
                 movement.MovementDate = _movementDateEdit.DateTime;
                 movement.LocationId = (int?)_locationLookup.EditValue;
+                movement.ProductId = (int?)_productLookup.EditValue;
+                movement.SupplierId = (int?)_supplierLookup.EditValue;
+                movement.CustomerId = (int?)_customerLookup.EditValue;
                 movement.Reason = _reasonEdit.Text;
                 movement.IsActive = _isActiveCheck.Checked;
                 movement.Notes = _notesEdit.Text;
 
-                // Update detail lines
+                // Detail lines: use the grid lines when present, otherwise
+                // the single product + quantity entered on this form.
                 var details = _detailLines.Select(l => new StockMovementDetail
                 {
                     ProductId = l.ProductId,
@@ -312,6 +387,17 @@ namespace MMNextPOS.WinForms
                     UnitCost = l.UnitPrice,
                     LineTotal = l.LineTotal
                 }).ToList();
+                if (details.Count == 0 && movement.ProductId.HasValue)
+                {
+                    int quantity = (int)_quantityEdit.Value;
+                    details.Add(new StockMovementDetail
+                    {
+                        ProductId = movement.ProductId.Value,
+                        Quantity = quantity,
+                        UnitCost = 0m,
+                        LineTotal = 0m
+                    });
+                }
 
                 // Update stock movement
                 await _inventoryService!.AddStockMovementAsync(_movement, details, CancellationToken.None);
@@ -355,6 +441,10 @@ namespace MMNextPOS.WinForms
             _movementTypeCombo.Text = movement.MovementType;
             _movementDateEdit.EditValue = movement.MovementDate;
             _locationLookup.EditValue = movement.LocationId;
+            _productLookup.EditValue = movement.ProductId;
+            _supplierLookup.EditValue = movement.SupplierId;
+            _customerLookup.EditValue = movement.CustomerId;
+            _reasonEdit.Text = movement.Reason ?? string.Empty;
             _isActiveCheck.Checked = movement.IsActive;
             _notesEdit.Text = movement.Notes ?? string.Empty;
             ValidateForm();

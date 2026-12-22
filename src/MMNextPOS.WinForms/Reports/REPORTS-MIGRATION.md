@@ -180,3 +180,31 @@ scaffold တွေမို့ subagent တွေ အပြိုင် ခိ�
 voucher/slip → ageing/statement → invoice/receipt နောက်ဆုံး။
 NewSale/LiveSale နဲ့ ဆိုင်တဲ့ report (LiveSaleSlip/Voucher) တွေကို
 manual test လုပ်နိုင်မှ ထိပါ။
+
+## 6. ဒုတိယအဆင့် ပြီးစီးမှု — Summary tables (2026-12-22)
+
+- Engine တိုး: `Reports/Engine/TableReport.cs` (`TableTemplate`,
+  `TableColumn` width-weight/alignment, `TableRow` style
+  Normal/Section/Subtotal/Total, `TableReportDocument` — A4
+  portrait/landscape (column ၈+ ဆို landscape), header row page တိုင်း ထပ်,
+  cell wrap, totals row + summary lines, page-number footer, CSV export
+  UTF-8 BOM နဲ့) + `Reports/TableReportBase.cs` (BaseReport ရဲ့ service
+  field/Format helper signature တွေ ထိန်းထားလို့ PopulateAsync query
+  logic မပြောင်းဘဲ `AddRow`/`AddParameterLine`/`AddSummaryLine`/
+  `SetTotalsRow` ပြောင်းရုံ)။
+- **Summary/detail/ageing/statement report ၉၆ ခု** ပြောင်းပြီး
+  (scripted transform + build review; query/aggregation logic အတိအကျ
+  ထိန်းထား)။ `Generate*Async` byte contract က ExportToPdf အစား CSV
+  byte ပြန်ပေးတယ်; PDF က print dialog က "Microsoft Print to PDF" နဲ့
+  ရတယ်။ OutstandingReport မှာ Customer/Supplier section row ထည့်တယ်။
+- Viewer ချိတ်ဆက်မှု: ReportsViewerForm မှာ summary-table report တွေ
+  native print-preview, OutstandingListPage ageing report native preview။
+  SaleReceipt က XtraReport အတိုင်း ကျန်သေးတယ်။
+- Test: `TableReportEngineTests` (pagination/CSV/bitmap)။
+- DevExpress file စုစုပေါင်း 177 → **81**; Reports ထဲမှာ 120 → **24**
+  (voucher/slip ၁၈ + invoice/receipt ၃ + BaseReport +
+  ReportParameterForms + ReportMenuInitializer + StarReorder)။
+- ကျန်အဆင့်: VoucherTemplate (A4/A5/thermal slip ၁၈ + invoice/receipt ၃,
+  LiveSale/NewSale ဆိုင်တာတွေ manual test နဲ့), StarReorder (Populate
+  မရှိတဲ့ scaffold), empty placeholder ၁၀ ခု ဆုံးဖြတ်, BaseReport/
+  ReportParameterForms ဖယ်။

@@ -86,13 +86,15 @@ namespace MMNextPOS.WinForms
             // BARCODE_LABELS is not in this map: barcode labels run on the
             // template engine (Reports/REPORTS-MIGRATION.md) and preview via
             // the native print-preview dialog, handled in
-            // LoadSelectedReportAsync.
+            // LoadSelectedReportAsync. Summary-table reports in this map
+            // (all except SALE_RECEIPT) are TableReportBase and also
+            // preview natively.
         };
 
         private record ReportTypeInfo(
             Type ReportType,
             Type[] RequiredServices,
-            Func<XtraReport, Dictionary<string, object>, CancellationToken, Task> PopulateFunc);
+            Func<object, Dictionary<string, object>, CancellationToken, Task> PopulateFunc);
 
         public ReportsViewerForm(IReportService reportService, IServiceProvider serviceProvider)
         {
@@ -290,9 +292,17 @@ namespace MMNextPOS.WinForms
                         _currentReportBytes = reportBytes;
                         _currentReport = CreateFallbackReport(item.Menu.Name, parameters);
                     }
+                    else if (report is TableReportBase tableReport)
+                    {
+                        // Summary-table reports run on the template engine
+                        // and preview natively (REPORTS-MIGRATION.md).
+                        tableReport.ShowPreview(this);
+                        SetStatus("Ready");
+                        return;
+                    }
                     else
                     {
-                        _currentReport = report;
+                        _currentReport = (XtraReport)report;
                         // Generate PDF bytes for export
                         using var stream = new MemoryStream();
                         _currentReport.ExportToPdf(stream);
@@ -348,7 +358,7 @@ namespace MMNextPOS.WinForms
         /// <summary>
         /// Creates and populates the actual report class based on the report code.
         /// </summary>
-        private async Task<XtraReport?> CreateAndPopulateReportAsync(string reportCode, Dictionary<string, object> parameters, CancellationToken ct)
+        private async Task<object?> CreateAndPopulateReportAsync(string reportCode, Dictionary<string, object> parameters, CancellationToken ct)
         {
             if (!ReportTypeMap.TryGetValue(reportCode, out var reportInfo))
             {
@@ -363,7 +373,7 @@ namespace MMNextPOS.WinForms
                     .ToArray();
 
                 // Create report instance via reflection
-                var report = (XtraReport)Activator.CreateInstance(reportInfo.ReportType, services)!;
+                var report = Activator.CreateInstance(reportInfo.ReportType, services)!;
 
                 // Populate the report with data
                 await reportInfo.PopulateFunc(report, parameters, ct);
