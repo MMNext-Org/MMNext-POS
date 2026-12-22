@@ -39,6 +39,7 @@ namespace MMNextPOS.WinForms
             {
                 var healthCheckCts = new CancellationTokenSource();
                 Task? healthCheckTask = null;
+                SyncBackgroundLoop? syncLoop = null;
 
                 try
                 {
@@ -197,6 +198,26 @@ namespace MMNextPOS.WinForms
 
                     await ReportMenuInitializer.InitializeAsync(serviceProvider);
 
+                    // Background cloud-sync loop: drains the offline outbox
+                    // when a Sync endpoint is configured, idles otherwise.
+                    // Each tick resolves the scoped worker in a fresh scope.
+                    var syncOptions = serviceProvider
+                        .GetRequiredService<Microsoft.Extensions.Options.IOptions<SyncOptions>>().Value;
+                    syncLoop = new SyncBackgroundLoop(
+                        async ct =>
+                        {
+                            using var scope = serviceProvider.CreateScope();
+                            var worker = scope.ServiceProvider
+                                .GetRequiredService<ISyncWorkerService>();
+                            return await worker.RunOnceAsync(ct);
+                        },
+                        TimeSpan.FromSeconds(Math.Max(5, syncOptions.PollIntervalSeconds)),
+                        ex => Log.Warning(ex, "Sync loop tick failed; will retry next interval"));
+                    syncLoop.Start();
+                    Log.Information(syncOptions.IsConfigured
+                        ? "Cloud sync loop started (endpoint configured)."
+                        : "Cloud sync loop idle (no Sync endpoint configured); outbox queues locally.");
+
                     // Initialise WinForms application styles (required before any form is shown).
                     System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
                     System.Windows.Forms.Application.EnableVisualStyles();
@@ -236,6 +257,11 @@ namespace MMNextPOS.WinForms
                 }
                 finally
                 {
+                    if (syncLoop != null)
+                    {
+                        try { syncLoop.StopAsync().Wait(TimeSpan.FromSeconds(5)); }
+                        catch { /* shutdown best-effort */ }
+                    }
                     healthCheckCts.Cancel();
                     // Wait() rethrows TaskCanceledException when the listener task is cancelled
                     // mid-flight - that is the normal shutdown path, so swallow it explicitly.

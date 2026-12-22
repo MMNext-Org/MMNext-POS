@@ -17,6 +17,7 @@ namespace MMNextPOS.WinForms
     public class SuperAdminForm : AsyncFormBase
     {
         private readonly ISuperAdminService _service;
+        private readonly ITenantProvisioningService _provisioning;
 
         private TabControl _tabs = null!;
 
@@ -32,18 +33,32 @@ namespace MMNextPOS.WinForms
         private NativeButton _runAuditButton = null!;
         private DataGridView _auditGrid = null!;
 
+        // Tenants / billing tab
+        private DataGridView _tenantGrid = null!;
+        private NativeTextEdit _tenantCodeEdit = null!;
+        private NativeTextEdit _tenantNameEdit = null!;
+        private NativeTextEdit _tenantAdminEdit = null!;
+        private NativeTextEdit _tenantPasswordEdit = null!;
+        private NativeTextEdit _tenantEmailEdit = null!;
+        private NativeTextEdit _tenantPhoneEdit = null!;
+        private NativeTextEdit _tenantCityEdit = null!;
+        private NativeTextEdit _activationCodeEdit = null!;
+        private NativeLabel _tenantStatusLabel = null!;
+
         // Maintenance tab
         private NativeButton _clearCacheButton = null!;
         private NativeButton _rebuildIndexesButton = null!;
         private NativeButton _vacuumButton = null!;
         private NativeLabel _maintenanceStatusLabel = null!;
 
-        public SuperAdminForm(ISuperAdminService service)
+        public SuperAdminForm(ISuperAdminService service, ITenantProvisioningService provisioning)
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
+            _provisioning = provisioning ?? throw new ArgumentNullException(nameof(provisioning));
 
             InitializeComponent();
             _ = LoadLogsAsync();
+            _ = LoadTenantsAsync();
         }
 
         private void InitializeComponent()
@@ -57,6 +72,7 @@ namespace MMNextPOS.WinForms
 
             _tabs.TabPages.Add(BuildLogTab());
             _tabs.TabPages.Add(BuildAuditTab());
+            _tabs.TabPages.Add(BuildTenantsTab());
             _tabs.TabPages.Add(BuildMaintenanceTab());
 
             Controls.Add(_tabs);
@@ -145,6 +161,198 @@ namespace MMNextPOS.WinForms
             page.Controls.Add(_auditGrid);
             page.Controls.Add(toolbar);
             return page;
+        }
+
+
+        /// <summary>
+        /// Billing/provisioning foundation: tenant list, provision a new
+        /// tenant (seed data + admin + one-time activation code), and
+        /// re-issue an activation code for an existing tenant. The plain
+        /// activation code is shown once here; only its hash is stored.
+        /// </summary>
+        private TabPage BuildTenantsTab()
+        {
+            var page = new TabPage("Tenants / Billing");
+
+            var split = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Orientation = Orientation.Horizontal,
+                SplitterDistance = 300
+            };
+
+            _tenantGrid = NativeGridHelper.CreateListGrid();
+            _tenantGrid.Columns.AddRange(new DataGridViewColumn[]
+            {
+                NativeGridHelper.TextColumn("Id", "Tenant ID", 80),
+                NativeGridHelper.TextColumn("Code", "Code", 120),
+                NativeGridHelper.TextColumn("Name", "Shop Name", 220),
+                NativeGridHelper.TextColumn("City", "City", 120),
+                NativeGridHelper.TextColumn("Phone", "Phone", 140),
+                NativeGridHelper.TextColumn("Email", "Email", 200),
+                NativeGridHelper.TextColumn("IsActive", "Active", 70)
+            });
+            NativeGridHelper.FinalizeColumns<Company>(_tenantGrid);
+            split.Panel1.Controls.Add(_tenantGrid);
+
+            var form = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 4,
+                Padding = new Padding(16),
+                AutoScroll = true
+            };
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+            form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+
+            NativeTextEdit AddField(int row, int col, string label, bool password = false)
+            {
+                form.Controls.Add(new NativeLabel { Text = label, Dock = DockStyle.Fill }, col, row);
+                var edit = new NativeTextEdit { Dock = DockStyle.Fill, Height = 28 };
+                if (password)
+                    edit.UseSystemPasswordChar = true;
+                form.Controls.Add(edit, col + 1, row);
+                form.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+                return edit;
+            }
+
+            _tenantCodeEdit = AddField(0, 0, "Company Code:");
+            _tenantNameEdit = AddField(0, 2, "Shop Name:");
+            _tenantAdminEdit = AddField(1, 0, "Admin Username:");
+            _tenantPasswordEdit = AddField(1, 2, "Admin Password:", password: true);
+            _tenantEmailEdit = AddField(2, 0, "Admin Email:");
+            _tenantPhoneEdit = AddField(2, 2, "Phone:");
+            _tenantCityEdit = AddField(3, 0, "City:");
+
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, Height = 40 };
+            var provisionButton = new NativeButton { Text = "Provision Tenant", Width = 150, Height = 32 };
+            provisionButton.Click += async (s, e) => await ProvisionTenantAsync();
+            var reissueButton = new NativeButton { Text = "Re-issue Activation Code", Width = 200, Height = 32 };
+            reissueButton.Click += async (s, e) => await ReissueActivationCodeAsync();
+            var refreshButton = new NativeButton { Text = "Refresh List", Width = 120, Height = 32 };
+            refreshButton.Click += async (s, e) => await LoadTenantsAsync();
+            buttons.Controls.AddRange(new Control[] { provisionButton, reissueButton, refreshButton });
+            form.Controls.Add(buttons, 0, 4);
+            form.SetColumnSpan(buttons, 4);
+            form.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+
+            form.Controls.Add(new NativeLabel { Text = "Activation Code:", Dock = DockStyle.Fill }, 0, 5);
+            _activationCodeEdit = new NativeTextEdit
+            {
+                Dock = DockStyle.Fill,
+                Height = 28,
+                ReadOnly = true
+            };
+            form.Controls.Add(_activationCodeEdit, 1, 5);
+            form.SetColumnSpan(_activationCodeEdit, 2);
+            var copyButton = new NativeButton { Text = "Copy", Width = 90, Height = 32 };
+            copyButton.Click += (s, e) =>
+            {
+                if (!string.IsNullOrWhiteSpace(_activationCodeEdit.Text))
+                    Clipboard.SetText(_activationCodeEdit.Text);
+            };
+            form.Controls.Add(copyButton, 3, 5);
+            form.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+
+            _tenantStatusLabel = new NativeLabel
+            {
+                Text = "Activation code is shown once - copy it before leaving this page.",
+                Dock = DockStyle.Fill,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            form.Controls.Add(_tenantStatusLabel, 0, 6);
+            form.SetColumnSpan(_tenantStatusLabel, 4);
+
+            split.Panel2.Controls.Add(form);
+            page.Controls.Add(split);
+            return page;
+        }
+
+        private async Task LoadTenantsAsync()
+        {
+            try
+            {
+                var tenants = await _provisioning.ListTenantsAsync(CancellationToken);
+                _tenantGrid.DataSource = new SortableBindingList<Company>(tenants);
+                NativeGridHelper.BestFitColumns(_tenantGrid);
+            }
+            catch (Exception ex)
+            {
+                _tenantStatusLabel.Text = $"Failed to load tenants: {ex.Message}";
+            }
+        }
+
+        private async Task ProvisionTenantAsync()
+        {
+            if (string.IsNullOrWhiteSpace(_tenantCodeEdit.Text) ||
+                string.IsNullOrWhiteSpace(_tenantNameEdit.Text) ||
+                string.IsNullOrWhiteSpace(_tenantAdminEdit.Text) ||
+                string.IsNullOrWhiteSpace(_tenantPasswordEdit.Text))
+            {
+                ShowError("Company code, shop name, admin username and password are required.");
+                return;
+            }
+            if (!ShowConfirm($"Provision tenant '{_tenantCodeEdit.Text.Trim().ToUpperInvariant()}'?"))
+                return;
+
+            SetWaitCursor(true);
+            try
+            {
+                var result = await _provisioning.ProvisionAsync(new TenantProvisioningRequest(
+                    _tenantCodeEdit.Text.Trim(),
+                    _tenantNameEdit.Text.Trim(),
+                    _tenantAdminEdit.Text.Trim(),
+                    _tenantPasswordEdit.Text,
+                    string.IsNullOrWhiteSpace(_tenantEmailEdit.Text) ? null : _tenantEmailEdit.Text.Trim(),
+                    null,
+                    string.IsNullOrWhiteSpace(_tenantPhoneEdit.Text) ? null : _tenantPhoneEdit.Text.Trim(),
+                    string.IsNullOrWhiteSpace(_tenantCityEdit.Text) ? null : _tenantCityEdit.Text.Trim()),
+                    CancellationToken);
+                _activationCodeEdit.Text = result.ActivationCode;
+                _tenantStatusLabel.Text =
+                    $"Tenant {result.CompanyCode} (ID {result.TenantId}) provisioned. " +
+                    $"Activation code expires {result.ActivationCodeExpiresAt:yyyy-MM-dd}. Copy it now - it is shown once.";
+                _tenantPasswordEdit.Text = string.Empty;
+                await LoadTenantsAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Provisioning failed: {ex.Message}");
+            }
+            finally
+            {
+                SetWaitCursor(false);
+            }
+        }
+
+        private async Task ReissueActivationCodeAsync()
+        {
+            if (_tenantGrid.CurrentRow?.DataBoundItem is not Company tenant)
+            {
+                ShowError("Select a tenant in the list first.");
+                return;
+            }
+            if (!ShowConfirm($"Issue a new activation code for tenant '{tenant.Code}'?"))
+                return;
+
+            SetWaitCursor(true);
+            try
+            {
+                var issue = await _provisioning.IssueActivationCodeAsync(tenant.Id, CancellationToken);
+                _activationCodeEdit.Text = issue.ActivationCode;
+                _tenantStatusLabel.Text =
+                    $"New activation code for {tenant.Code} expires {issue.ExpiresAt:yyyy-MM-dd}. Copy it now - it is shown once.";
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Re-issue failed: {ex.Message}");
+            }
+            finally
+            {
+                SetWaitCursor(false);
+            }
         }
 
         private TabPage BuildMaintenanceTab()

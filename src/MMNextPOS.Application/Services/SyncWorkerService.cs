@@ -28,6 +28,9 @@ namespace MMNextPOS.Application.Services
 
         public int BatchSize { get; set; } = 100;
 
+        /// <summary>Background loop poll interval when configured.</summary>
+        public int PollIntervalSeconds { get; set; } = 60;
+
         public bool IsConfigured => !string.IsNullOrWhiteSpace(Endpoint);
     }
 

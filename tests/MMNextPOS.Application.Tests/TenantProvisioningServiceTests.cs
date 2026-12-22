@@ -117,6 +117,33 @@ namespace MMNextPOS.Application.Tests
             Assert.Contains("expired", expired.Message);
         }
 
+        [Fact]
+        public async Task ListTenants_AndIssueActivationCode_ForExistingTenant()
+        {
+            var service = CreateService();
+            var one = await service.ProvisionAsync(
+                new TenantProvisioningRequest("SHOP01", "One", "admin1", "password123"));
+            var two = await service.ProvisionAsync(
+                new TenantProvisioningRequest("SHOP02", "Two", "admin2", "password123"));
+
+            var tenants = await service.ListTenantsAsync();
+            Assert.Equal(2, tenants.Count);
+            Assert.Contains(tenants, t => t.Id == one.TenantId && t.Code == "SHOP01");
+
+            var issue = await service.IssueActivationCodeAsync(two.TenantId);
+            Assert.StartsWith("MMNX-", issue.ActivationCode);
+            Assert.True(issue.ExpiresAt > DateTime.UtcNow.AddDays(29));
+            var stored = _codes.Items.Single(
+                c => c.CodeHash == TenantProvisioningService.HashActivationCode(issue.ActivationCode));
+            Assert.Equal(two.TenantId, stored.TenantId);
+            Assert.Equal("Pending", stored.Status);
+            // Caller context restored after issuing for another tenant.
+            Assert.Equal(TenantConstants.DefaultTenantId, TenantContext.CurrentTenantIdValue);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.IssueActivationCodeAsync(99999));
+        }
+
         private class FakeRepo<T> : IRepository<T> where T : EntityBase
         {
             private int _nextId = 100;
@@ -146,7 +173,11 @@ namespace MMNextPOS.Application.Tests
                 => Task.FromResult(new PagedResult<T> { Items = Items, TotalCount = Items.Count });
         }
 
-        private sealed class FakeCompanyRepo : FakeRepo<Company>, ICompanyRepository { }
+        private sealed class FakeCompanyRepo : FakeRepo<Company>, ICompanyRepository
+        {
+            public Task<IReadOnlyList<Company>> GetAllTenantsAsync(CancellationToken cancellationToken = default)
+                => Task.FromResult<IReadOnlyList<Company>>(Items.ToList());
+        }
         private sealed class FakeCategoryRepo : FakeRepo<Category>, ICategoryRepository { }
         private sealed class FakeUnitRepo : FakeRepo<Unit>, IUnitRepository { }
         private sealed class FakeTaxRepo : FakeRepo<Tax>, ITaxRepository { }

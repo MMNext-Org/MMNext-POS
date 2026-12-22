@@ -146,6 +146,31 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
+        public async Task SlowMoving_MarginCapUsesProductCostPrice()
+        {
+            // Dead stock, thin margin: clearance 25% would sell at 750,
+            // below cost 900 + 5% margin, so the cap limits it to 5.5%.
+            var products = ProductsMock(new[]
+            {
+                new Product
+                {
+                    Id = 10, Name = "ThinMargin", CategoryId = 3, Price = 1000m,
+                    CostPrice = 900m, StockQuantity = 50, IsActive = true
+                }
+            });
+            var tool = new SlowMovingAssistantTool(
+                SalesMock(Array.Empty<Sale>(), new Dictionary<int, IReadOnlyList<SaleDetail>>()).Object,
+                products.Object,
+                new SalePlanService(new DemandForecastService()));
+
+            var rows = await tool.RunAsync(Query(AssistantIntent.SlowMoving));
+
+            var row = Assert.Single(rows);
+            Assert.Contains(row.Figures, f => f.Value == "5.5"); // capped discount %
+            Assert.Contains(row.Figures, f => f.Value == "945"); // promo price
+        }
+
+        [Fact]
         public async Task Outstanding_UsesAgeingWithCustomerNames()
         {
             var outstanding = new Mock<IOutstandingService>();

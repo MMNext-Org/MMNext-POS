@@ -257,7 +257,8 @@ LIMIT @Limit";
                 new { Version = "022", FileName = "022_AddTenantId.sql", Description = "Tenant isolation Phase 1: add TenantId (default tenant 1) to all business tables" },
                 new { Version = "023", FileName = "023_TenantCompositeUnique.sql", Description = "Tenant isolation Phase 2: composite UNIQUE(TenantId, code/name/number), per-tenant sequences" },
                 new { Version = "024", FileName = "024_TenantActivationCodes.sql", Description = "Tenant provisioning: one-time activation codes (SHA-256 hash only)" },
-                new { Version = "025", FileName = "025_SyncOutboxEvents.sql", Description = "Offline sync: append-only outbox event table with sync state tracking" }
+                new { Version = "025", FileName = "025_SyncOutboxEvents.sql", Description = "Offline sync: append-only outbox event table with sync state tracking" },
+                new { Version = "026", FileName = "026_ProductCategoryCost.sql", Description = "Product CategoryId + CostPrice for sale-plan bundle pairing and margin cap" }
             };
 
             foreach (var known in knownMigrations)

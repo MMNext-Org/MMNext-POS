@@ -228,10 +228,11 @@ namespace MMNextPOS.Application.Services
             var daily = AssistantToolData.DailySalesByProduct(history);
             var products = await _products.GetAllAsync(cancellationToken).ConfigureAwait(false);
 
-            // Product has no category/cost columns yet: bundle pairing falls
-            // back to the overall best seller and the margin cap is skipped.
+            // CategoryId drives same-category bundle pairing and CostPrice
+            // drives the margin cap; both are optional per product (null
+            // falls back to overall best seller / uncapped discount).
             var inputs = products.Where(p => p.IsActive).Select(p => new SalePlanInput(
-                p.Id, p.Name, null, p.StockQuantity, p.Price, null,
+                p.Id, p.Name, p.CategoryId, p.StockQuantity, p.Price, p.CostPrice,
                 daily.TryGetValue(p.Id, out var days) ? days : new List<DailySale>()));
 
             return _salePlan.BuildPlan(inputs, query.ToDate)

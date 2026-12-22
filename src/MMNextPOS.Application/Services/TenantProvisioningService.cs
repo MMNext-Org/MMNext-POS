@@ -33,10 +33,25 @@ namespace MMNextPOS.Application.Services
         int? TenantId,
         string Message);
 
+    public sealed record TenantActivationCodeIssue(
+        int TenantId,
+        string ActivationCode,
+        DateTime ExpiresAt);
+
     public interface ITenantProvisioningService
     {
         Task<TenantProvisioningResult> ProvisionAsync(TenantProvisioningRequest request, CancellationToken cancellationToken = default);
         Task<TenantActivationResult> ActivateAsync(string activationCode, string? deviceId = null, CancellationToken cancellationToken = default);
+
+        /// <summary>All tenants for the super-admin billing page (cross-tenant).</summary>
+        Task<IReadOnlyList<Company>> ListTenantsAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Issue a fresh one-time activation code for an existing tenant
+        /// (e.g. the original expired or was lost). Only the hash is stored;
+        /// the plain code is returned once for the super admin to hand over.
+        /// </summary>
+        Task<TenantActivationCodeIssue> IssueActivationCodeAsync(int tenantId, CancellationToken cancellationToken = default);
     }
 
     /// <summary>
@@ -219,6 +234,39 @@ namespace MMNextPOS.Application.Services
 
                 return new TenantProvisioningResult(
                     company.Id, companyCode, admin.Id, location.Id, activationCode, expiresAt);
+            }
+            finally
+            {
+                TenantContext.CurrentTenantIdValue = previousTenantId;
+            }
+        }
+
+        public Task<IReadOnlyList<Company>> ListTenantsAsync(
+            CancellationToken cancellationToken = default)
+            => _companies.GetAllTenantsAsync(cancellationToken);
+
+        public async Task<TenantActivationCodeIssue> IssueActivationCodeAsync(
+            int tenantId, CancellationToken cancellationToken = default)
+        {
+            var tenants = await _companies.GetAllTenantsAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (tenants.All(t => t.Id != tenantId))
+                throw new InvalidOperationException($"Tenant {tenantId} does not exist.");
+
+            var previousTenantId = TenantContext.CurrentTenantIdValue;
+            try
+            {
+                // Stamp the code row with the target tenant, not the caller's.
+                TenantContext.CurrentTenantIdValue = tenantId;
+                var activationCode = GenerateActivationCode();
+                var expiresAt = DateTime.UtcNow.AddDays(ActivationCodeValidDays);
+                await _activationCodes.AddAsync(new TenantActivationCode
+                {
+                    CodeHash = HashActivationCode(activationCode),
+                    Status = "Pending",
+                    ExpiresAt = expiresAt
+                }, cancellationToken).ConfigureAwait(false);
+                return new TenantActivationCodeIssue(tenantId, activationCode, expiresAt);
             }
             finally
             {
