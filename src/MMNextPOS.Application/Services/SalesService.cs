@@ -198,7 +198,7 @@ namespace MMNextPOS.Application.Services
                 }
                 foreach (var d in aggregated)
                 {
-                    var ok = await _productRepo.TryDecrementStockAsync(d.ProductId, d.Quantity, stockLocationId, "Sale", cancellationToken).ConfigureAwait(false);
+                    var ok = await _productRepo.TryDecrementStockAsync(d.ProductId, d.Quantity, 0, "Sale", cancellationToken).ConfigureAwait(false);
                     if (!ok)
                     {
                         var p = await _productRepo.GetByIdAsync(d.ProductId, cancellationToken).ConfigureAwait(false);
@@ -409,14 +409,16 @@ namespace MMNextPOS.Application.Services
         }
 
         /// <summary>
-        /// Combines repeated lines for the same product into one line. The
-        /// last-seen UnitPrice wins, and quantities, discounts, and taxes are summed.
+        /// Combines repeated lines for the same product at the same unit
+        /// price into one line; quantities, discounts, and taxes are summed.
+        /// Lines at different prices stay separate so aggregation can never
+        /// change the money total (QA 2026-12, finding C4).
         /// Throws if any line has a non-positive quantity.
         /// </summary>
         public static IList<SaleDetail> AggregateDuplicateLines(IList<SaleDetail> input)
         {
-            var byProduct = new Dictionary<int, SaleDetail>();
-            var order = new List<int>();
+            var byProduct = new Dictionary<(int ProductId, decimal UnitPrice), SaleDetail>();
+            var order = new List<(int ProductId, decimal UnitPrice)>();
             foreach (var d in input)
             {
                 if (d.Quantity <= 0)
@@ -441,16 +443,16 @@ namespace MMNextPOS.Application.Services
                 {
                     throw new ValidationException($"Line discount amount ({d.DiscountAmount:C2}) cannot exceed line subtotal ({lineSubtotal:C2}).");
                 }
-                if (byProduct.TryGetValue(d.ProductId, out var existing))
+                var key = (d.ProductId, d.UnitPrice);
+                if (byProduct.TryGetValue(key, out var existing))
                 {
                     existing.Quantity += d.Quantity;
-                    existing.UnitPrice = d.UnitPrice;
                     existing.DiscountAmount += d.DiscountAmount;
                     existing.TaxAmount += d.TaxAmount;
                 }
                 else
                 {
-                    byProduct[d.ProductId] = new SaleDetail
+                    byProduct[key] = new SaleDetail
                     {
                         ProductId = d.ProductId,
                         Quantity = d.Quantity,
@@ -458,10 +460,10 @@ namespace MMNextPOS.Application.Services
                         DiscountAmount = d.DiscountAmount,
                         TaxAmount = d.TaxAmount
                     };
-                    order.Add(d.ProductId);
+                    order.Add(key);
                 }
             }
-            return order.Select(pid => byProduct[pid]).ToList();
+            return order.Select(key => byProduct[key]).ToList();
         }
 
         /// <summary>
@@ -507,6 +509,15 @@ namespace MMNextPOS.Application.Services
                     throw new ValidationException($"Cannot return a {sale.Status?.ToLower() ?? "unknown"} sale.");
                 }
 
+                // The refund/credit must go to the customer who bought, never
+                // to a caller-supplied different customer (QA C3).
+                if (returnRequest.CustomerId > 0 && sale.CustomerId > 0
+                    && returnRequest.CustomerId != sale.CustomerId)
+                {
+                    throw new ValidationException(
+                        "Return customer does not match the original sale customer.");
+                }
+
                 // 2) Get the original sale details for validation
                 var saleDetails = await _saleDetailRepo.GetBySaleIdAsync(returnRequest.SaleId, cancellationToken).ConfigureAwait(false);
 
@@ -528,6 +539,12 @@ namespace MMNextPOS.Application.Services
                 // 4) Validate each aggregated line against the original sale.
                 //    The refund price always comes from the original sale line;
                 //    any caller-supplied UnitPrice is ignored.
+                var lineTotalsSum = saleDetails.Sum(d => d.CalculateLineTotal());
+                var effectiveNet = sale.NetAmount > 0m ? sale.NetAmount : sale.TotalAmount;
+                var headerFactor = lineTotalsSum > 0m && effectiveNet > 0m
+                    ? effectiveNet / lineTotalsSum
+                    : 1m;
+
                 var validatedLines = new List<(SaleDetail Original, int Quantity, decimal RefundAmount, string? Reason)>();
                 foreach (var returnLine in aggregatedLines)
                 {
@@ -559,11 +576,13 @@ namespace MMNextPOS.Application.Services
                     }
 
                     // Prorate the original line total (which already includes the
-                    // line discount and tax) by the returned fraction, so a partial
-                    // return refunds exactly its share of what was paid.
+                    // line discount and tax) by the returned fraction, then apply
+                    // the header-level factor (net / sum of line totals) so a
+                    // header discount/tax is shared too: a full return can never
+                    // refund more than the sale net (QA C3).
                     var originalLineTotal = originalDetail.CalculateLineTotal();
                     var refundAmount = Math.Round(
-                        originalLineTotal * returnLine.Quantity / originalDetail.Quantity,
+                        originalLineTotal * returnLine.Quantity / originalDetail.Quantity * headerFactor,
                         2, MidpointRounding.ToEven);
 
                     validatedLines.Add((originalDetail, returnLine.Quantity, refundAmount, returnLine.Reason));
@@ -626,7 +645,7 @@ namespace MMNextPOS.Application.Services
                         productId: originalDetail.ProductId,
                         quantity: quantity,
                         unitCost: originalDetail.UnitPrice,
-                        locationId: null,
+                        locationId: sale.LocationId,
                         createdByUserId: returnRequest.CreatedByUserId,
                         reason: reason ?? returnRequest.Reason ?? "Customer return",
                         cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -639,12 +658,28 @@ namespace MMNextPOS.Application.Services
                 salesReturn.TotalAmount = totalReturnAmount;
                 await _salesReturnRepo.UpdateAsync(salesReturn, cancellationToken).ConfigureAwait(false);
 
+                // 7b) Mark the sale Returned / PartiallyReturned so it can no
+                // longer be voided (double stock restore) and reports stop
+                // counting it as a plain completed sale (QA C1).
+                var returnedByDetail = new Dictionary<int, int>();
+                foreach (var detail in saleDetails)
+                {
+                    var prior = await _salesReturnDetailRepo
+                        .GetBySaleDetailIdAsync(detail.Id, cancellationToken).ConfigureAwait(false);
+                    returnedByDetail[detail.Id] = prior.Sum(r => r.Quantity);
+                }
+                var allReturned = saleDetails.All(d =>
+                    returnedByDetail.TryGetValue(d.Id, out var q) && q >= d.Quantity);
+                sale.Status = allReturned ? "Returned" : "PartiallyReturned";
+                await _saleRepo.UpdateAsync(sale, cancellationToken).ConfigureAwait(false);
+
                 // 8) Update customer outstanding (credit the customer)
-                if (returnRequest.CustomerId > 0 && totalReturnAmount > 0m)
+                var creditCustomerId = sale.CustomerId > 0 ? sale.CustomerId : returnRequest.CustomerId;
+                if (creditCustomerId > 0 && totalReturnAmount > 0m)
                 {
                     var credit = new CustomerOutstanding
                     {
-                        CustomerId = returnRequest.CustomerId,
+                        CustomerId = creditCustomerId,
                         SaleId = returnRequest.SaleId,
                         TransactionDate = DateTime.UtcNow,
                         DebitAmount = 0m,

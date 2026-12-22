@@ -75,15 +75,22 @@ namespace MMNextPOS.Application.Services
                 .Where(s => s > 0m)
                 .OrderBy(s => s)
                 .ToList();
+            // First index of the top quartile: for 4 customers that is
+            // index 3 (only the top spender), not index 2.
             var vipThreshold = spends.Count == 0
                 ? decimal.MaxValue
-                : spends[Math.Min(spends.Count - 1, (int)Math.Ceiling(spends.Count * 0.75) - 1)];
+                : spends[Math.Min(spends.Count - 1, (int)Math.Floor(spends.Count * 0.75))];
+            // Guard against ties: if everyone spends the same, nobody is
+            // a top-quartile spender in any meaningful sense.
+            var medianSpend = spends.Count == 0
+                ? decimal.MaxValue
+                : spends[spends.Count / 2];
 
-            return list.Select(c => Classify(c, today, vipThreshold)).ToList();
+            return list.Select(c => Classify(c, today, vipThreshold, medianSpend)).ToList();
         }
 
         private static CustomerSegmentResult Classify(
-            CustomerSegmentInput input, DateTime today, decimal vipThreshold)
+            CustomerSegmentInput input, DateTime today, decimal vipThreshold, decimal medianSpend)
         {
             var purchases = input.Purchases
                 .Where(p => p.Date.Date <= today)
@@ -111,7 +118,7 @@ namespace MMNextPOS.Application.Services
                     ? "No purchases yet; do not spend loyalty budget until first sale."
                     : $"Last bought {daysSinceLast} days ago; treat as lost unless a win-back offer is cheap.";
             }
-            else if (total >= vipThreshold && daysSinceLast <= VipRecencyDays && count >= 3)
+            else if (total >= vipThreshold && total > medianSpend && daysSinceLast <= VipRecencyDays && count >= 3)
             {
                 segment = CustomerSegment.Vip;
                 points = 3;

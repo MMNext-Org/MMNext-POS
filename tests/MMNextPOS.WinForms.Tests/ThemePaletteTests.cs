@@ -29,12 +29,20 @@ namespace MMNextPOS.WinForms.Tests
                     $"{palette.Code}: text/background contrast too low");
                 Assert.True(Contrast(palette.Text, palette.Surface) >= 7.0,
                     $"{palette.Code}: text/surface contrast too low");
-                Assert.True(Contrast(palette.MutedText, palette.Background) >= 3.5,
+                // WCAG AA for normal text is 4.5:1 (QA 2026-12 raised these
+                // from 3.5 after Midnight/Warm palettes failed AA).
+                Assert.True(Contrast(palette.MutedText, palette.Background) >= 4.5,
                     $"{palette.Code}: muted/background contrast too low");
                 Assert.True(Contrast(palette.SidebarText, palette.Sidebar) >= 7.0,
                     $"{palette.Code}: sidebar text contrast too low");
-                Assert.True(Contrast(Color.White, palette.GridHeader) >= 3.5,
+                Assert.True(Contrast(palette.SidebarText, palette.SidebarSelected) >= 4.5,
+                    $"{palette.Code}: sidebar selected contrast too low");
+                Assert.True(Contrast(Color.White, palette.GridHeader) >= 4.5,
                     $"{palette.Code}: grid header contrast too low");
+                Assert.True(Contrast(Color.White, palette.Primary) >= 4.5,
+                    $"{palette.Code}: primary button contrast too low");
+                Assert.True(Contrast(Color.White, palette.PrimaryHover) >= 4.5,
+                    $"{palette.Code}: primary hover contrast too low");
             }
         }
 

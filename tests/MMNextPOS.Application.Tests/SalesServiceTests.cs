@@ -122,9 +122,9 @@ namespace MMNextPOS.Application.Tests
             // Act
             await service.CreateSaleAsync(sale, details);
 
-            // Assert
-            _productRepoMock.Verify(r => r.TryDecrementStockAsync(1, 2, 7, "Sale", It.IsAny<CancellationToken>()), Times.Once);
-            _productRepoMock.Verify(r => r.TryDecrementStockAsync(It.IsAny<int>(), It.IsAny<int>(), 1, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            // Assert: third argument is adjustedBy (user id), NOT the location.
+            // Stock is global today; the location is recorded on the movement.
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(1, 2, 0, "Sale", It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -143,7 +143,7 @@ namespace MMNextPOS.Application.Tests
             await service.CreateSaleAsync(sale, details);
 
             // Assert
-            _productRepoMock.Verify(r => r.TryDecrementStockAsync(1, 2, SalesService.DefaultStockLocationId, "Sale", It.IsAny<CancellationToken>()), Times.Once);
+            _productRepoMock.Verify(r => r.TryDecrementStockAsync(1, 2, 0, "Sale", It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -1407,5 +1407,88 @@ namespace MMNextPOS.Application.Tests
 
             _unitOfWorkMock.Verify(u => u.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
+        [Fact]
+        public async Task ProcessReturnAsync_HeaderDiscount_FullReturnRefundsNetNotLineTotal()
+        {
+            // Line total 100, header discount 10 -> net paid 90.
+            // Full return must refund 90, never 100 (QA C3).
+            var original = new SaleDetail { Id = 5, SaleId = 10, ProductId = 1, Quantity = 2, UnitPrice = 50m, LineTotal = 100m };
+            SetupReturnScenario(original);
+            _saleRepoMock.Setup(r => r.GetByIdAsync(10, It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(new Sale { Id = 10, CustomerId = 0, Status = "Completed", NetAmount = 90m, TotalAmount = 90m });
+
+            var service = CreateService();
+            var result = await service.ProcessReturnAsync(new SalesReturnRequest
+            {
+                SaleId = 10,
+                Lines = new List<SalesReturnLineRequest>
+                {
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 2, UnitPrice = 50m }
+                }
+            });
+
+            Assert.Equal(90m, result.TotalAmount);
+        }
+
+        [Fact]
+        public async Task ProcessReturnAsync_MarksSalePartiallyReturned()
+        {
+            var original = new SaleDetail { Id = 5, SaleId = 10, ProductId = 1, Quantity = 3, UnitPrice = 50m, LineTotal = 150m };
+            SetupReturnScenario(original);
+            Sale? captured = null;
+            _saleRepoMock.Setup(r => r.UpdateAsync(It.IsAny<Sale>(), It.IsAny<CancellationToken>()))
+                         .Callback<Sale, CancellationToken>((sale, _) => captured = sale)
+                         .Returns(Task.CompletedTask);
+
+            var service = CreateService();
+            await service.ProcessReturnAsync(new SalesReturnRequest
+            {
+                SaleId = 10,
+                Lines = new List<SalesReturnLineRequest>
+                {
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 1, UnitPrice = 50m }
+                }
+            });
+
+            Assert.NotNull(captured);
+            Assert.Equal("PartiallyReturned", captured!.Status);
+        }
+
+        [Fact]
+        public async Task ProcessReturnAsync_CustomerMismatch_ThrowsValidationException()
+        {
+            var original = new SaleDetail { Id = 5, SaleId = 10, ProductId = 1, Quantity = 3, UnitPrice = 50m, LineTotal = 150m };
+            SetupReturnScenario(original);
+            _saleRepoMock.Setup(r => r.GetByIdAsync(10, It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(new Sale { Id = 10, CustomerId = 7, Status = "Completed" });
+
+            var service = CreateService();
+            await Assert.ThrowsAsync<ValidationException>(() => service.ProcessReturnAsync(new SalesReturnRequest
+            {
+                SaleId = 10,
+                CustomerId = 9,
+                Lines = new List<SalesReturnLineRequest>
+                {
+                    new SalesReturnLineRequest { SaleDetailId = 5, ProductId = 1, Quantity = 1, UnitPrice = 50m }
+                }
+            }));
+        }
+
+        [Fact]
+        public void AggregateDuplicateLines_DifferentPrices_StaySeparateAndKeepMoneyTotal()
+        {
+            // 1x100 + 1x10 must stay 110, not collapse to 2x10=20 (QA C4).
+            var lines = new List<SaleDetail>
+            {
+                new SaleDetail { ProductId = 1, Quantity = 1, UnitPrice = 100m },
+                new SaleDetail { ProductId = 1, Quantity = 1, UnitPrice = 10m }
+            };
+
+            var aggregated = SalesService.AggregateDuplicateLines(lines);
+
+            Assert.Equal(2, aggregated.Count);
+            Assert.Equal(110m, aggregated.Sum(d => d.Quantity * d.UnitPrice));
+        }
+
     }
 }

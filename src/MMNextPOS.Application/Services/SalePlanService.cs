@@ -64,7 +64,9 @@ namespace MMNextPOS.Application.Services
         public IReadOnlyList<SalePlanSuggestion> BuildPlan(IEnumerable<SalePlanInput> inputs, DateTime? asOf = null)
         {
             ArgumentNullException.ThrowIfNull(inputs);
-            var items = inputs.ToList();
+            // Duplicate product rows would crash the forecast dictionary;
+            // keep the first occurrence of each product.
+            var items = inputs.GroupBy(i => i.ProductId).Select(g => g.First()).ToList();
             var forecasts = items.ToDictionary(
                 i => i.ProductId,
                 i => _forecast.Forecast(
@@ -84,7 +86,7 @@ namespace MMNextPOS.Application.Services
                 if (item.StockQuantity <= 0) continue;
                 var f = forecasts[item.ProductId];
                 int? daysOfCover = f.ForecastDailySales > 0
-                    ? (int)Math.Floor(item.StockQuantity / f.ForecastDailySales)
+                    ? (int)Math.Min(int.MaxValue, Math.Floor(item.StockQuantity / f.ForecastDailySales))
                     : null;
                 var slow = f.IsSlowMoving || (daysOfCover.HasValue && daysOfCover.Value > SlowCoverDays);
                 if (!slow) continue;
@@ -118,7 +120,7 @@ namespace MMNextPOS.Application.Services
                     bundlePartner?.ProductId,
                     bundlePartner?.ProductName,
                     daysOfCover,
-                    Math.Round(item.StockQuantity * (item.UnitCost ?? item.UnitPrice), 2, MidpointRounding.ToEven),
+                    Math.Round(item.StockQuantity * Math.Max(0m, item.UnitCost ?? item.UnitPrice), 2, MidpointRounding.ToEven),
                     reason));
             }
 

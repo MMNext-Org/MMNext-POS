@@ -88,5 +88,17 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal(CustomerSegment.Regular,
                 results.Single(r => r.CustomerId == 2).Segment);
         }
+
+        [Fact]
+        public void Segment_AllCustomersSpendTheSame_NobodyIsVip()
+        {
+            var inputs = Enumerable.Range(1, 8)
+                .Select(id => Customer(id, (5, 10_000m), (15, 10_000m), (25, 10_000m)))
+                .ToArray();
+
+            var results = new CustomerSegmentationService().Segment(inputs, Today);
+
+            Assert.All(results, r => Assert.Equal(CustomerSegment.Regular, r.Segment));
+        }
     }
 }

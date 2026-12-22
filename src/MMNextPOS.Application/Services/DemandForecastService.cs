@@ -86,7 +86,7 @@ namespace MMNextPOS.Application.Services
 
             var forecastDaily = Math.Round(weightedDaily * trend, 4);
             int? daysUntilStockout = forecastDaily > 0
-                ? (int)Math.Floor(input.StockQuantity / forecastDaily)
+                ? (int)Math.Min(int.MaxValue, Math.Floor(Math.Max(0, input.StockQuantity) / forecastDaily))
                 : null;
 
             var targetStock = (int)Math.Ceiling(forecastDaily * (input.LeadTimeDays + input.CoverDays));

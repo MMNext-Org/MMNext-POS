@@ -111,9 +111,15 @@ namespace MMNextPOS.Application.Services
             var salesById = saleList
                 .GroupBy(s => s.SaleId)
                 .ToDictionary(g => g.Key, g => g.First());
+            // Cumulative per sale: splitting one oversized refund into
+            // several returns must not slip past the check.
+            var returnedBySale = returnList
+                .GroupBy(r => r.SaleId)
+                .ToDictionary(g => g.Key, g => g.Sum(r => r.TotalAmount));
             foreach (var ret in returnList)
             {
-                if (salesById.TryGetValue(ret.SaleId, out var original) && ret.TotalAmount > original.NetAmount)
+                if (salesById.TryGetValue(ret.SaleId, out var original)
+                    && returnedBySale[ret.SaleId] > original.NetAmount)
                 {
                     flags.Add(new AnomalyFlag(
                         "ReturnExceedsSale", AnomalySeverity.High, ret.UserId, ret.SaleId, ret.ReturnId,
