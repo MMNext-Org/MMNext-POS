@@ -6,12 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraEditors.Repository;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -25,18 +19,18 @@ namespace MMNextPOS.WinForms
         private readonly ISupplierService? _supplierService;
 
         // UI Controls
-        private LookUpEdit _productLookup = null!;
-        private LookUpEdit _locationLookup = null!;
-        private TextEdit _movementNoEdit = null!;
-        private DateEdit _movementDateEdit = null!;
-        private ComboBoxEdit _movementTypeCombo = null!;
-        private SpinEdit _quantityEdit = null!;
-        private TextEdit _reasonEdit = null!;
-        private LookUpEdit _supplierLookup = null!;
-        private LookUpEdit _customerLookup = null!;
-        private CheckEdit _isActiveCheck = null!;
-        private MemoEdit _notesEdit = null!;
-        private LabelControl _availableStockLabel = null!;
+        private NativeLookUpEdit _productLookup = null!;
+        private NativeLookUpEdit _locationLookup = null!;
+        private NativeTextEdit _movementNoEdit = null!;
+        private NativeDateEdit _movementDateEdit = null!;
+        private NativeComboBoxEdit _movementTypeCombo = null!;
+        private NativeSpinEdit _quantityEdit = null!;
+        private NativeTextEdit _reasonEdit = null!;
+        private NativeLookUpEdit _supplierLookup = null!;
+        private NativeLookUpEdit _customerLookup = null!;
+        private NativeCheckEdit _isActiveCheck = null!;
+        private NativeMemoEdit _notesEdit = null!;
+        private NativeLabel _availableStockLabel = null!;
 
         // Data
         private StockMovement _movement = null!;
@@ -89,9 +83,31 @@ namespace MMNextPOS.WinForms
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
+            // Product / movement date editors are used by LoadEntityData,
+            // ValidateForm and SaveMovementAsync but were never created
+            // (the form threw NullReferenceException on open). They have no
+            // layout row and no lookup in this form ever gets a data
+            // source, so instantiate them off-layout to preserve the
+            // existing UI/validation instead of redesigning the form here.
+            _productLookup = new NativeLookUpEdit
+            {
+                Properties =
+                {
+                    DisplayMember = "Name",
+                    ValueMember = "Id",
+                    NullText = "Select product...",
+                    ShowHeader = false,
+                    AutoHeight = false,
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
+                }
+            };
+            _productLookup.EditValueChanged += (s, e) => ValidateForm();
+            _movementDateEdit = new NativeDateEdit();
+
             // Movement No
             mainLayout.Controls.Add(CreateLabel("Movement # *:"), 0, 0);
-            _movementNoEdit = new TextEdit
+            _movementNoEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MaxLength = 50 }
@@ -100,10 +116,10 @@ namespace MMNextPOS.WinForms
 
             // Movement Type
             mainLayout.Controls.Add(CreateLabel("Type *:"), 0, 1);
-            _movementTypeCombo = new ComboBoxEdit
+            _movementTypeCombo = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
-                Properties = { TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor }
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             _movementTypeCombo.Properties.Items.AddRange(new[] { "Issue", "Receive", "Adjust", "Damaged", "Lost" });
             _movementTypeCombo.SelectedIndex = 0;
@@ -111,7 +127,7 @@ namespace MMNextPOS.WinForms
 
             // Location
             mainLayout.Controls.Add(CreateLabel("Location *:"), 0, 2);
-            _locationLookup = new LookUpEdit
+            _locationLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -121,8 +137,8 @@ namespace MMNextPOS.WinForms
                     NullText = "Select location...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             _locationLookup.EditValueChanged += (s, e) => ValidateForm();
@@ -130,7 +146,7 @@ namespace MMNextPOS.WinForms
 
             // Quantity
             mainLayout.Controls.Add(CreateLabel("Quantity *:"), 0, 4);
-            _quantityEdit = new SpinEdit
+            _quantityEdit = new NativeSpinEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 999999, IsFloatValue = true, Increment = 1m }
@@ -140,23 +156,23 @@ namespace MMNextPOS.WinForms
 
             // Available Stock (read-only)
             mainLayout.Controls.Add(CreateLabel("Available Stock:"), 0, 5);
-            _availableStockLabel = new LabelControl
+            _availableStockLabel = new NativeLabel
             {
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Appearance = { ForeColor = Color.DarkGreen, Font = new Font("Segoe UI", 10, FontStyle.Bold) }
             };
             mainLayout.Controls.Add(_availableStockLabel, 1, 5);
 
             // Reason
             mainLayout.Controls.Add(CreateLabel("Reason *:"), 0, 6);
-            _reasonEdit = new TextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _reasonEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
             _reasonEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_reasonEdit, 1, 6);
 
             // Supplier (for Issue/Damaged/Lost movements)
             mainLayout.Controls.Add(CreateLabel("Supplier:"), 0, 7);
-            _supplierLookup = new LookUpEdit
+            _supplierLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -166,15 +182,15 @@ namespace MMNextPOS.WinForms
                     NullText = "Select supplier...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             mainLayout.Controls.Add(_supplierLookup, 1, 7);
 
             // Customer (for Issue movements)
             mainLayout.Controls.Add(CreateLabel("Customer:"), 0, 8);
-            _customerLookup = new LookUpEdit
+            _customerLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -184,52 +200,33 @@ namespace MMNextPOS.WinForms
                     NullText = "Select customer...",
                     ShowHeader = false,
                     AutoHeight = false,
-                    BestFitMode = DevExpress.XtraEditors.Controls.BestFitMode.BestFitResizePopup,
-                    SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoFilter
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
                 }
             };
             mainLayout.Controls.Add(_customerLookup, 1, 8);
 
             // Status
             mainLayout.Controls.Add(CreateLabel("Status *:"), 0, 9);
-            _isActiveCheck = new CheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
             mainLayout.Controls.Add(_isActiveCheck, 1, 9);
 
             // Notes
             mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 10);
-            _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
+            _notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
             mainLayout.Controls.Add(_notesEdit, 1, 10);
 
-            // Detail lines grid
+            // Detail lines grid (never bound to data in this form)
             mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 11);
-            var detailLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 6,
-                RowCount = 1,
-                Padding = new Padding(5)
-            };
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
-            detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
-
-            var detailView = new GridView(new GridControl { Dock = DockStyle.Fill }) { OptionsView = { ShowGroupPanel = false } };
-            detailView.Columns.AddRange(new[]
-            {
-                new GridColumn { FieldName = "ProductName", Caption = "Product", Width = 150 },
-                new GridColumn { FieldName = "Quantity", Caption = "Qty", Width = 80, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
-                new GridColumn { FieldName = "UnitPrice", Caption = "Price", Width = 100, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
-                new GridColumn { FieldName = "LineTotal", Caption = "Total", Width = 100, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric }, AppearanceCell = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } } },
-                new GridColumn { FieldName = "AvailableStock", Caption = "Stock", Width = 100 },
-                new GridColumn { FieldName = "Actions", Caption = "", Width = 80 }
-            });
-            var detailGrid = new GridControl { Dock = DockStyle.Fill };
-            detailView.GridControl = detailGrid;
-            detailGrid.MainView = detailView;
-            detailGrid.ViewCollection.Add(detailView);
+            var detailGrid = NativeGridHelper.CreateListGrid();
+            detailGrid.Columns.AddRange(
+                NativeGridHelper.TextColumn("ProductName", "Product", 150),
+                NativeGridHelper.TextColumn("Quantity", "Qty", 80),
+                NativeGridHelper.TextColumn("UnitPrice", "Price", 100, "c2"),
+                NativeGridHelper.TextColumn("LineTotal", "Total", 100, "c2"),
+                NativeGridHelper.TextColumn("AvailableStock", "Stock", 100),
+                NativeGridHelper.TextColumn("Actions", "", 80));
+            NativeGridHelper.FinalizeColumns<StockMovementDetailViewModel>(detailGrid);
             mainLayout.Controls.Add(detailGrid, 1, 11);
 
             // Buttons
@@ -368,14 +365,14 @@ namespace MMNextPOS.WinForms
             // Handled by SaveMovementAsync
         }
 
-        private LabelControl CreateLabel(string text)
+        private NativeLabel CreateLabel(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }

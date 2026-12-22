@@ -5,10 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Grid;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.Infrastructure;
@@ -29,14 +25,13 @@ namespace MMNextPOS.WinForms
         private List<StockTransferDetail> _details = new();
         private bool _isNew = true;
 
-        private LookUpEdit? _fromLocationEdit;
-        private LookUpEdit? _toLocationEdit;
-        private DateEdit? _transferDateEdit;
-        private MemoEdit? _notesEdit;
-        private GridControl? _detailsGrid;
-        private GridView? _detailsView;
-        private SimpleButton? _addDetailButton;
-        private SimpleButton? _removeDetailButton;
+        private NativeLookUpEdit? _fromLocationEdit;
+        private NativeLookUpEdit? _toLocationEdit;
+        private NativeDateEdit? _transferDateEdit;
+        private NativeMemoEdit? _notesEdit;
+        private DataGridView? _detailsGrid;
+        private NativeButton? _addDetailButton;
+        private NativeButton? _removeDetailButton;
 
         public StockTransferEditForm() : this(null) { }
 
@@ -91,57 +86,49 @@ namespace MMNextPOS.WinForms
 
             // CreateLabel
             mainLayout.Controls.Add(CreateLabelControl("From Location *:"), 0, 0);
-            _fromLocationEdit = new LookUpEdit { Dock = DockStyle.Fill };
+            _fromLocationEdit = new NativeLookUpEdit { Dock = DockStyle.Fill, Properties = { DisplayMember = "Name", ValueMember = "Id", NullText = "Select location..." } };
             mainLayout.Controls.Add(_fromLocationEdit, 1, 0);
 
             mainLayout.Controls.Add(CreateLabelControl("To Location *:"), 0, 1);
-            _toLocationEdit = new LookUpEdit { Dock = DockStyle.Fill, Properties = { NullText = "Select location..." } };
+            _toLocationEdit = new NativeLookUpEdit { Dock = DockStyle.Fill, Properties = { DisplayMember = "Name", ValueMember = "Id", NullText = "Select location..." } };
             mainLayout.Controls.Add(_toLocationEdit, 1, 1);
 
             mainLayout.Controls.Add(CreateLabelControl("Transfer Date:"), 0, 2);
-            _transferDateEdit = new DateEdit { Dock = DockStyle.Fill, Properties = { ShowToday = true } };
+            _transferDateEdit = new NativeDateEdit { Dock = DockStyle.Fill, Properties = { ShowToday = true } };
             mainLayout.Controls.Add(_transferDateEdit, 1, 2);
 
             mainLayout.Controls.Add(CreateLabelControl("Notes:"), 0, 3);
-            _notesEdit = new MemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
             mainLayout.Controls.Add(_notesEdit, 1, 3);
 
-            mainLayout.Controls.Add(new LabelControl(), 0, 4);
+            mainLayout.Controls.Add(new NativeLabel(), 0, 4);
 
             // Details grid
             var detailPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
             detailPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             detailPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
 
-            _detailsGrid = new GridControl { Dock = DockStyle.Fill };
-            _detailsView = new GridView(_detailsGrid)
-            {
-                OptionsView = { ShowGroupPanel = false },
-                OptionsBehavior = { Editable = false, ReadOnly = true }
-            };
-            _detailsView.Columns.AddRange(new[]
-            {
-                new GridColumn { FieldName = "ProductId", Caption = "Product ID", Visible = true, Width = 120 },
-                new GridColumn { FieldName = "Quantity", Caption = "Qty", Visible = true, Width = 80 },
-                new GridColumn { FieldName = "UnitPrice", Caption = "Unit Price", Visible = true, Width = 120, DisplayFormat = { FormatString = "c2", FormatType = DevExpress.Utils.FormatType.Numeric } },
-                new GridColumn { FieldName = "SerialNumber", Caption = "Serial #", Visible = true, Width = 150 },
-                new GridColumn { FieldName = "Notes", Caption = "Notes", Visible = true, Width = 200 }
-            });
-            _detailsGrid.ViewCollection.Add(_detailsView);
-            _detailsGrid.MainView = _detailsView;
+            _detailsGrid = NativeGridHelper.CreateListGrid();
+            _detailsGrid.Columns.AddRange(
+                NativeGridHelper.TextColumn("ProductId", "Product ID", 120),
+                NativeGridHelper.TextColumn("Quantity", "Qty", 80),
+                NativeGridHelper.TextColumn("UnitPrice", "Unit Price", 120, "c2"),
+                NativeGridHelper.TextColumn("SerialNumber", "Serial #", 150),
+                NativeGridHelper.TextColumn("Notes", "Notes", 200));
+            NativeGridHelper.FinalizeColumns<StockTransferDetail>(_detailsGrid);
             detailPanel.Controls.Add(_detailsGrid, 0, 0);
 
-            var buttonPanel = new PanelControl { Dock = DockStyle.Fill };
-            _addDetailButton = new SimpleButton { Text = "Add", Dock = DockStyle.Top, Width = 100, Height = 35 };
+            var buttonPanel = new NativePanel { Dock = DockStyle.Fill };
+            _addDetailButton = new NativeButton { Text = "Add", Dock = DockStyle.Top, Width = 100, Height = 35 };
             _addDetailButton.Click += OnAddDetailAsync;
-            _removeDetailButton = new SimpleButton { Text = "Remove", Dock = DockStyle.Top, Width = 100, Height = 35 };
+            _removeDetailButton = new NativeButton { Text = "Remove", Dock = DockStyle.Top, Width = 100, Height = 35 };
             _removeDetailButton.Click += OnRemoveDetail;
             buttonPanel.Controls.Add(_addDetailButton);
             buttonPanel.Controls.Add(_removeDetailButton);
             detailPanel.Controls.Add(buttonPanel, 1, 0);
 
             mainLayout.Controls.Add(detailPanel, 1, 5);
-            mainLayout.Controls.Add(new LabelControl(), 0, 6);
+            mainLayout.Controls.Add(new NativeLabel(), 0, 6);
 
             var buttonsRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3 };
             buttonsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -156,14 +143,14 @@ namespace MMNextPOS.WinForms
             if (_isNew) _transferDateEdit.DateTime = DateTime.UtcNow;
         }
 
-        private static LabelControl CreateLabelControl(string text)
+        private static NativeLabel CreateLabelControl(string text)
         {
-            return new LabelControl
+            return new NativeLabel
             {
                 Text = text,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { TextOptions = { HAlignment = DevExpress.Utils.HorzAlignment.Far } },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } },
                 Padding = new Padding(0, 0, 10, 0)
             };
         }
@@ -171,8 +158,8 @@ namespace MMNextPOS.WinForms
         private async void LoadEntityData(StockTransfer entity)
         {
             _entity = entity;
-            if (_fromLocationEdit != null) _fromLocationEdit.EditValue = entity.FromLocationId;
-            if (_toLocationEdit != null) _toLocationEdit.EditValue = entity.ToLocationId;
+            if (_fromLocationEdit != null) _fromLocationEdit.EditValue = entity.FromLocationId > 0 ? entity.FromLocationId : null;
+            if (_toLocationEdit != null) _toLocationEdit.EditValue = entity.ToLocationId > 0 ? entity.ToLocationId : null;
             if (_transferDateEdit != null) _transferDateEdit.DateTime = entity.TransferDate;
             if (_notesEdit != null) _notesEdit.Text = entity.Notes ?? string.Empty;
 
@@ -188,15 +175,15 @@ namespace MMNextPOS.WinForms
                 var locations = await _locationRepo.GetAllAsync();
                 if (_fromLocationEdit != null)
                 {
-                    _fromLocationEdit.Properties.DataSource = locations.OrderBy(l => l.Name).ToList();
                     _fromLocationEdit.Properties.DisplayMember = "Name";
                     _fromLocationEdit.Properties.ValueMember = "Id";
+                    _fromLocationEdit.Properties.DataSource = locations.OrderBy(l => l.Name).ToList();
                 }
                 if (_toLocationEdit != null)
                 {
-                    _toLocationEdit.Properties.DataSource = locations.OrderBy(l => l.Name).ToList();
                     _toLocationEdit.Properties.DisplayMember = "Name";
                     _toLocationEdit.Properties.ValueMember = "Id";
+                    _toLocationEdit.Properties.DataSource = locations.OrderBy(l => l.Name).ToList();
                 }
             }
             catch { }
@@ -215,7 +202,7 @@ namespace MMNextPOS.WinForms
                 catch { }
             }
             if (_detailsGrid != null) _detailsGrid.DataSource = _details;
-            _detailsView?.RefreshData();
+            _detailsGrid?.Refresh();
         }
 
         private void OnAddDetailAsync(object? sender, EventArgs e)
@@ -226,13 +213,13 @@ namespace MMNextPOS.WinForms
 
         private void OnRemoveDetail(object? sender, EventArgs e)
         {
-            if (_detailsView == null || _details == null) return;
-            if (_detailsView.FocusedRowHandle >= 0 && _detailsView.FocusedRowHandle < _details.Count)
+            if (_detailsGrid == null || _details == null) return;
+            if (_detailsGrid.CurrentRow?.DataBoundItem is StockTransferDetail detail)
             {
-                _details.RemoveAt(_detailsView.FocusedRowHandle);
-                if (_detailsGrid != null) _detailsGrid.DataSource = null;
-                if (_detailsGrid != null) _detailsGrid.DataSource = _details;
-                _detailsView.RefreshData();
+                _details.Remove(detail);
+                _detailsGrid.DataSource = null;
+                _detailsGrid.DataSource = _details;
+                _detailsGrid.Refresh();
             }
         }
 

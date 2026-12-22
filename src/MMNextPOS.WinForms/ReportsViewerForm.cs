@@ -81,16 +81,12 @@ namespace MMNextPOS.WinForms
             ["STOCK_LIST"] = new ReportTypeInfo(
                 typeof(StockListReport),
                 new[] { typeof(IProductService) },
-                (report, parameters, ct) => ((StockListReport)report).PopulateAsync(ct)),
+                (report, parameters, ct) => ((StockListReport)report).PopulateAsync(ct))
 
-            ["BARCODE_LABELS"] = new ReportTypeInfo(
-                typeof(BarcodeLabelsReport),
-                new[] { typeof(IProductService) },
-                            (report, parameters, ct) => ((BarcodeLabelsReport)report).PopulateAsync(
-                                parameters.TryGetValue("ProductIds", out var pid) ? pid as List<int> : null,
-                                parameters.TryGetValue("CategoryId", out var cid) ? Convert.ToInt32(cid) : (int?)null,
-                                parameters.TryGetValue("ActiveOnly", out var ao) ? Convert.ToBoolean(ao) : true,
-                                ct))
+            // BARCODE_LABELS is not in this map: barcode labels run on the
+            // template engine (Reports/REPORTS-MIGRATION.md) and preview via
+            // the native print-preview dialog, handled in
+            // LoadSelectedReportAsync.
         };
 
         private record ReportTypeInfo(
@@ -265,6 +261,22 @@ namespace MMNextPOS.WinForms
                         {
                             SetStatus("Cancelled");
                         }
+                        return;
+                    }
+
+                    // Template-engine reports preview natively instead of
+                    // through the XtraReport document viewer.
+                    if (string.Equals(item.Menu.Code, "BARCODE_LABELS", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var barcodeReport = new BarcodeLabelsReport(
+                            _serviceProvider.GetRequiredService<IProductService>());
+                        await barcodeReport.PopulateAsync(
+                            parameters.TryGetValue("ProductIds", out var pid) ? pid as List<int> : null,
+                            parameters.TryGetValue("CategoryId", out var cid) ? Convert.ToInt32(cid) : (int?)null,
+                            parameters.TryGetValue("ActiveOnly", out var ao) ? Convert.ToBoolean(ao) : true,
+                            ct);
+                        barcodeReport.ShowPreview(this);
+                        SetStatus("Ready");
                         return;
                     }
 
