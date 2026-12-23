@@ -25,6 +25,7 @@ namespace MMNextPOS.WinForms
             // Ensure the form uses the standard wait cursor handling.
             this.UseWaitCursor = false;
             this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
             this.Font = BrandTheme.BodyFont;
         }
 
@@ -35,6 +36,10 @@ namespace MMNextPOS.WinForms
             base.OnLoad(e);
             // Localize on Load as well as OnShown: embedded child forms (TopLevel = false)
             // never fire OnShown, so OnLoad guarantees localization runs for them too.
+            // Palette defaults for anything the form left unstyled
+            // (inputs, plain buttons, labels) before localization swaps
+            // fonts for Myanmar, so bold field captions survive it.
+            BrandTheme.ApplyDefaultControlStyles(this);
             if (!_hasLocalized)
             {
                 _hasLocalized = true;
@@ -177,7 +182,10 @@ namespace MMNextPOS.WinForms
                 MinimizeBox = false,
                 ShowIcon = false,
                 ShowInTaskbar = false,
-                KeyPreview = true
+                KeyPreview = true,
+                BackColor = BrandTheme.Cream,
+                ForeColor = BrandTheme.Text,
+                Font = BrandTheme.BodyFont
             };
 
             var layout = new TableLayoutPanel
@@ -196,6 +204,7 @@ namespace MMNextPOS.WinForms
                 Text = prompt,
                 Dock = DockStyle.Fill,
                 AutoSize = false,
+                ForeColor = BrandTheme.Text,
                 Padding = new Padding(0, 10, 0, 10)
             };
             layout.Controls.Add(label, 0, 0);
@@ -206,6 +215,7 @@ namespace MMNextPOS.WinForms
                 Text = defaultValue,
                 MaxLength = 500
             };
+            BrandTheme.StyleInput(textEdit);
             layout.Controls.Add(textEdit, 0, 1);
 
             var buttonPanel = new FlowLayoutPanel
@@ -228,6 +238,8 @@ namespace MMNextPOS.WinForms
                 Width = 80,
                 Height = 35
             };
+            BrandTheme.StylePrimaryButton(okButton);
+            BrandTheme.StyleGhostButton(cancelButton);
             buttonPanel.Controls.Add(cancelButton);
             buttonPanel.Controls.Add(okButton);
             layout.Controls.Add(buttonPanel, 0, 2);

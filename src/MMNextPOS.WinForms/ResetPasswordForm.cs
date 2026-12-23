@@ -65,7 +65,8 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
-                Padding = new Padding(40, 30, 40, 30)
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(36, 28, 36, 24)
             };
             this.Controls.Add(_mainPanel);
 
@@ -117,7 +118,7 @@ namespace MMNextPOS.WinForms
                 Text = "Select a user and set a new password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.MutedText },
                 Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(_subtitleLabel, 0, 1);
@@ -304,10 +305,11 @@ namespace MMNextPOS.WinForms
                 Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
                 Appearance =
                 {
-                    BackColor = System.Drawing.Color.FromArgb(200, 80, 80),
+                    BackColor = BrandTheme.Danger,
                     ForeColor = System.Drawing.Color.White
                 }
             };
+            BrandTheme.StyleDangerButton(_resetButton);
             _resetButton.Click += OnResetClick;
             layout.Controls.Add(_resetButton, 0, 17);
 
@@ -321,10 +323,11 @@ namespace MMNextPOS.WinForms
                 Appearance =
                 {
                     BackColor = System.Drawing.Color.Transparent,
-                    ForeColor = System.Drawing.Color.FromArgb(100, 100, 100)
+                    ForeColor = BrandTheme.MutedText
                 },
                 ButtonStyle = NativeBorderStyle.Simple
             };
+            BrandTheme.StyleGhostButton(_cancelButton);
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             layout.Controls.Add(_cancelButton, 0, 18);
 
@@ -342,7 +345,7 @@ namespace MMNextPOS.WinForms
                 Text = "",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.Danger },
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             layout.Controls.Add(_statusLabel, 0, 20);
@@ -533,7 +536,7 @@ namespace MMNextPOS.WinForms
             }
 
             _statusLabel.Text = message;
-            _statusLabel.Appearance.ForeColor = isError ? System.Drawing.Color.Red : System.Drawing.Color.Green;
+            _statusLabel.Appearance.ForeColor = isError ? BrandTheme.Danger : BrandTheme.Primary;
         }
     }
 }

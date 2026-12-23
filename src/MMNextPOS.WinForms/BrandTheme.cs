@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 
 namespace MMNextPOS.WinForms
@@ -164,6 +165,8 @@ namespace MMNextPOS.WinForms
         /// selection tint while focused, so the active field is obvious
         /// in light and dark themes alike. Font is left to the caller.
         /// </summary>
+        private static readonly ConditionalWeakTable<Control, object> StyledInputs = new();
+
         public static void StyleInput(Control input)
         {
             input.BackColor = Surface;
@@ -181,8 +184,105 @@ namespace MMNextPOS.WinForms
                     break;
             }
 
+            if (StyledInputs.TryGetValue(input, out _))
+                return;
+            StyledInputs.Add(input, new object());
             input.Enter += (s, e) => input.BackColor = Blend(Surface, Selection, 0.45);
             input.Leave += (s, e) => input.BackColor = Surface;
+        }
+
+        /// <summary>
+        /// Palette defaults for controls a form did not style explicitly:
+        /// inputs get the surface/focus treatment, plain buttons become
+        /// secondary actions, labels take palette text (field captions
+        /// ending in ':' go bold), tabs/group boxes follow the theme.
+        /// Anything with an explicit non-default color is left alone, so
+        /// sidebar, headers and primary buttons keep their styling.
+        /// Called once per form from AsyncFormBase.OnLoad.
+        /// </summary>
+        public static void ApplyDefaultControlStyles(Control root)
+        {
+            foreach (Control control in root.Controls)
+            {
+                switch (control)
+                {
+                    case TextBoxBase:
+                    case ComboBox:
+                    case DateTimePicker:
+                    case NumericUpDown:
+                        if (control.BackColor == SystemColors.Window ||
+                            control.BackColor == SystemColors.Control)
+                        {
+                            StyleInput(control);
+                            if (control.Dock != DockStyle.None)
+                                control.Margin = new Padding(2, 7, 2, 7);
+                        }
+                        break;
+                    case CheckBox check:
+                        if (check.ForeColor == SystemColors.ControlText)
+                            check.ForeColor = Text;
+                        check.BackColor = Color.Transparent;
+                        check.Cursor = Cursors.Hand;
+                        break;
+                    case RadioButton radio:
+                        if (radio.ForeColor == SystemColors.ControlText)
+                            radio.ForeColor = Text;
+                        radio.BackColor = Color.Transparent;
+                        radio.Cursor = Cursors.Hand;
+                        break;
+                    case Button button:
+                        if (button.FlatStyle == FlatStyle.Standard &&
+                            (button.BackColor == SystemColors.Control ||
+                             button.BackColor == SystemColors.ControlLight))
+                        {
+                            StyleSecondaryButton(button);
+                        }
+                        break;
+                    case Label label:
+                        if (label.ForeColor == SystemColors.ControlText)
+                            label.ForeColor = Text;
+                        if (label.BackColor == SystemColors.Control)
+                            label.BackColor = Color.Transparent;
+                        var caption = label.Text?.TrimEnd();
+                        if (!string.IsNullOrEmpty(caption) &&
+                            caption.EndsWith(":", StringComparison.Ordinal) &&
+                            !label.Font.Bold)
+                        {
+                            label.Font = new Font(FontFamily, 10F, FontStyle.Bold);
+                        }
+                        break;
+                    case GroupBox group:
+                        if (group.ForeColor == SystemColors.ControlText)
+                            group.ForeColor = Text;
+                        group.BackColor = Color.Transparent;
+                        break;
+                    case TabPage page:
+                        if (page.BackColor == SystemColors.Control)
+                            page.BackColor = Surface;
+                        if (page.ForeColor == SystemColors.ControlText)
+                            page.ForeColor = Text;
+                        break;
+                    case ListBox list:
+                        if (list.BackColor == SystemColors.Window)
+                        {
+                            list.BackColor = Surface;
+                            list.ForeColor = Text;
+                            list.BorderStyle = BorderStyle.FixedSingle;
+                        }
+                        break;
+                    case TreeView tree:
+                        if (tree.BackColor == SystemColors.Window)
+                        {
+                            tree.BackColor = Surface;
+                            tree.ForeColor = Text;
+                            tree.BorderStyle = BorderStyle.FixedSingle;
+                        }
+                        break;
+                }
+
+                if (control.HasChildren)
+                    ApplyDefaultControlStyles(control);
+            }
         }
 
         /// <summary>Bold field caption above an input.</summary>

@@ -171,7 +171,7 @@ namespace MMNextPOS.WinForms
             else
             {
                 isValid = false;
-                _executionTimeEdit.Properties.Appearance.BorderColor = Color.Red;
+                _executionTimeEdit.Properties.Appearance.BorderColor = BrandTheme.Danger;
             }
 
             _okButton.Enabled = isValid;

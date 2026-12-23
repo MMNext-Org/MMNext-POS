@@ -82,7 +82,7 @@ namespace MMNextPOS.WinForms
             // Totals
             _totalDebitLabel = new NativeLabel { Text = "Debit: 0.00", Dock = DockStyle.Fill };
             _totalCreditLabel = new NativeLabel { Text = "Credit: 0.00", Dock = DockStyle.Fill };
-            _differenceLabel = new NativeLabel { Text = "Difference: 0.00", Dock = DockStyle.Fill, Appearance = { ForeColor = Color.Red } };
+            _differenceLabel = new NativeLabel { Text = "Difference: 0.00", Dock = DockStyle.Fill, Appearance = { ForeColor = BrandTheme.Danger } };
             var totalsPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
             totalsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             totalsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
@@ -159,7 +159,7 @@ namespace MMNextPOS.WinForms
             _totalDebitLabel.Text = $"Debit: {debit:C2}";
             _totalCreditLabel.Text = $"Credit: {credit:C2}";
             _differenceLabel.Text = $"Difference: {diff:C2}";
-            _differenceLabel.Appearance.ForeColor = Math.Abs(diff) > 0.0001m ? Color.Red : Color.Green;
+            _differenceLabel.Appearance.ForeColor = Math.Abs(diff) > 0.0001m ? BrandTheme.Danger : BrandTheme.Primary;
         }
 
         protected override bool ValidateForm()

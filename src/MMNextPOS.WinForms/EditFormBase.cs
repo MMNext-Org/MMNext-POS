@@ -38,18 +38,23 @@ namespace MMNextPOS.WinForms
             {
                 Text = "OK",
                 DialogResult = DialogResult.OK,
-                Width = 100,
-                Height = 35
+                Width = 116,
+                Height = 38,
+                Margin = new Padding(8, 2, 2, 2),
+                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
+            BrandTheme.StylePrimaryButton(_okButton);
             _okButton.Click += (s, e) => { if (ValidateForm()) DialogResult = DialogResult.OK; };
 
             _cancelButton = new Button
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
-                Width = 100,
-                Height = 35
+                Width = 104,
+                Height = 38,
+                Margin = new Padding(8, 2, 2, 2)
             };
+            BrandTheme.StyleGhostButton(_cancelButton);
 
             // Scrollable content panel – docked Fill so derived content fills the
             // area above the button panel.
@@ -57,6 +62,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
+                BackColor = BrandTheme.Surface,
                 AutoScroll = true
             };
 
@@ -65,9 +71,17 @@ namespace MMNextPOS.WinForms
             _buttonPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 60,
-                BorderStyle = BorderStyle.None
+                Height = 62,
+                BorderStyle = BorderStyle.None,
+                BackColor = BrandTheme.Cream
             };
+            // Hairline above the button bar.
+            _buttonPanel.Controls.Add(new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 1,
+                BackColor = BrandTheme.Border
+            });
 
             // Right-aligned flow layout for OK/Cancel buttons (DPI/localization resilient).
             var buttonFlow = new FlowLayoutPanel
@@ -82,6 +96,8 @@ namespace MMNextPOS.WinForms
             buttonFlow.Controls.Add(_okButton);
             _buttonPanel.Controls.Add(buttonFlow);
 
+            // Cream frame around the surface content area.
+            Padding = new Padding(12, 12, 12, 0);
             Controls.Add(ContentPanel);
             Controls.Add(_buttonPanel);
 
