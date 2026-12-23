@@ -212,7 +212,14 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IStarStockTransferReceivedService, Services.StarStockTransferReceivedService>();
             services.AddScoped<Services.ExpiryManagementService>(); // Phase 3c: Expiry management
 
-            // Phase 5: Dashboard service
+            // Phase 5: Dashboard service. DashboardService consumes
+            // IRepository<DashboardWidget> directly; GenericRepository<T>
+            // needs a table name, so an open-generic registration cannot
+            // construct it - register the concrete repository for both
+            // the specific interface and IRepository<DashboardWidget>.
+            services.AddScoped<IDashboardWidgetRepository, DashboardWidgetRepository>();
+            services.AddScoped<MMNextPOS.Infrastructure.Repositories.IRepository<MMNextPOS.Domain.Models.DashboardWidget>>(
+                sp => sp.GetRequiredService<IDashboardWidgetRepository>());
             services.AddScoped<Services.IDashboardService, Services.DashboardService>();
 
             // Phase 6: Database utilities

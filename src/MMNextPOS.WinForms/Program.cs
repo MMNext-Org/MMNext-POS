@@ -204,7 +204,14 @@ namespace MMNextPOS.WinForms
                     services.AddSingleton<IConfiguration>(configuration);
 
                     // Build provider
-                    using var serviceProvider = services.BuildServiceProvider();
+                    // ValidateOnBuild: fail fast at startup if any registration
+                    // cannot be constructed (missing dependency), instead of
+                    // crashing later when a form/service is first resolved
+                    // (e.g. IRepository<DashboardWidget> after login).
+                    // ValidateScopes stays off: scoped services are resolved
+                    // from the root provider in this WinForms host.
+                    using var serviceProvider = services.BuildServiceProvider(
+                        new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = false });
 
                     // Start the health check endpoint in background (after DI is built)
                     healthCheckTask = Task.Run(() => RunHealthCheckEndpoint(configuration, serviceProvider, healthCheckCts.Token));

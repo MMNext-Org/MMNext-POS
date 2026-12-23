@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMNextPOS.Application.Services;
+using MMNextPOS.Domain.Models;
 using MMNextPOS.Infrastructure.Repositories;
 using Xunit;
 
@@ -53,6 +54,45 @@ namespace MMNextPOS.Application.Tests
             Assert.NotNull(sp.GetRequiredService<ILinkedStockRepository>());
             Assert.NotNull(sp.GetRequiredService<IRegistrationRepository>());
             Assert.NotNull(sp.GetRequiredService<ISalePriceHistoryRepository>());
+        }
+
+        [Fact]
+        public void AddApplication_ValidateOnBuild_AndEveryRegistrationResolves()
+        {
+            // Regression: DashboardService needs IRepository<DashboardWidget>,
+            // which was never registered, crashing after login. ValidateOnBuild
+            // plus resolving every descriptor catches any missing registration
+            // for constructor-injected services/repositories up front.
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Default"] = "Server=localhost;Database=mmnextpos;User ID=root;Password=test"
+                })
+                .Build();
+            var services = new ServiceCollection();
+            services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+            services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+            services.AddSingleton<IConfiguration>(configuration);
+            services.AddApplication(configuration);
+
+            using var provider = services.BuildServiceProvider(
+                new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = false });
+            using var scope = provider.CreateScope();
+            var sp = scope.ServiceProvider;
+
+            Assert.NotNull(sp.GetRequiredService<IDashboardService>());
+            Assert.NotNull(sp.GetRequiredService<IRepository<DashboardWidget>>());
+            Assert.NotNull(sp.GetRequiredService<IDashboardWidgetRepository>());
+
+            foreach (var descriptor in services)
+            {
+                if (descriptor.ServiceType.ContainsGenericParameters)
+                {
+                    continue;
+                }
+
+                Assert.NotNull(sp.GetService(descriptor.ServiceType));
+            }
         }
     }
 }
