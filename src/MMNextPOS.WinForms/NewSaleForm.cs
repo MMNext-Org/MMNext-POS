@@ -121,6 +121,8 @@ namespace MMNextPOS.WinForms
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.KeyPreview = true;
+            this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
 
             // Main layout
             var mainLayout = new TableLayoutPanel
@@ -128,9 +130,9 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 7,
-                Padding = new Padding(10)
+                Padding = new Padding(16, 14, 16, 10)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Header
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));   // Header
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // Grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Line buttons (Add/Remove)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Total
@@ -139,16 +141,19 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // Progress bar
 
             // Header panel (Customer + Product search)
-            var headerPanel = new NativePanel
+            var headerPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(0, 0, 0, 8)
             };
 
             var customerLabel = new NativeLabel
             {
                 Text = "Customer:",
-                Location = new Point(10, 15),
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(16, 18),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(80, 25)
             };
@@ -173,7 +178,10 @@ namespace MMNextPOS.WinForms
             var productSearchLabel = new NativeLabel
             {
                 Text = "Product:",
-                Location = new Point(420, 15),
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(426, 18),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(80, 25)
             };
@@ -201,6 +209,8 @@ namespace MMNextPOS.WinForms
                 // Debounced in-memory filter on text change
                 RestartSearchDebounce();
             };
+            BrandTheme.StyleInput(_customerLookup);
+            BrandTheme.StyleInput(_productLookup);
             headerPanel.Controls.Add(customerLabel);
             headerPanel.Controls.Add(_customerLookup);
             headerPanel.Controls.Add(productSearchLabel);
@@ -234,6 +244,7 @@ namespace MMNextPOS.WinForms
                 Width = 120,
                 Height = 30
             };
+            BrandTheme.StyleSecondaryButton(_addLineButton);
             _addLineButton.ToolTip = "Add a product line to the sale";
             _addLineButton.Click += async (s, e) => await AddProductLineAsync();
 
@@ -244,6 +255,7 @@ namespace MMNextPOS.WinForms
                 Width = 120,
                 Height = 30
             };
+            BrandTheme.StyleGhostButton(_removeLineButton);
             _removeLineButton.ToolTip = "Remove the selected product line";
             _removeLineButton.Click += (s, e) => RemoveSelectedLine();
 
@@ -251,31 +263,36 @@ namespace MMNextPOS.WinForms
             lineButtonsPanel.Controls.Add(_removeLineButton);
 
             // Total label panel
-            var totalPanel = new NativePanel
+            var totalPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(0, 4, 0, 4),
+                Padding = new Padding(16, 6, 16, 6)
             };
 
             _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
-                Location = new Point(10, 10),
-                AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(300, 30)
+                Appearance = { Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                BackColor = BrandTheme.Surface,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleRight,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             totalPanel.Controls.Add(_totalLabel);
 
             // Payment panel
-            var paymentPanel = new NativePanel
+            var paymentPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(0, 4, 0, 4)
             };
             var tenderedLabel = new NativeLabel
             {
                 Text = "Tendered:",
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 Location = new Point(10, 12),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(70, 22)
@@ -290,6 +307,9 @@ namespace MMNextPOS.WinForms
             var methodLabel = new NativeLabel
             {
                 Text = "Method:",
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 Location = new Point(215, 12),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(55, 22)
@@ -306,6 +326,9 @@ namespace MMNextPOS.WinForms
             var changeLabel = new NativeLabel
             {
                 Text = "Change due:",
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 Location = new Point(415, 12),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(75, 22)
@@ -316,11 +339,14 @@ namespace MMNextPOS.WinForms
                 Location = new Point(495, 8),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(100, 22),
-                Appearance = { Font = new Font("Segoe UI", 10, FontStyle.Bold) }
+                Appearance = { Font = new Font("Segoe UI", 13, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                BackColor = BrandTheme.Surface
             };
             _tenderedEdit.EditValueChanged += (s, e) => UpdateChangeDue();
             _paymentMethodCombo.SelectedIndexChanged += (s, e) => UpdateChangeDue();
 
+            BrandTheme.StyleInput(_tenderedEdit);
+            BrandTheme.StyleInput(_paymentMethodCombo);
             paymentPanel.Controls.Add(tenderedLabel);
             paymentPanel.Controls.Add(_tenderedEdit);
             paymentPanel.Controls.Add(methodLabel);
@@ -342,6 +368,8 @@ namespace MMNextPOS.WinForms
                 Width = 120,
                 Height = 35
             };
+            _saveButton.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+            BrandTheme.StylePrimaryButton(_saveButton);
             _saveButton.ToolTip = "Save the current sale";
             _saveButton.Click += async (s, e) => await SaveSaleAsync();
 
@@ -352,6 +380,7 @@ namespace MMNextPOS.WinForms
                 Width = 100,
                 Height = 35
             };
+            BrandTheme.StyleSecondaryButton(_holdButton);
             _holdButton.ToolTip = "Hold the current draft for later resumption";
             _holdButton.Click += async (s, e) => await HoldDraftAsync();
 
@@ -363,6 +392,7 @@ namespace MMNextPOS.WinForms
                 Height = 35,
                 Enabled = false
             };
+            BrandTheme.StyleSecondaryButton(_printButton);
             _printButton.ToolTip = "Print a receipt for the current sale";
             _printButton.Click += async (s, e) => await PrintReceiptAsync();
 
@@ -373,6 +403,7 @@ namespace MMNextPOS.WinForms
                 Width = 100,
                 Height = 35
             };
+            BrandTheme.StyleGhostButton(_cancelButton);
             _cancelButton.ToolTip = "Cancel the current sale and close the form";
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
@@ -385,7 +416,9 @@ namespace MMNextPOS.WinForms
             _progressBar = new NativeProgressBar
             {
                 Dock = DockStyle.Bottom,
-                Height = 24
+                Height = 18,
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.CreamAlt
             };
 
             // Assemble
@@ -672,6 +705,8 @@ namespace MMNextPOS.WinForms
             var tendered = (decimal)_tenderedEdit.Value;
             var change = Math.Max(0m, tendered - total);
             _changeDueLabel.Text = change.ToString("C2");
+            _changeDueLabel.Appearance.ForeColor =
+                tendered > 0m && tendered < total ? BrandTheme.Danger : BrandTheme.Primary;
         }
 
         private async Task SaveSaleAsync()
