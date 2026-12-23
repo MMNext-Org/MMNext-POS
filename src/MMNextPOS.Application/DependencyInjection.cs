@@ -248,6 +248,13 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IPurchaseReportService, Services.PurchaseReportService>();
             services.AddScoped<Services.ISalesReportService, Services.SalesReportService>();
 
+            // Phase C: payment QR (manual confirm), e-receipt share, auto-update check
+            services.Configure<Services.PaymentQrOptions>(configuration.GetSection(Services.PaymentQrOptions.SectionName));
+            services.AddScoped<Services.IPaymentQrService, Services.PaymentQrService>();
+            services.AddScoped<Services.IEReceiptShareService, Services.EReceiptShareService>();
+            services.Configure<Services.UpdateOptions>(configuration.GetSection(Services.UpdateOptions.SectionName));
+            services.AddScoped<Services.IAutoUpdateService, Services.AutoUpdateService>();
+
             return services;
         }
     }
