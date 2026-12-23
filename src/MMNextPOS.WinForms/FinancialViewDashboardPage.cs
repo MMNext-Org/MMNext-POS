@@ -34,7 +34,7 @@ namespace MMNextPOS.WinForms
         private NativeLabel _receivableValue = null!;
         private NativeLabel _payableValue = null!;
 
-        private NativePanel _monthlyChartPanel = null!;
+        private CardPanel _monthlyChartPanel = null!;
         private DataGridView _monthlyGrid = null!;
         private DataGridView _receivablesGrid = null!;
         private DataGridView _payablesGrid = null!;
@@ -99,7 +99,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Financial View Dashboard",
                 Font = new Font("Segoe UI", 16, FontStyle.Bold),
-                ForeColor = Color.FromArgb(0, 122, 204),
+                ForeColor = BrandTheme.Text,
                 Location = new Point(0, 12),
                 Size = new Size(420, 28),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -120,6 +120,7 @@ namespace MMNextPOS.WinForms
                 Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _fromDateEdit.EditValue = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-11);
+            BrandTheme.StyleInput(_fromDateEdit);
             panel.Controls.Add(_fromDateEdit);
 
             panel.Controls.Add(new NativeLabel
@@ -137,6 +138,7 @@ namespace MMNextPOS.WinForms
                 Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _toDateEdit.EditValue = DateTime.Today;
+            BrandTheme.StyleInput(_toDateEdit);
             panel.Controls.Add(_toDateEdit);
 
             _refreshButton = new NativeButton
@@ -145,55 +147,15 @@ namespace MMNextPOS.WinForms
                 Location = new Point(785, 10),
                 Size = new Size(90, 32)
             };
+            BrandTheme.StylePrimaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadAsync();
             panel.Controls.Add(_refreshButton);
 
             root.Controls.Add(panel, 0, 0);
         }
 
-        private NativePanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel)
-        {
-            var card = new NativePanel
-            {
-                Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None,
-                Appearance = { BackColor = Color.White }
-            };
-
-            var accentBar = new NativePanel
-            {
-                Dock = DockStyle.Left,
-                Width = 6,
-                BorderStyle = BorderStyle.None,
-                Appearance = { BackColor = accent }
-            };
-            card.Controls.Add(accentBar);
-
-            var titleLabel = new NativeLabel
-            {
-                Text = title,
-                Font = new Font("Segoe UI", 10),
-                ForeColor = Color.Gray,
-                Dock = DockStyle.Top,
-                Height = 24,
-                Padding = new Padding(12, 8, 12, 0),
-                AutoSizeMode = NativeLabelAutoSizeMode.None
-            };
-            card.Controls.Add(titleLabel);
-
-            valueLabel = new NativeLabel
-            {
-                Text = "-",
-                Font = new Font("Segoe UI", 17, FontStyle.Bold),
-                ForeColor = accent,
-                Dock = DockStyle.Fill,
-                Padding = new Padding(12, 0, 12, 8),
-                AutoSizeMode = NativeLabelAutoSizeMode.None
-            };
-            card.Controls.Add(valueLabel);
-
-            return card;
-        }
+        private CardPanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel) =>
+            BrandTheme.CreateKpiCard(title, accent, out valueLabel);
 
         private void BuildKpiRow(TableLayoutPanel root)
         {
@@ -208,28 +170,29 @@ namespace MMNextPOS.WinForms
                 row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6f));
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            row.Controls.Add(CreateKpiCard("Revenue", Color.FromArgb(0, 122, 204), out _revenueValue), 0, 0);
-            row.Controls.Add(CreateKpiCard("Cost of Goods", Color.FromArgb(111, 66, 193), out _cogsValue), 1, 0);
-            row.Controls.Add(CreateKpiCard("Expenses", Color.FromArgb(255, 138, 101), out _expenseValue), 2, 0);
-            row.Controls.Add(CreateKpiCard("Net Profit", Color.FromArgb(40, 167, 69), out _netProfitValue), 3, 0);
-            row.Controls.Add(CreateKpiCard("Receivables", Color.FromArgb(23, 162, 184), out _receivableValue), 4, 0);
-            row.Controls.Add(CreateKpiCard("Payables", Color.FromArgb(220, 53, 69), out _payableValue), 5, 0);
+            row.Controls.Add(CreateKpiCard("Revenue", BrandTheme.Primary, out _revenueValue), 0, 0);
+            row.Controls.Add(CreateKpiCard("Cost of Goods", BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Accent, 0.45), out _cogsValue), 1, 0);
+            row.Controls.Add(CreateKpiCard("Expenses", BrandTheme.Warning, out _expenseValue), 2, 0);
+            row.Controls.Add(CreateKpiCard("Net Profit", BrandTheme.Primary, out _netProfitValue), 3, 0);
+            row.Controls.Add(CreateKpiCard("Receivables", BrandTheme.Blend(BrandTheme.Accent, BrandTheme.Primary, 0.35), out _receivableValue), 4, 0);
+            row.Controls.Add(CreateKpiCard("Payables", BrandTheme.Danger, out _payableValue), 5, 0);
 
             root.Controls.Add(row, 0, 1);
         }
 
         private void BuildChartRow(TableLayoutPanel root)
         {
-            _monthlyChartPanel = new NativePanel
+            _monthlyChartPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None,
+                Margin = new Padding(6, 4, 6, 4),
                 Padding = new Padding(0, 4, 0, 4)
             };
             _monthlyChartPanel.Controls.Add(new NativeLabel
             {
                 Text = "Monthly Income vs Expense",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
                 Location = new Point(4, 2),
                 Size = new Size(400, 22),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -239,7 +202,7 @@ namespace MMNextPOS.WinForms
                 Name = "chartLegendIncome",
                 Text = "■ Income",
                 Font = new Font("Segoe UI", 8),
-                ForeColor = Color.FromArgb(0, 122, 204),
+                ForeColor = BrandTheme.Primary,
                 Location = new Point(430, 4),
                 Size = new Size(70, 18),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -249,7 +212,7 @@ namespace MMNextPOS.WinForms
                 Name = "chartLegendExpense",
                 Text = "■ Expense",
                 Font = new Font("Segoe UI", 8),
-                ForeColor = Color.FromArgb(220, 53, 69),
+                ForeColor = BrandTheme.Danger,
                 Location = new Point(505, 4),
                 Size = new Size(70, 18),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -260,18 +223,20 @@ namespace MMNextPOS.WinForms
 
         private static DataGridView CreateGrid() => NativeGridHelper.CreateListGrid();
 
-        private NativePanel CreateGridPanel(string title, out DataGridView grid)
+        private CardPanel CreateGridPanel(string title, out DataGridView grid)
         {
-            var panel = new NativePanel
+            var panel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(6, 4, 6, 4),
+                Padding = new Padding(14, 10, 14, 12)
             };
 
             var titleLabel = new NativeLabel
             {
                 Text = title,
                 Font = new Font("Segoe UI", 11, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 24,
                 Padding = new Padding(4, 2, 4, 0),
@@ -406,7 +371,7 @@ namespace MMNextPOS.WinForms
 
             var net = revenue - cogs - expenseTotal;
             _netProfitValue.Text = net.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
-            _netProfitValue.ForeColor = net >= 0 ? Color.FromArgb(40, 167, 69) : Color.FromArgb(220, 53, 69);
+            _netProfitValue.ForeColor = net >= 0 ? BrandTheme.Primary : BrandTheme.Danger;
 
             _receivableValue.Text = receivables.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
             _payableValue.Text = payables.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
@@ -432,6 +397,7 @@ namespace MMNextPOS.WinForms
                 _monthlyChartPanel.Controls.Add(new NativeLabel
                 {
                     Text = "No financial data in the selected range.",
+                    ForeColor = BrandTheme.MutedText,
                     Location = new Point(20, 40),
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
                     Size = new Size(400, 20)
@@ -465,7 +431,7 @@ namespace MMNextPOS.WinForms
                     Location = new Point((int)x, (int)(chartTop + (chartHeight - incomeHeight))),
                     Size = new Size((int)barWidth, Math.Max(2, (int)incomeHeight)),
                     BorderStyle = BorderStyle.None,
-                    Appearance = { BackColor = Color.FromArgb(0, 122, 204) }
+                    Appearance = { BackColor = BrandTheme.Primary }
                 };
                 _monthlyChartPanel.Controls.Add(incomeBar);
 
@@ -475,7 +441,7 @@ namespace MMNextPOS.WinForms
                     Location = new Point((int)(x + barWidth + barGap), (int)(chartTop + (chartHeight - expenseHeight))),
                     Size = new Size((int)barWidth, Math.Max(2, (int)expenseHeight)),
                     BorderStyle = BorderStyle.None,
-                    Appearance = { BackColor = Color.FromArgb(220, 53, 69) }
+                    Appearance = { BackColor = BrandTheme.Danger }
                 };
                 _monthlyChartPanel.Controls.Add(expenseBar);
 

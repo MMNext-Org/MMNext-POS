@@ -26,17 +26,17 @@ namespace MMNextPOS.WinForms
         private NativeDateEdit _asOfDateEdit = null!;
 
         // KPI tiles
-        private NativePanel _todaySalesCard = null!;
+        private Panel _todaySalesCard = null!;
         private NativeLabel _todaySalesValue = null!;
-        private NativePanel _productCountCard = null!;
+        private Panel _productCountCard = null!;
         private NativeLabel _productCountValue = null!;
-        private NativePanel _lowStockCard = null!;
+        private Panel _lowStockCard = null!;
         private NativeLabel _lowStockValue = null!;
-        private NativePanel _outstandingCard = null!;
+        private Panel _outstandingCard = null!;
         private NativeLabel _outstandingValue = null!;
-        private NativePanel _customerCountCard = null!;
+        private Panel _customerCountCard = null!;
         private NativeLabel _customerCountValue = null!;
-        private NativePanel _supplierCountCard = null!;
+        private Panel _supplierCountCard = null!;
         private NativeLabel _supplierCountValue = null!;
 
         // Grids
@@ -100,7 +100,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Quick Summary Dashboard",
                 Font = new Font("Segoe UI", 16, FontStyle.Bold),
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.Text,
                 Location = new Point(0, 12),
                 Size = new Size(400, 28),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -122,6 +122,7 @@ namespace MMNextPOS.WinForms
                 Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _asOfDateEdit.EditValue = DateTime.Today;
+            BrandTheme.StyleInput(_asOfDateEdit);
             panel.Controls.Add(_asOfDateEdit);
 
             _refreshButton = new NativeButton
@@ -130,55 +131,15 @@ namespace MMNextPOS.WinForms
                 Location = new Point(620, 10),
                 Size = new Size(90, 32)
             };
+            BrandTheme.StylePrimaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadAsync();
             panel.Controls.Add(_refreshButton);
 
             root.Controls.Add(panel, 0, 0);
         }
 
-        private NativePanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel)
-        {
-            var card = new NativePanel
-            {
-                Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None,
-                Appearance = { BackColor = BrandTheme.Surface }
-            };
-
-            var accentBar = new NativePanel
-            {
-                Dock = DockStyle.Left,
-                Width = 6,
-                BorderStyle = BorderStyle.None,
-                Appearance = { BackColor = accent }
-            };
-            card.Controls.Add(accentBar);
-
-            var titleLabel = new NativeLabel
-            {
-                Text = title,
-                Font = new Font("Segoe UI", 10),
-                ForeColor = BrandTheme.MutedText,
-                Dock = DockStyle.Top,
-                Height = 24,
-                Padding = new Padding(12, 8, 12, 0),
-                AutoSizeMode = NativeLabelAutoSizeMode.None
-            };
-            card.Controls.Add(titleLabel);
-
-            valueLabel = new NativeLabel
-            {
-                Text = "-",
-                Font = new Font("Segoe UI", 20, FontStyle.Bold),
-                ForeColor = accent,
-                Dock = DockStyle.Fill,
-                Padding = new Padding(12, 0, 12, 8),
-                AutoSizeMode = NativeLabelAutoSizeMode.None
-            };
-            card.Controls.Add(valueLabel);
-
-            return card;
-        }
+        private CardPanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel) =>
+            BrandTheme.CreateKpiCard(title, accent, out valueLabel);
 
         private void BuildKpiRow(TableLayoutPanel root)
         {
@@ -197,8 +158,8 @@ namespace MMNextPOS.WinForms
             row.Controls.Add(_productCountCard = CreateKpiCard("Products", BrandTheme.Accent, out _productCountValue), 1, 0);
             row.Controls.Add(_lowStockCard = CreateKpiCard("Low Stock", BrandTheme.Warning, out _lowStockValue), 2, 0);
             row.Controls.Add(_outstandingCard = CreateKpiCard("Receivables", BrandTheme.Danger, out _outstandingValue), 3, 0);
-            row.Controls.Add(_customerCountCard = CreateKpiCard("Customers", Color.FromArgb(111, 66, 193), out _customerCountValue), 4, 0);
-            row.Controls.Add(_supplierCountCard = CreateKpiCard("Suppliers", Color.FromArgb(23, 162, 184), out _supplierCountValue), 5, 0);
+            row.Controls.Add(_customerCountCard = CreateKpiCard("Customers", BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Accent, 0.45), out _customerCountValue), 4, 0);
+            row.Controls.Add(_supplierCountCard = CreateKpiCard("Suppliers", BrandTheme.Blend(BrandTheme.Accent, BrandTheme.Primary, 0.35), out _supplierCountValue), 5, 0);
 
             root.Controls.Add(row, 0, 1);
         }
@@ -219,16 +180,18 @@ namespace MMNextPOS.WinForms
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             // Recent sales
-            var recentPanel = new NativePanel
+            var recentPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(6, 4, 6, 4),
+                Padding = new Padding(14, 10, 14, 12)
             };
 
             var recentTitle = new NativeLabel
             {
                 Text = "Recent Sales",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 28,
                 Padding = new Padding(4, 2, 4, 0),
@@ -241,16 +204,18 @@ namespace MMNextPOS.WinForms
             row.Controls.Add(recentPanel, 0, 0);
 
             // Top products
-            var topPanel = new NativePanel
+            var topPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(6, 4, 6, 4),
+                Padding = new Padding(14, 10, 14, 12)
             };
 
             var topTitle = new NativeLabel
             {
                 Text = "Top Selling Products",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 28,
                 Padding = new Padding(4, 2, 4, 0),
@@ -267,16 +232,18 @@ namespace MMNextPOS.WinForms
 
         private void BuildLowStockRow(TableLayoutPanel root)
         {
-            var panel = new NativePanel
+            var panel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(6, 4, 6, 4),
+                Padding = new Padding(14, 10, 14, 12)
             };
 
             var lowStockTitle = new NativeLabel
             {
                 Text = "Low Stock Items",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 28,
                 Padding = new Padding(4, 2, 4, 0),
@@ -377,8 +344,8 @@ namespace MMNextPOS.WinForms
             _customerCountValue.Text = customerCount.ToString("N0");
             _supplierCountValue.Text = supplierCount.ToString("N0");
 
-            _lowStockValue.ForeColor = lowStockCount > 0 ? Color.FromArgb(255, 193, 7) : Color.FromArgb(40, 167, 69);
-            _outstandingValue.ForeColor = receivables > 0 ? Color.FromArgb(220, 53, 69) : Color.FromArgb(40, 167, 69);
+            _lowStockValue.ForeColor = lowStockCount > 0 ? BrandTheme.Warning : BrandTheme.Primary;
+            _outstandingValue.ForeColor = receivables > 0 ? BrandTheme.Danger : BrandTheme.Primary;
 
             BindGrid(_recentSalesGrid, recentSales);
             BindGrid(_topProductsGrid, topProducts);

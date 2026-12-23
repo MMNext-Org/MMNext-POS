@@ -132,6 +132,7 @@ namespace MMNextPOS.WinForms
         private readonly List<(string Caption, Control Content)> _navigationPages = new();
         private NativePanel _sidebarPanel = null!;
         private NativeLabel _userInfoLabel = null!;
+        private int _navHoverIndex = -1;
 
         public MainForm(
                     IServiceProvider serviceProvider,
@@ -235,12 +236,27 @@ namespace MMNextPOS.WinForms
                 BorderStyle = BorderStyle.None,
                 IntegralHeight = false,
                 Font = BrandTheme.BodyFont,
-                ItemHeight = BrandTheme.NavItemHeight,
-                BackColor = BrandTheme.PrimaryDark,
+                ItemHeight = 40,
+                BackColor = BrandTheme.Sidebar,
                 ForeColor = BrandTheme.SidebarText,
-                DrawMode = DrawMode.OwnerDrawFixed
+                DrawMode = DrawMode.OwnerDrawFixed,
+                Cursor = Cursors.Hand
             };
             _navigationList.DrawItem += DrawNavigationItem;
+            _navigationList.MouseMove += (s, e) =>
+            {
+                var index = _navigationList.IndexFromPoint(e.Location);
+                if (index != _navHoverIndex)
+                {
+                    _navHoverIndex = index;
+                    _navigationList.Invalidate();
+                }
+            };
+            _navigationList.MouseLeave += (s, e) =>
+            {
+                _navHoverIndex = -1;
+                _navigationList.Invalidate();
+            };
             _navigationList.SelectedIndexChanged += (s, e) => ShowNavigationPage(_navigationList.SelectedIndex);
 
             // User info panel at top of navigation
@@ -250,7 +266,7 @@ namespace MMNextPOS.WinForms
                 Height = 100,
                 BorderStyle = BorderStyle.None,
                 Padding = new Padding(10, 5, 10, 5),
-                Appearance = { BackColor = BrandTheme.PrimaryDark }
+                Appearance = { BackColor = BrandTheme.Sidebar }
             };
 
             var userInfoLayout = new TableLayoutPanel
@@ -271,7 +287,8 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Text = "Loading...",
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Padding = new Padding(4, 2, 0, 0),
+                Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = BrandTheme.SidebarText },
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
@@ -285,9 +302,9 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = 30,
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { BackColor = BrandTheme.Primary, ForeColor = System.Drawing.Color.White },
-                ButtonStyle = NativeBorderStyle.Simple
+                Margin = new Padding(0, 4, 6, 4)
             };
+            BrandTheme.StyleSidebarButton(changePasswordButton);
             changePasswordButton.Click += OnChangePasswordClick;
             userInfoLayout.Controls.Add(changePasswordButton, 0, 1);
 
@@ -298,9 +315,9 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = 30,
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { BackColor = BrandTheme.Danger, ForeColor = System.Drawing.Color.White },
-                ButtonStyle = NativeBorderStyle.Simple
+                Margin = new Padding(0, 4, 6, 4)
             };
+            BrandTheme.StyleDangerButton(logoutButton);
             logoutButton.Click += OnLogoutClick;
             userInfoLayout.Controls.Add(logoutButton, 1, 1);
 
@@ -311,8 +328,10 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = 30,
                 Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                ToolTip = "Switch UI language"
+                ToolTip = "Switch UI language",
+                Margin = new Padding(0, 4, 0, 4)
             };
+            BrandTheme.StyleSidebarButton(_languageButton);
             _languageButton.Click += (s, e) => ToggleUiLanguage();
             userInfoLayout.Controls.Add(_languageButton, 2, 1);
 
@@ -322,19 +341,17 @@ namespace MMNextPOS.WinForms
             _sidebarPanel = new NativePanel
             {
                 Dock = DockStyle.Left,
-                Width = 300,
-                MinimumSize = new System.Drawing.Size(300, 0),
+                Width = 276,
+                MinimumSize = new System.Drawing.Size(276, 0),
                 BorderStyle = BorderStyle.None,
-                Appearance = { BackColor = BrandTheme.PrimaryDark }
+                Appearance = { BackColor = BrandTheme.Sidebar }
             };
             // Brand header: real logo + app name at the top of the sidebar.
-            var brandPanel = new NativePanel
+            var brandPanel = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 76,
-                BorderStyle = BorderStyle.None,
-                Padding = new Padding(14, 10, 14, 10),
-                Appearance = { BackColor = BrandTheme.PrimaryDark }
+                Height = 84,
+                Padding = new Padding(16, 12, 16, 14)
             };
             var brandLogo = BrandAssets.CreateLogoBox(56);
             brandLogo.Dock = DockStyle.Left;
@@ -344,6 +361,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Text = "MMNext POS",
                 Font = new System.Drawing.Font("Segoe UI", 15F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                BackColor = System.Drawing.Color.Transparent,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center }, ForeColor = System.Drawing.Color.White },
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Padding = new Padding(12, 0, 0, 0)
@@ -360,9 +378,10 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 BackColor = BrandTheme.Cream,
-                Padding = new Padding(BrandTheme.Spacing)
+                Padding = new Padding(16)
             };
             this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
             this.Controls.Add(_mainContainer);
             this.Controls.Add(_sidebarPanel);
         }
@@ -371,20 +390,42 @@ namespace MMNextPOS.WinForms
         {
             if (e.Index < 0) return;
             var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            using var back = new System.Drawing.SolidBrush(
-                selected ? BrandTheme.SidebarSelected : BrandTheme.PrimaryDark);
-            e.Graphics.FillRectangle(back, e.Bounds);
-            if (selected)
+            var hovered = e.Index == _navHoverIndex && !selected;
+
+            using (var back = new System.Drawing.SolidBrush(BrandTheme.Sidebar))
             {
-                using var accent = new System.Drawing.SolidBrush(BrandTheme.Accent);
-                e.Graphics.FillRectangle(accent,
-                    new System.Drawing.Rectangle(e.Bounds.X, e.Bounds.Y, 4, e.Bounds.Height));
+                e.Graphics.FillRectangle(back, e.Bounds);
             }
+
+            if (selected || hovered)
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var pill = new System.Drawing.Rectangle(
+                    e.Bounds.X + 10, e.Bounds.Y + 3, e.Bounds.Width - 20, e.Bounds.Height - 6);
+                using var path = BrandTheme.RoundedRect(pill, 8);
+                using var pillBrush = new System.Drawing.SolidBrush(
+                    selected
+                        ? BrandTheme.SidebarSelected
+                        : BrandTheme.Blend(BrandTheme.Sidebar, BrandTheme.SidebarSelected, 0.45));
+                e.Graphics.FillPath(pillBrush, path);
+                if (selected)
+                {
+                    using var accent = new System.Drawing.SolidBrush(BrandTheme.Accent);
+                    e.Graphics.FillRectangle(accent,
+                        new System.Drawing.Rectangle(pill.X, pill.Y + 8, 4, pill.Height - 16));
+                }
+            }
+
             var text = _navigationList.Items[e.Index]?.ToString() ?? string.Empty;
             var textBounds = new System.Drawing.Rectangle(
-                e.Bounds.X + 16, e.Bounds.Y, e.Bounds.Width - 16, e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, text, BrandTheme.BodyFont, textBounds,
-                BrandTheme.SidebarText,
+                e.Bounds.X + 28, e.Bounds.Y, e.Bounds.Width - 40, e.Bounds.Height);
+            using var font = new System.Drawing.Font(
+                BrandTheme.FontFamily, 10.5F,
+                selected ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular);
+            TextRenderer.DrawText(e.Graphics, text, font, textBounds,
+                selected
+                    ? System.Drawing.Color.White
+                    : BrandTheme.Blend(BrandTheme.SidebarText, BrandTheme.Sidebar, 0.12),
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 

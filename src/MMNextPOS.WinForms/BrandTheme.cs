@@ -88,6 +88,19 @@ namespace MMNextPOS.WinForms
             StyleButton(button, Surface, MutedText, CreamAlt, Selection, borderSize: 0, Border);
         }
 
+        /// <summary>Quiet button on the dark sidebar (Change Password / language toggle).</summary>
+        public static void StyleSidebarButton(Button button)
+        {
+            StyleButton(
+                button,
+                Blend(Sidebar, SidebarText, 0.14),
+                SidebarText,
+                Blend(Sidebar, SidebarText, 0.26),
+                Blend(Sidebar, SidebarText, 0.34),
+                borderSize: 0,
+                Border);
+        }
+
         /// <summary>Destructive action in the palette Danger color.</summary>
         public static void StyleDangerButton(Button button)
         {
@@ -193,6 +206,56 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty
             };
+        }
+
+        /// <summary>
+        /// Dashboard KPI tile: rounded surface card, accent rule on top,
+        /// muted caption, large value. The caller keeps the value label
+        /// and may recolor it for warning/danger states.
+        /// </summary>
+        public static CardPanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel)
+        {
+            var card = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(6, 4, 6, 4),
+                Padding = new Padding(16, 12, 16, 12)
+            };
+
+            var accentBar = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 4,
+                BackColor = accent,
+                Margin = Padding.Empty
+            };
+            card.Controls.Add(accentBar);
+
+            var titleLabel = new NativeLabel
+            {
+                Text = title,
+                Font = new Font(FontFamily, 10F, FontStyle.Bold),
+                ForeColor = MutedText,
+                BackColor = Surface,
+                Dock = DockStyle.Top,
+                Height = 26,
+                Padding = new Padding(0, 8, 0, 0),
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            card.Controls.Add(titleLabel);
+
+            valueLabel = new NativeLabel
+            {
+                Text = "-",
+                Font = new Font(FontFamily, 18F, FontStyle.Bold),
+                ForeColor = Text,
+                BackColor = Surface,
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            card.Controls.Add(valueLabel);
+            return card;
         }
 
         /// <summary>Apply brand styling to a list/dashboard grid in place.</summary>
