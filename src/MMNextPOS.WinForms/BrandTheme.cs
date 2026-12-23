@@ -1,4 +1,6 @@
+using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace MMNextPOS.WinForms
@@ -8,6 +10,12 @@ namespace MMNextPOS.WinForms
     /// palette (default MMNext Green = green "N" logo, light-green check,
     /// cream tile), so switching theme recolors everything painted from
     /// here. Fonts/spacing stay constant. Native WinForms only.
+    ///
+    /// The Style* helpers below are the shared polish kit (rounded
+    /// buttons with hover/pressed states, focus-tinted inputs, cards):
+    /// every color is read from the palette at call time, so Midnight
+    /// Dark and the other themes stay readable with no hard-coded
+    /// colors in forms.
     /// </summary>
     public static class BrandTheme
     {
@@ -24,8 +32,15 @@ namespace MMNextPOS.WinForms
         public static Color Border => ThemeManager.Current.Border;
         public static Color Danger => ThemeManager.Current.Danger;
         public static Color Warning => ThemeManager.Current.Warning;
+        public static Color Sidebar => ThemeManager.Current.Sidebar;
         public static Color SidebarText => ThemeManager.Current.SidebarText;
         public static Color SidebarSelected => ThemeManager.Current.SidebarSelected;
+        public static Color Selection => ThemeManager.Current.Selection;
+        public static Color GridHeader => ThemeManager.Current.GridHeader;
+        public static Color GridAltRow => ThemeManager.Current.GridAltRow;
+
+        /// <summary>Text on a Primary fill; every palette's Primary is dark enough for white.</summary>
+        public static Color OnPrimary => Color.White;
 
         public const string FontFamily = "Segoe UI";
         public static Font TitleFont => new(FontFamily, 16F, FontStyle.Bold);
@@ -39,6 +54,146 @@ namespace MMNextPOS.WinForms
         public const int NavItemHeight = 36;
         public const int GridRowHeight = 28;
         public const int GridHeaderHeight = 34;
+        public const int CornerRadius = 10;
+
+        /// <summary>Mix two palette colors; ratio is the share of <paramref name="b"/> (0..1).</summary>
+        public static Color Blend(Color a, Color b, double ratio)
+        {
+            ratio = Math.Clamp(ratio, 0d, 1d);
+            return Color.FromArgb(
+                (int)Math.Round(a.R + (b.R - a.R) * ratio),
+                (int)Math.Round(a.G + (b.G - a.G) * ratio),
+                (int)Math.Round(a.B + (b.B - a.B) * ratio));
+        }
+
+        // -----------------------------------------------------------------
+        // Buttons
+        // -----------------------------------------------------------------
+
+        /// <summary>Filled primary action: palette Primary, hover/pressed shades, rounded corners.</summary>
+        public static void StylePrimaryButton(Button button)
+        {
+            StyleButton(button, Primary, OnPrimary, PrimaryHover, PrimaryDark, borderSize: 0, Border);
+        }
+
+        /// <summary>Outlined secondary action on the surface color.</summary>
+        public static void StyleSecondaryButton(Button button)
+        {
+            StyleButton(button, Surface, Text, CreamAlt, Selection, borderSize: 1, Border);
+        }
+
+        /// <summary>Quiet text-only action (Cancel / Exit / Close).</summary>
+        public static void StyleGhostButton(Button button)
+        {
+            StyleButton(button, Surface, MutedText, CreamAlt, Selection, borderSize: 0, Border);
+        }
+
+        /// <summary>Destructive action in the palette Danger color.</summary>
+        public static void StyleDangerButton(Button button)
+        {
+            StyleButton(button, Danger, OnPrimary, Blend(Danger, Text, 0.15), Blend(Danger, Text, 0.3), borderSize: 0, Border);
+        }
+
+        private static void StyleButton(
+            Button button, Color back, Color fore, Color hover, Color pressed, int borderSize, Color borderColor)
+        {
+            button.FlatStyle = FlatStyle.Flat;
+            button.UseVisualStyleBackColor = false;
+            button.BackColor = back;
+            button.ForeColor = fore;
+            button.Cursor = Cursors.Hand;
+            button.FlatAppearance.BorderSize = borderSize;
+            button.FlatAppearance.BorderColor = borderColor;
+            button.FlatAppearance.MouseOverBackColor = hover;
+            button.FlatAppearance.MouseDownBackColor = pressed;
+            ApplyRoundedCorners(button, 8);
+        }
+
+        /// <summary>Clip a control to rounded corners, re-applied whenever it resizes.</summary>
+        public static void ApplyRoundedCorners(Control control, int radius)
+        {
+            void Apply()
+            {
+                if (control.Width <= radius * 2 || control.Height <= radius * 2)
+                    return;
+                using var path = RoundedRect(new Rectangle(0, 0, control.Width, control.Height), radius);
+                control.Region = new Region(path);
+            }
+
+            control.SizeChanged += (s, e) => Apply();
+            Apply();
+        }
+
+        internal static GraphicsPath RoundedRect(Rectangle bounds, int radius)
+        {
+            var path = new GraphicsPath();
+            var d = radius * 2;
+            path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+            path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+            path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+            path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        // -----------------------------------------------------------------
+        // Inputs / labels
+        // -----------------------------------------------------------------
+
+        /// <summary>
+        /// Surface-colored input with palette text/border and a soft
+        /// selection tint while focused, so the active field is obvious
+        /// in light and dark themes alike. Font is left to the caller.
+        /// </summary>
+        public static void StyleInput(Control input)
+        {
+            input.BackColor = Surface;
+            input.ForeColor = Text;
+            switch (input)
+            {
+                case TextBoxBase textBox:
+                    textBox.BorderStyle = BorderStyle.FixedSingle;
+                    break;
+                case ComboBox combo:
+                    combo.FlatStyle = FlatStyle.Flat;
+                    break;
+                case NumericUpDown spin:
+                    spin.BorderStyle = BorderStyle.FixedSingle;
+                    break;
+            }
+
+            input.Enter += (s, e) => input.BackColor = Blend(Surface, Selection, 0.45);
+            input.Leave += (s, e) => input.BackColor = Surface;
+        }
+
+        /// <summary>Bold field caption above an input.</summary>
+        public static void StyleFieldLabel(Label label)
+        {
+            label.Font = new Font(FontFamily, 10F, FontStyle.Bold);
+            label.ForeColor = Text;
+            label.BackColor = Color.Transparent;
+            label.TextAlign = ContentAlignment.BottomLeft;
+        }
+
+        /// <summary>Small muted hint / note text.</summary>
+        public static void StyleHintLabel(Label label)
+        {
+            label.Font = SmallFont;
+            label.ForeColor = MutedText;
+            label.BackColor = Color.Transparent;
+        }
+
+        /// <summary>Thin accent rule used under titles and headers.</summary>
+        public static Panel CreateAccentBar(int height = 3)
+        {
+            return new Panel
+            {
+                Height = height,
+                BackColor = Accent,
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty
+            };
+        }
 
         /// <summary>Apply brand styling to a list/dashboard grid in place.</summary>
         public static void StyleGrid(DataGridView grid)
@@ -74,6 +229,95 @@ namespace MMNextPOS.WinForms
                 SelectionBackColor = ThemeManager.Current.Selection,
                 SelectionForeColor = Text
             };
+        }
+    }
+
+    /// <summary>
+    /// Rounded surface card with a palette border and a soft drop
+    /// shadow. Give it padding so children stay clear of the corners;
+    /// the corners show the parent's background, so host it on a solid
+    /// palette background (Cream / BackgroundAlt).
+    /// </summary>
+    public class CardPanel : Panel
+    {
+        public CardPanel()
+        {
+            BackColor = BrandTheme.Surface;
+            DoubleBuffered = true;
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.ResizeRedraw |
+                ControlStyles.UserPaint,
+                true);
+        }
+
+        public int CornerRadius { get; set; } = BrandTheme.CornerRadius;
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Corners outside the rounded card show the host background.
+            var host = Parent?.BackColor ?? BrandTheme.Cream;
+            e.Graphics.Clear(host);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var bounds = new Rectangle(0, 0, Width - 1, Height - 3);
+
+            // Soft shadow one step below the card.
+            var shadowBounds = new Rectangle(2, 3, Width - 5, Height - 4);
+            using (var shadowPath = BrandTheme.RoundedRect(shadowBounds, CornerRadius))
+            using (var shadowBrush = new SolidBrush(Color.FromArgb(70, BrandTheme.Border)))
+            {
+                g.FillPath(shadowBrush, shadowPath);
+            }
+
+            using var path = BrandTheme.RoundedRect(bounds, CornerRadius);
+            using (var fill = new SolidBrush(BackColor))
+            {
+                g.FillPath(fill, path);
+            }
+
+            using var pen = new Pen(BrandTheme.Border);
+            g.DrawPath(pen, path);
+        }
+    }
+
+    /// <summary>
+    /// Brand header band: PrimaryDark → Primary diagonal gradient with
+    /// an Accent rule along the bottom edge. Host white title text and
+    /// Accent subtitles on it; readable in every palette.
+    /// </summary>
+    public class GradientHeaderPanel : Panel
+    {
+        public GradientHeaderPanel()
+        {
+            BackColor = BrandTheme.PrimaryDark;
+            DoubleBuffered = true;
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.ResizeRedraw |
+                ControlStyles.UserPaint,
+                true);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            if (Width <= 0 || Height <= 0)
+                return;
+            using var brush = new LinearGradientBrush(
+                new Rectangle(0, 0, Width, Height),
+                BrandTheme.PrimaryDark,
+                BrandTheme.Primary,
+                LinearGradientMode.ForwardDiagonal);
+            g.FillRectangle(brush, 0, 0, Width, Height);
+            using var accent = new SolidBrush(BrandTheme.Accent);
+            g.FillRectangle(accent, 0, Height - 3, Width, 3);
         }
     }
 }

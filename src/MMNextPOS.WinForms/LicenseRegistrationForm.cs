@@ -80,20 +80,21 @@ namespace MMNextPOS.WinForms
             MinimizeBox = true;
             KeyPreview = true;
             BackColor = BrandTheme.Cream;
+            ForeColor = BrandTheme.Text;
 
             Controls.Add(BuildCard());
             Controls.Add(BuildHeader());
 
             ValidateForm();
+            Load += (s, e) => _businessEdit.Focus();
         }
 
         private Panel BuildHeader()
         {
-            var header = new Panel
+            var header = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
                 Height = 118,
-                BackColor = BrandTheme.PrimaryDark,
                 Padding = new Padding(28, 22, 28, 18)
             };
 
@@ -104,6 +105,7 @@ namespace MMNextPOS.WinForms
             var titlePanel = new Panel
             {
                 Dock = DockStyle.Fill,
+                BackColor = Color.Transparent,
                 Padding = new Padding(18, 4, 0, 0)
             };
             var title = new Label
@@ -112,6 +114,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 40,
                 Font = new Font(BrandTheme.FontFamily, 22F, FontStyle.Bold),
+                BackColor = Color.Transparent,
                 ForeColor = Color.White
             };
             var subtitle = new Label
@@ -120,6 +123,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 26,
                 Font = new Font(BrandTheme.FontFamily, 11F),
+                BackColor = Color.Transparent,
                 ForeColor = BrandTheme.Accent
             };
             titlePanel.Controls.Add(subtitle);
@@ -139,10 +143,9 @@ namespace MMNextPOS.WinForms
                 Padding = new Padding(28, 24, 28, 20)
             };
 
-            var card = new Panel
+            var card = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BackColor = BrandTheme.Surface,
                 Padding = new Padding(28, 22, 28, 18)
             };
             outer.Controls.Add(card);
@@ -168,6 +171,7 @@ namespace MMNextPOS.WinForms
                 Font = BrandTheme.BodyFont,
                 Properties = { MaxLength = 300, NullValuePrompt = "Shop address (optional)" }
             };
+            BrandTheme.StyleInput(_addressEdit);
             AddRow(layout, _addressEdit, 58);
 
             var note = new Label
@@ -201,7 +205,7 @@ namespace MMNextPOS.WinForms
                 ForeColor = Color.White,
                 Cursor = Cursors.Hand
             };
-            _registerButton.FlatAppearance.BorderSize = 0;
+            BrandTheme.StylePrimaryButton(_registerButton);
             _registerButton.Click += OnRegisterClick;
             AddRow(layout, _registerButton, 56);
 
@@ -216,7 +220,7 @@ namespace MMNextPOS.WinForms
                 ForeColor = BrandTheme.MutedText,
                 Cursor = Cursors.Hand
             };
-            _exitButton.FlatAppearance.BorderSize = 0;
+            BrandTheme.StyleGhostButton(_exitButton);
             AddRow(layout, _exitButton, 34);
 
             AcceptButton = _registerButton;
@@ -233,6 +237,7 @@ namespace MMNextPOS.WinForms
                 Font = new Font(BrandTheme.FontFamily, 11F),
                 Properties = { MaxLength = maxLength, NullValuePrompt = placeholder }
             };
+            BrandTheme.StyleInput(edit);
             edit.EditValueChanged += (s, e) => ValidateForm();
             AddRow(layout, edit, 40);
             return edit;
@@ -243,11 +248,9 @@ namespace MMNextPOS.WinForms
             var label = new Label
             {
                 Text = text,
-                Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
-                ForeColor = BrandTheme.Text,
-                TextAlign = ContentAlignment.BottomLeft
+                Dock = DockStyle.Fill
             };
+            BrandTheme.StyleFieldLabel(label);
             AddRow(layout, label, 26);
         }
 
@@ -263,6 +266,7 @@ namespace MMNextPOS.WinForms
             var ok = IsValid(out _);
             _registerButton.Enabled = ok;
             _registerButton.BackColor = ok ? BrandTheme.Primary : BrandTheme.Border;
+            _registerButton.ForeColor = ok ? BrandTheme.OnPrimary : BrandTheme.MutedText;
             return ok;
         }
 
@@ -318,6 +322,7 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
+            _registerButton.Text = "Registering…";
             _registerButton.Enabled = false;
             _exitButton.Enabled = false;
             ShowStatus("Registering your business…", isError: false);
@@ -349,6 +354,7 @@ namespace MMNextPOS.WinForms
             finally
             {
                 SetWaitCursor(false);
+                _registerButton.Text = "Register";
                 _exitButton.Enabled = true;
                 ValidateForm();
             }

@@ -153,24 +153,39 @@ namespace MMNextPOS.WinForms
             // Form setup
             this.Text = "MMNext POS - Login";
             this.BackColor = BrandTheme.Cream;
-            this.Size = new System.Drawing.Size(480, 720);
+            this.ForeColor = BrandTheme.Text;
+            this.Size = new System.Drawing.Size(500, 740);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(420, 520);
+            this.MinimumSize = new System.Drawing.Size(440, 560);
             this.ShowIcon = true;
             this.ShowInTaskbar = true;
             this.KeyPreview = true;
+
+            // Centered rounded card on the cream background.
+            var outer = new NativePanel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(36, 28, 36, 24)
+            };
+            var card = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(36, 28, 36, 20)
+            };
+            outer.Controls.Add(card);
 
             // Main layout using TableLayoutPanel for proper control ordering
             var mainLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 14, // Will adjust dynamically
-                Padding = new Padding(40, 30, 40, 30)
+                RowCount = 14 // Will adjust dynamically
             };
+            card.Controls.Add(mainLayout);
 
             int row = 0;
 
@@ -186,7 +201,7 @@ namespace MMNextPOS.WinForms
                 Text = "MMNext POS",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center } },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.Text },
                 Font = new System.Drawing.Font("Segoe UI", 24F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_titleLabel, 0, row++);
@@ -203,6 +218,17 @@ namespace MMNextPOS.WinForms
             };
             mainLayout.Controls.Add(_subtitleLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+
+            // Accent rule under the subtitle, centered by side padding.
+            var accentHost = new NativePanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(120, 2, 120, 0),
+                BackColor = BrandTheme.Surface
+            };
+            accentHost.Controls.Add(BrandTheme.CreateAccentBar());
+            mainLayout.Controls.Add(accentHost, 0, row++);
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 12));
 
             // Spacer
             var spacer1 = new NativePanel
@@ -240,7 +266,8 @@ namespace MMNextPOS.WinForms
                 Text = "Username",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Appearance = { ForeColor = BrandTheme.Text },
+                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(usernameLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
@@ -258,6 +285,7 @@ namespace MMNextPOS.WinForms
                     NullValuePromptShowForEmptyValue = true
                 }
             };
+            BrandTheme.StyleInput(_usernameEdit);
             _usernameEdit.KeyDown += OnKeyDown;
             mainLayout.Controls.Add(_usernameEdit, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
@@ -277,7 +305,8 @@ namespace MMNextPOS.WinForms
                 Text = "Password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Appearance = { ForeColor = BrandTheme.Text },
+                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(passwordLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
@@ -297,6 +326,7 @@ namespace MMNextPOS.WinForms
                     UseSystemPasswordChar = true
                 }
             };
+            BrandTheme.StyleInput(_passwordEdit);
             _passwordEdit.KeyDown += OnKeyDown;
             mainLayout.Controls.Add(_passwordEdit, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
@@ -315,7 +345,10 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Text = "Remember me",
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                BackColor = BrandTheme.Surface,
+                ForeColor = BrandTheme.Text,
+                Cursor = Cursors.Hand,
+                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_rememberMeCheck, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
@@ -334,13 +367,9 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Sign In",
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
-                Appearance =
-                {
-                    BackColor = BrandTheme.Primary,
-                    ForeColor = System.Drawing.Color.White
-                }
+                Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
+            BrandTheme.StylePrimaryButton(_loginButton);
             _loginButton.Click += OnLoginClick;
             mainLayout.Controls.Add(_loginButton, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
@@ -350,14 +379,9 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Cancel",
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance =
-                {
-                    BackColor = System.Drawing.Color.Transparent,
-                    ForeColor = System.Drawing.Color.FromArgb(100, 100, 100)
-                },
-                ButtonStyle = NativeBorderStyle.Simple
+                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
+            BrandTheme.StyleGhostButton(_cancelButton);
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             mainLayout.Controls.Add(_cancelButton, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
@@ -377,7 +401,7 @@ namespace MMNextPOS.WinForms
                 Text = "",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.Danger },
                 Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_statusLabel, 0, row++);
@@ -396,7 +420,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // Flexible spacer
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
 
-            this.Controls.Add(mainLayout);
+            this.Controls.Add(outer);
 
             // Focus username field on load
             this.Load += (s, e) => _usernameEdit.Focus();
@@ -456,6 +480,7 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
+            _loginButton.Text = "Signing in…";
             _loginButton.Enabled = false;
             _cancelButton.Enabled = false;
             _usernameEdit.Enabled = false;
@@ -495,6 +520,7 @@ namespace MMNextPOS.WinForms
             finally
             {
                 SetWaitCursor(false);
+                _loginButton.Text = "Sign In";
                 _loginButton.Enabled = true;
                 _cancelButton.Enabled = true;
                 _usernameEdit.Enabled = true;
@@ -512,7 +538,7 @@ namespace MMNextPOS.WinForms
             }
 
             _statusLabel.Text = message;
-            _statusLabel.Appearance.ForeColor = isError ? System.Drawing.Color.Red : System.Drawing.Color.Blue;
+            _statusLabel.Appearance.ForeColor = isError ? BrandTheme.Danger : BrandTheme.Primary;
         }
     }
 }

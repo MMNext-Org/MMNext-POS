@@ -47,20 +47,21 @@ namespace MMNextPOS.WinForms
             MinimizeBox = true;
             KeyPreview = true;
             BackColor = BrandTheme.Cream;
+            ForeColor = BrandTheme.Text;
 
             Controls.Add(BuildCard());
             Controls.Add(BuildHeader());
 
             ValidateForm();
+            Load += (s, e) => _usernameEdit.Focus();
         }
 
         private Panel BuildHeader()
         {
-            var header = new Panel
+            var header = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
                 Height = 118,
-                BackColor = BrandTheme.PrimaryDark,
                 Padding = new Padding(28, 22, 28, 18)
             };
 
@@ -71,6 +72,7 @@ namespace MMNextPOS.WinForms
             var titlePanel = new Panel
             {
                 Dock = DockStyle.Fill,
+                BackColor = Color.Transparent,
                 Padding = new Padding(18, 4, 0, 0)
             };
             var title = new Label
@@ -79,6 +81,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 40,
                 Font = new Font(BrandTheme.FontFamily, 22F, FontStyle.Bold),
+                BackColor = Color.Transparent,
                 ForeColor = Color.White
             };
             var subtitle = new Label
@@ -87,6 +90,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 26,
                 Font = new Font(BrandTheme.FontFamily, 11F),
+                BackColor = Color.Transparent,
                 ForeColor = BrandTheme.Accent
             };
             titlePanel.Controls.Add(subtitle);
@@ -106,10 +110,9 @@ namespace MMNextPOS.WinForms
                 Padding = new Padding(28, 24, 28, 20)
             };
 
-            var card = new Panel
+            var card = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BackColor = BrandTheme.Surface,
                 Padding = new Padding(28, 22, 28, 18)
             };
             outer.Controls.Add(card);
@@ -158,7 +161,7 @@ namespace MMNextPOS.WinForms
                 ForeColor = Color.White,
                 Cursor = Cursors.Hand
             };
-            _createButton.FlatAppearance.BorderSize = 0;
+            BrandTheme.StylePrimaryButton(_createButton);
             _createButton.Click += OnCreateClick;
             AddRow(layout, _createButton, 56);
 
@@ -173,7 +176,7 @@ namespace MMNextPOS.WinForms
                 ForeColor = BrandTheme.MutedText,
                 Cursor = Cursors.Hand
             };
-            _exitButton.FlatAppearance.BorderSize = 0;
+            BrandTheme.StyleGhostButton(_exitButton);
             AddRow(layout, _exitButton, 34);
 
             AcceptButton = _createButton;
@@ -197,6 +200,7 @@ namespace MMNextPOS.WinForms
                     UseSystemPasswordChar = isPassword
                 }
             };
+            BrandTheme.StyleInput(edit);
             edit.EditValueChanged += (s, e) => ValidateForm();
             AddRow(layout, edit, 40);
             return edit;
@@ -207,11 +211,9 @@ namespace MMNextPOS.WinForms
             var label = new Label
             {
                 Text = text,
-                Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
-                ForeColor = BrandTheme.Text,
-                TextAlign = ContentAlignment.BottomLeft
+                Dock = DockStyle.Fill
             };
+            BrandTheme.StyleFieldLabel(label);
             AddRow(layout, label, 26);
         }
 
@@ -227,6 +229,7 @@ namespace MMNextPOS.WinForms
             var ok = IsValid(out _);
             _createButton.Enabled = ok;
             _createButton.BackColor = ok ? BrandTheme.Primary : BrandTheme.Border;
+            _createButton.ForeColor = ok ? BrandTheme.OnPrimary : BrandTheme.MutedText;
             return ok;
         }
 
@@ -274,6 +277,7 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
+            _createButton.Text = "Creating…";
             _createButton.Enabled = false;
             _exitButton.Enabled = false;
             ShowStatus("Creating your admin account…", isError: false);
@@ -314,6 +318,7 @@ namespace MMNextPOS.WinForms
             finally
             {
                 SetWaitCursor(false);
+                _createButton.Text = "Create Admin Account";
                 _exitButton.Enabled = true;
                 ValidateForm();
             }
