@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -28,6 +29,7 @@ namespace MMNextPOS.WinForms
         private readonly RichTextBox _transcript = new();
         private readonly TextBox _input = new();
         private readonly Button _sendButton = new();
+        private readonly System.Collections.Generic.List<Button> _chips = new();
 
         public AssistantChatPage(IBurmeseAssistantService assistant)
         {
@@ -44,26 +46,27 @@ namespace MMNextPOS.WinForms
             BackColor = BrandTheme.Cream;
             Font = BrandTheme.BodyFont;
 
-            var header = new Panel
+            var header = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 64,
-                BackColor = BrandTheme.Primary,
-                Padding = new Padding(BrandTheme.Spacing, 8, BrandTheme.Spacing, 8)
+                Height = 72,
+                Padding = new Padding(16, 10, 16, 12)
             };
             header.Controls.Add(new Label
             {
                 Text = "🤖  MMNext AI Assistant",
                 Font = BrandTheme.TitleFont,
                 ForeColor = Color.White,
+                BackColor = Color.Transparent,
                 Dock = DockStyle.Top,
                 AutoSize = true
             });
             header.Controls.Add(new Label
             {
                 Text = "မြန်မာလို မေးပါ — အဖြေတိုင်းက ဆိုင်ရဲ့ တကယ့် data ကနေ တွက်ထားတာပါ",
-                Font = BrandTheme.SmallFont,
-                ForeColor = BrandTheme.SidebarText,
+                Font = FontHelper.CreateMyanmarFont(9.5F),
+                ForeColor = BrandTheme.Accent,
+                BackColor = Color.Transparent,
                 Dock = DockStyle.Bottom,
                 AutoSize = true
             });
@@ -83,14 +86,21 @@ namespace MMNextPOS.WinForms
                     Text = suggestion,
                     AutoSize = true,
                     FlatStyle = FlatStyle.Flat,
+                    UseVisualStyleBackColor = false,
                     BackColor = BrandTheme.Surface,
                     ForeColor = BrandTheme.Primary,
-                    Font = BrandTheme.SmallFont,
+                    Font = FontHelper.CreateMyanmarFont(9.5F),
+                    Padding = new Padding(12, 7, 12, 7),
                     Margin = new Padding(0, 0, 8, 8),
                     Cursor = Cursors.Hand
                 };
                 chip.FlatAppearance.BorderColor = BrandTheme.Accent;
                 chip.FlatAppearance.BorderSize = 1;
+                chip.FlatAppearance.MouseOverBackColor =
+                    BrandTheme.Blend(BrandTheme.Surface, BrandTheme.Selection, 0.55);
+                chip.FlatAppearance.MouseDownBackColor = BrandTheme.Selection;
+                BrandTheme.ApplyRoundedCorners(chip, 14);
+                _chips.Add(chip);
                 var question = suggestion;
                 chip.Click += async (s, e) => await AskAsync(question).ConfigureAwait(true);
                 chips.Controls.Add(chip);
@@ -100,30 +110,35 @@ namespace MMNextPOS.WinForms
             _transcript.ReadOnly = true;
             _transcript.BorderStyle = BorderStyle.None;
             _transcript.BackColor = BrandTheme.Surface;
-            _transcript.Font = BrandTheme.BodyFont;
-            _transcript.Margin = new Padding(BrandTheme.Spacing);
+            _transcript.ForeColor = BrandTheme.Text;
+            _transcript.Font = FontHelper.CreateMyanmarFont(11F);
+            var transcriptCard = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(12, 4, 12, 4),
+                Padding = new Padding(16, 14, 16, 14)
+            };
+            transcriptCard.Controls.Add(_transcript);
 
             var inputBar = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 56,
+                Height = 64,
                 BackColor = BrandTheme.Cream,
-                Padding = new Padding(BrandTheme.Spacing, 10, BrandTheme.Spacing, 10)
+                Padding = new Padding(12, 10, 12, 12)
             };
             _sendButton.Text = "မေးမယ် ➤";
             _sendButton.Dock = DockStyle.Right;
-            _sendButton.Width = 120;
-            _sendButton.FlatStyle = FlatStyle.Flat;
-            _sendButton.BackColor = BrandTheme.Primary;
-            _sendButton.ForeColor = Color.White;
-            _sendButton.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
-            _sendButton.Cursor = Cursors.Hand;
-            _sendButton.FlatAppearance.BorderSize = 0;
+            _sendButton.Width = 136;
+            _sendButton.Margin = new Padding(10, 0, 0, 0);
+            _sendButton.Font = FontHelper.CreateMyanmarFont(11F, FontStyle.Bold);
+            BrandTheme.StylePrimaryButton(_sendButton);
             _sendButton.Click += async (s, e) => await AskFromInputAsync().ConfigureAwait(true);
 
             _input.Dock = DockStyle.Fill;
-            _input.Font = new Font(BrandTheme.FontFamily, 12F);
-            _input.BorderStyle = BorderStyle.FixedSingle;
+            _input.Font = FontHelper.CreateMyanmarFont(12F);
+            _input.PlaceholderText = "မြန်မာလို မေးခွန်းရိုက်ပါ…";
+            BrandTheme.StyleInput(_input);
             _input.KeyDown += async (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter)
@@ -137,7 +152,7 @@ namespace MMNextPOS.WinForms
             inputBar.Controls.Add(_sendButton);
 
             // Dock order: fill first, then edges.
-            Controls.Add(_transcript);
+            Controls.Add(transcriptCard);
             Controls.Add(inputBar);
             Controls.Add(chips);
             Controls.Add(header);
@@ -181,31 +196,42 @@ namespace MMNextPOS.WinForms
         {
             _sendButton.Enabled = !busy;
             _input.Enabled = !busy;
+            foreach (var chip in _chips)
+                chip.Enabled = !busy;
             _sendButton.Text = busy ? "စဉ်းစားနေတယ်…" : "မေးမယ် ➤";
+            SetWaitCursor(busy);
         }
 
         private void AppendUser(string text)
         {
-            AppendLine("🧑 သင်", BrandTheme.Primary, bold: true);
-            AppendLine(text, BrandTheme.Text, bold: false);
-            AppendLine(string.Empty, BrandTheme.Text, bold: false);
+            AppendLine("🧑 သင်", BrandTheme.Primary, bold: true, BrandTheme.Surface, indent: 0);
+            AppendLine(
+                text, BrandTheme.Text, bold: false,
+                BrandTheme.Blend(BrandTheme.Surface, BrandTheme.Selection, 0.45), indent: 14);
+            AppendLine(string.Empty, BrandTheme.Text, bold: false, BrandTheme.Surface, indent: 0);
         }
 
         private void AppendAssistant(string text)
         {
-            AppendLine("🤖 Assistant", BrandTheme.PrimaryDark, bold: true);
-            AppendLine(text, BrandTheme.Text, bold: false);
-            AppendLine(string.Empty, BrandTheme.Text, bold: false);
+            // PrimaryDark is near-black in Midnight Dark; blend toward
+            // Accent so the speaker label stays readable on the surface.
+            AppendLine(
+                "🤖 Assistant", BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Accent, 0.3),
+                bold: true, BrandTheme.Surface, indent: 0);
+            AppendLine(text, BrandTheme.Text, bold: false, BrandTheme.Surface, indent: 14);
+            AppendLine(string.Empty, BrandTheme.Text, bold: false, BrandTheme.Surface, indent: 0);
         }
 
-        private void AppendLine(string text, Color color, bool bold)
+        private void AppendLine(string text, Color color, bool bold, Color backColor, int indent)
         {
             _transcript.SelectionStart = _transcript.TextLength;
             _transcript.SelectionLength = 0;
             _transcript.SelectionColor = color;
+            _transcript.SelectionBackColor = backColor;
+            _transcript.SelectionIndent = indent;
             _transcript.SelectionFont = bold
-                ? new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold)
-                : BrandTheme.BodyFont;
+                ? FontHelper.CreateMyanmarFont(10.5F, FontStyle.Bold)
+                : FontHelper.CreateMyanmarFont(11F);
             _transcript.AppendText(text + Environment.NewLine);
             _transcript.ScrollToCaret();
         }
