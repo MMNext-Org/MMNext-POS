@@ -18,6 +18,7 @@ namespace MMNextPOS.Application.Services
         private readonly IStockMovementService _stockMovementService;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditService _auditService;
+        private readonly IProductLocationStockRepository? _locationStockRepo;
 
         public AssemblyService(
             IAssemblyRepository assemblyRepo,
@@ -25,7 +26,8 @@ namespace MMNextPOS.Application.Services
             IProductRepository productRepo,
             IStockMovementService stockMovementService,
             IUnitOfWork unitOfWork,
-            IAuditService auditService)
+            IAuditService auditService,
+            IProductLocationStockRepository? locationStockRepo = null)
         {
             _assemblyRepo = assemblyRepo ?? throw new ArgumentNullException(nameof(assemblyRepo));
             _detailRepo = detailRepo ?? throw new ArgumentNullException(nameof(detailRepo));
@@ -33,6 +35,7 @@ namespace MMNextPOS.Application.Services
             _stockMovementService = stockMovementService ?? throw new ArgumentNullException(nameof(stockMovementService));
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _auditService = auditService ?? throw new ArgumentNullException(nameof(auditService));
+            _locationStockRepo = locationStockRepo;
         }
 
         // CRUD Operations
@@ -171,17 +174,36 @@ namespace MMNextPOS.Application.Services
                         throw new ValidationException($"Insufficient stock for component {product.Name}. Required: {requiredQty}, Available: {product.StockQuantity}");
                 }
 
-                // Create stock movement for components (decrement)
-                var componentDetails = components.Select(c => new SaleDetail
+                // Decrement every component (aggregated, so duplicate
+                // BOM lines cannot pass the check individually and then
+                // over-draw). Atomic decrement + transaction rollback
+                // keeps build all-or-nothing.
+                foreach (var group in components.GroupBy(c => c.ComponentProductId))
                 {
-                    ProductId = c.ComponentProductId,
-                    Quantity = c.Quantity * quantity,
-                    UnitPrice = c.UnitCost
-                }).ToList();
+                    var requiredQty = group.Sum(c => c.Quantity) * quantity;
+                    var locationOk = await LocationStockHelper.TryAdjustOutboundAsync(
+                        _locationStockRepo, group.Key, assembly.LocationId,
+                        requiredQty, cancellationToken);
+                    if (!locationOk)
+                        throw new ValidationException(
+                            $"Insufficient stock at location {assembly.LocationId} for component {group.Key}.");
+                    var decremented = await _productRepo.TryDecrementStockAsync(
+                        group.Key, requiredQty, userId,
+                        $"Assembly {assembly.AssemblyNo}", cancellationToken);
+                    if (!decremented)
+                    {
+                        var product = await _productRepo.GetByIdAsync(group.Key, cancellationToken);
+                        throw new ValidationException(
+                            $"Insufficient stock for component {product?.Name ?? group.Key.ToString()}. Required: {requiredQty}, Available: {product?.StockQuantity ?? 0}");
+                    }
+                }
 
                 await _stockMovementService.AddAssemblyMovementAsync(assemblyId, components, userId, cancellationToken);
 
                 // Increment stock for the output product
+                await LocationStockHelper.AdjustInboundAsync(
+                    _locationStockRepo, assembly.OutputProductId, assembly.LocationId,
+                    quantity * assembly.OutputQuantity, cancellationToken);
                 var outputSuccess = await _productRepo.TryIncrementStockAsync(assembly.OutputProductId, quantity * assembly.OutputQuantity, userId, $"Assembly {assembly.AssemblyNo}", cancellationToken);
                 if (!outputSuccess)
                     throw new ValidationException($"Failed to increment stock for assembly output {assembly.OutputProductId}");
@@ -219,14 +241,6 @@ namespace MMNextPOS.Application.Services
 
             try
             {
-                // Create stock movement for components (increment back)
-                var componentDetails = components.Select(c => new SaleDetail
-                {
-                    ProductId = c.ComponentProductId,
-                    Quantity = c.Quantity * quantity,
-                    UnitPrice = c.UnitCost
-                }).ToList();
-
                 await _stockMovementService.AddDeassemblyMovementAsync(assemblyId, components, userId, cancellationToken);
 
                 // Increment stock for each component

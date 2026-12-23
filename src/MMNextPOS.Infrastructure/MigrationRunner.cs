@@ -260,7 +260,8 @@ LIMIT @Limit";
                 new { Version = "025", FileName = "025_SyncOutboxEvents.sql", Description = "Offline sync: append-only outbox event table with sync state tracking" },
                 new { Version = "026", FileName = "026_ProductCategoryCost.sql", Description = "Product CategoryId + CostPrice for sale-plan bundle pairing and margin cap" },
                 new { Version = "027", FileName = "027_TenantBackfillRepair.sql", Description = "Tenant backfill repair: Companies.TenantId = Id, NULL/0 cleanup, empty barcode to NULL" },
-                new { Version = "028", FileName = "028_DeviceMotherboardSerial.sql", Description = "Device binding: motherboard serial hash column for keyless business registration" }
+                new { Version = "028", FileName = "028_DeviceMotherboardSerial.sql", Description = "Device binding: motherboard serial hash column for keyless business registration" },
+                new { Version = "029", FileName = "029_ProductLocationStocks.sql", Description = "Per-location stock balances (ProductLocationStocks) alongside the global product total" }
             };
 
             foreach (var known in knownMigrations)

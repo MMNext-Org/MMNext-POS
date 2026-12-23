@@ -17,6 +17,7 @@ namespace MMNextPOS.Application.Services
         private readonly IStockMovementService _stockMovementService;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuditService _auditService;
+        private readonly IProductLocationStockRepository? _locationStockRepo;
 
         public StockTransferService(
             IStockTransferRepository transferRepo,
@@ -24,7 +25,8 @@ namespace MMNextPOS.Application.Services
             IProductRepository productRepo,
             IStockMovementService stockMovementService,
             IUnitOfWork unitOfWork,
-            IAuditService auditService)
+            IAuditService auditService,
+            IProductLocationStockRepository? locationStockRepo = null)
         {
             _transferRepo = transferRepo ?? throw new ArgumentNullException(nameof(transferRepo));
             _detailRepo = detailRepo ?? throw new ArgumentNullException(nameof(detailRepo));
@@ -32,6 +34,7 @@ namespace MMNextPOS.Application.Services
             _stockMovementService = stockMovementService ?? throw new ArgumentNullException(nameof(stockMovementService));
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _auditService = auditService ?? throw new ArgumentNullException(nameof(auditService));
+            _locationStockRepo = locationStockRepo;
         }
 
         public Task<StockTransfer?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -116,6 +119,12 @@ namespace MMNextPOS.Application.Services
                     if (product.StockQuantity < detail.Quantity)
                         throw new ValidationException($"Insufficient stock for product {product.Name} at source location.");
 
+                    var locationOk = await LocationStockHelper.TryAdjustOutboundAsync(
+                        _locationStockRepo, detail.ProductId, transfer.FromLocationId,
+                        detail.Quantity, cancellationToken);
+                    if (!locationOk)
+                        throw new ValidationException($"Insufficient stock for product {product.Name} at source location.");
+
                     var success = await _productRepo.TryDecrementStockAsync(detail.ProductId, detail.Quantity, userId, $"Transfer Out {transfer.TransferNo}", cancellationToken);
                     if (!success)
                         throw new ValidationException($"Failed to decrement stock for product {product.Name}.");
@@ -168,26 +177,31 @@ namespace MMNextPOS.Application.Services
                         continue;
 
                     var remainingQty = detail.Quantity - detail.ReceivedQuantity;
+                    if (item.receivedQuantity <= 0)
+                        throw new ValidationException($"Received quantity must be positive for product {detail.ProductId}.");
                     if (item.receivedQuantity > remainingQty)
                         throw new ValidationException($"Cannot receive more than remaining quantity ({remainingQty}) for product {detail.ProductId}.");
 
                     detail.ReceivedQuantity += item.receivedQuantity;
-                    detail.SerialNumber = item.serialNumber;
+                    if (!string.IsNullOrEmpty(item.serialNumber))
+                        detail.SerialNumber = item.serialNumber;
                     await _detailRepo.UpdateAsync(detail, cancellationToken);
 
                     // Increment stock at destination
                     var product = await _productRepo.GetByIdAsync(detail.ProductId, cancellationToken);
-                    if (product != null)
-                    {
-                        var success = await _productRepo.TryIncrementStockAsync(detail.ProductId, item.receivedQuantity, receivedByUserId, $"Transfer In {transfer.TransferNo}", cancellationToken);
-                        if (!success)
-                            throw new ValidationException($"Failed to increment stock for product {product.Name}.");
-                    }
+                    if (product == null)
+                        throw new ValidationException($"Product {detail.ProductId} not found.");
+                    await LocationStockHelper.AdjustInboundAsync(
+                        _locationStockRepo, detail.ProductId, transfer.ToLocationId,
+                        item.receivedQuantity, cancellationToken);
+                    var success = await _productRepo.TryIncrementStockAsync(detail.ProductId, item.receivedQuantity, receivedByUserId, $"Transfer In {transfer.TransferNo}", cancellationToken);
+                    if (!success)
+                        throw new ValidationException($"Failed to increment stock for product {product.Name}.");
 
                     // Create stock movement for inbound transfer
                     await _stockMovementService.AddTransferInMovementAsync(
                         transfer.FromLocationId, transfer.ToLocationId, detail.ProductId,
-                        item.receivedQuantity, product!.Price, $"Transfer from Location {transfer.FromLocationId}",
+                        item.receivedQuantity, product.Price, $"Transfer from Location {transfer.FromLocationId}",
                         receivedByUserId, transferId, cancellationToken);
                 }
 
@@ -238,24 +252,29 @@ namespace MMNextPOS.Application.Services
                 var details = await _detailRepo.GetAllAsync(cancellationToken);
                 var transferDetails = details.Where(d => d.StockTransferId == transferId).ToList();
 
-                // If transfer was InTransit/PartiallyReceived, need to reverse stock
+                // Release decremented the full shipped quantity and each
+                // receive incremented the received part back, so the
+                // still-in-transit remainder is what cancel must restore
+                // to stock. (Previously the received quantity was
+                // decremented again, destroying stock twice over.)
                 if (transfer.Status == "InTransit" || transfer.Status == "PartiallyReceived")
                 {
                     foreach (var detail in transferDetails)
                     {
-                        // Reverse the shipment (decremented from source)
-                        if (detail.ReceivedQuantity.HasValue && detail.ReceivedQuantity > 0)
+                        var unreceived = detail.Quantity - (detail.ReceivedQuantity ?? 0);
+                        // Received goods stay at the destination; only
+                        // the unreceived remainder returns to the source.
+                        if (unreceived > 0)
                         {
-                            var product = await _productRepo.GetByIdAsync(detail.ProductId, cancellationToken);
-                            if (product != null)
-                            {
-                                // Increment back the received amount at destination
-                                var success = await _productRepo.TryDecrementStockAsync(detail.ProductId, detail.ReceivedQuantity.Value, userId, $"Cancel Transfer {transfer.TransferNo}", cancellationToken);
-                                if (!success)
-                                {
-                                    // If decrement fails, try to log but don't fail the cancel
-                                }
-                            }
+                            await LocationStockHelper.AdjustInboundAsync(
+                                _locationStockRepo, detail.ProductId, transfer.FromLocationId,
+                                unreceived, cancellationToken);
+                            var success = await _productRepo.TryIncrementStockAsync(
+                                detail.ProductId, unreceived, userId,
+                                $"Cancel Transfer {transfer.TransferNo}", cancellationToken);
+                            if (!success)
+                                throw new ValidationException(
+                                    $"Failed to restore stock for product {detail.ProductId} on cancel.");
                         }
                     }
                 }

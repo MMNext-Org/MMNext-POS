@@ -25,35 +25,42 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task AdjustStockAsync(int productId, int quantityAdjustment, string reason, int adjustedBy, CancellationToken cancellationToken = default)
         {
-            // Get current product
-            var product = await GetByIdAsync(productId, cancellationToken);
-            if (product == null)
-                throw new KeyNotFoundException($"Product {productId} not found");
-
-            // Calculate new stock quantity
-            int newStock = product.StockQuantity + quantityAdjustment;
-            if (newStock < 0)
-                throw new InvalidOperationException("Stock cannot go below zero");
-
-            // Update product stock in one operation
-            var updateSql = @"
-                UPDATE Products 
-                SET StockQuantity = @NewStock,
+            // Single atomic UPDATE with a negative-stock guard in the
+            // WHERE clause. The previous read-modify-write raced with
+            // concurrent sales/issues and could lose updates or drive
+            // stock negative between the check and the write.
+            const string sql = @"
+                UPDATE Products
+                SET StockQuantity = StockQuantity + @Adjustment,
                     LastAdjustment = @LastAdjustment,
                     AdjustedBy = @AdjustedBy,
-                    AdjustmentReason = @AdjustmentReason,
-                    IsActive = 1
-                WHERE Id = @ProductId AND TenantId = @TenantId";
+                    AdjustmentReason = @AdjustmentReason
+                WHERE Id = @ProductId AND TenantId = @TenantId
+                  AND StockQuantity + @Adjustment >= 0";
 
-            await Connection.ExecuteAsync(updateSql, new
+            var rows = await Connection.ExecuteAsync(
+                new CommandDefinition(sql,
+                    new
+                    {
+                        Adjustment = quantityAdjustment,
+                        LastAdjustment = DateTime.UtcNow,
+                        AdjustedBy = adjustedBy,
+                        AdjustmentReason = reason ?? "Stock adjustment",
+                        ProductId = productId,
+                        TenantId = TenantContext.CurrentTenantIdValue
+                    },
+                    transaction: Transaction,
+                    cancellationToken: cancellationToken)).ConfigureAwait(false);
+
+            if (rows != 1)
             {
-                NewStock = newStock,
-                LastAdjustment = DateTime.UtcNow,
-                AdjustedBy = adjustedBy,
-                AdjustmentReason = reason ?? "Stock adjustment",
-                ProductId = productId,
-                TenantId = TenantContext.CurrentTenantIdValue
-            }, Transaction).ConfigureAwait(false);
+                var product = await GetByIdAsync(productId, cancellationToken).ConfigureAwait(false);
+                if (product == null)
+                    throw new KeyNotFoundException($"Product {productId} not found");
+                throw new InvalidOperationException(
+                    $"Stock cannot go below zero for product {product.Name} " +
+                    $"(available {product.StockQuantity}, adjustment {quantityAdjustment})");
+            }
         }
 
         public async Task<bool> TryDecrementStockAsync(int productId, int quantity, int adjustedBy, string reason, CancellationToken cancellationToken = default)
@@ -71,8 +78,7 @@ UPDATE Products
 SET StockQuantity = StockQuantity - @Quantity,
     LastAdjustment = @LastAdjustment,
     AdjustedBy = @AdjustedBy,
-    AdjustmentReason = @AdjustmentReason,
-    IsActive = 1
+    AdjustmentReason = @AdjustmentReason
 WHERE Id = @ProductId AND TenantId = @TenantId AND StockQuantity >= @Quantity";
 
             var rows = await Connection.ExecuteAsync(
@@ -144,8 +150,7 @@ UPDATE Products
 SET StockQuantity = StockQuantity + @Quantity,
     LastAdjustment = @LastAdjustment,
     AdjustedBy = @AdjustedBy,
-    AdjustmentReason = @AdjustmentReason,
-    IsActive = 1
+    AdjustmentReason = @AdjustmentReason
 WHERE Id = @ProductId AND TenantId = @TenantId";
 
             var rows = await Connection.ExecuteAsync(

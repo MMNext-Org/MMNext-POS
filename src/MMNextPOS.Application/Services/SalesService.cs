@@ -31,6 +31,7 @@ namespace MMNextPOS.Application.Services
         private readonly ITaxRateService _taxRateService;
         private readonly ISalePrintService _salePrintService;
         private readonly ISyncOutboxService? _outbox;
+        private readonly IProductLocationStockRepository? _locationStockRepo;
 
         public SalesService(
             ISaleRepository saleRepo,
@@ -47,7 +48,8 @@ namespace MMNextPOS.Application.Services
             IReturnNumberGenerator returnNumberGenerator,
             IPaymentService paymentService,
             ITaxRateService taxRateService, ISalePrintService salePrintService,
-            ISyncOutboxService? outbox = null)
+            ISyncOutboxService? outbox = null,
+            IProductLocationStockRepository? locationStockRepo = null)
         {
             _saleRepo = saleRepo ?? throw new ArgumentNullException(nameof(saleRepo));
             _saleDetailRepo = saleDetailRepo ?? throw new ArgumentNullException(nameof(saleDetailRepo));
@@ -69,6 +71,7 @@ namespace MMNextPOS.Application.Services
             // business write (shared UnitOfWork connection), so an event can
             // never be lost or orphaned. See docs/OFFLINE-SYNC-DESIGN.md.
             _outbox = outbox;
+            _locationStockRepo = locationStockRepo;
         }
 
         /// <inheritdoc />
@@ -198,6 +201,19 @@ namespace MMNextPOS.Application.Services
                 }
                 foreach (var d in aggregated)
                 {
+                    // Per-location balance first when tracked there; a
+                    // shortfall at this branch blocks the sale even if
+                    // another branch holds stock. Untracked locations
+                    // fall through to the global total as before.
+                    var locationOk = await LocationStockHelper.TryAdjustOutboundAsync(
+                        _locationStockRepo, d.ProductId, stockLocationId, d.Quantity, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!locationOk)
+                    {
+                        var p = await _productRepo.GetByIdAsync(d.ProductId, cancellationToken).ConfigureAwait(false);
+                        throw new InsufficientStockException(
+                            $"Insufficient stock at location {stockLocationId} for product {p?.Name ?? d.ProductId.ToString()}.");
+                    }
                     var ok = await _productRepo.TryDecrementStockAsync(d.ProductId, d.Quantity, 0, "Sale", cancellationToken).ConfigureAwait(false);
                     if (!ok)
                     {

@@ -19,6 +19,8 @@ namespace MMNextPOS.Application.Services
         private readonly IStockTransferRepository _stockTransferRepo;
         private readonly IStockTransferDetailRepository _stockTransferDetailRepo;
         private readonly IAuditService _auditService;
+        private readonly IProductLocationStockRepository? _locationStockRepo;
+        private readonly MMNextPOS.Infrastructure.IUnitOfWork? _unitOfWork;
 
         public InventoryService(
             IStockMovementRepository stockMovementRepo,
@@ -28,7 +30,9 @@ namespace MMNextPOS.Application.Services
             IProductRepository productRepo,
             IStockTransferRepository stockTransferRepo,
             IStockTransferDetailRepository stockTransferDetailRepo,
-            IAuditService auditService)
+            IAuditService auditService,
+            IProductLocationStockRepository? locationStockRepo = null,
+            MMNextPOS.Infrastructure.IUnitOfWork? unitOfWork = null)
         {
             _stockMovementRepo = stockMovementRepo ?? throw new ArgumentNullException(nameof(stockMovementRepo));
             _stockMovementDetailRepo = stockMovementDetailRepo ?? throw new ArgumentNullException(nameof(stockMovementDetailRepo));
@@ -38,6 +42,38 @@ namespace MMNextPOS.Application.Services
             _stockTransferRepo = stockTransferRepo ?? throw new ArgumentNullException(nameof(stockTransferRepo));
             _stockTransferDetailRepo = stockTransferDetailRepo ?? throw new ArgumentNullException(nameof(stockTransferDetailRepo));
             _auditService = auditService ?? throw new ArgumentNullException(nameof(auditService));
+            _locationStockRepo = locationStockRepo;
+            _unitOfWork = unitOfWork;
+        }
+
+        // Movement writes touch header + details + global stock +
+        // location stock; run them in one transaction when a UnitOfWork
+        // is available (DI), so a failure cannot leave partial stock.
+        private async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken)
+        {
+            if (_unitOfWork == null)
+                return await work().ConfigureAwait(false);
+            await _unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var result = await work().ConfigureAwait(false);
+                await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return result;
+            }
+            catch
+            {
+                await _unitOfWork.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                throw;
+            }
+        }
+
+        private async Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken)
+        {
+            await InTransactionAsync(async () =>
+            {
+                await work().ConfigureAwait(false);
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         // Stock Movement
@@ -66,6 +102,8 @@ namespace MMNextPOS.Application.Services
 
         public async Task<StockMovement> AddStockMovementAsync(StockMovement movement, IEnumerable<StockMovementDetail> details, CancellationToken cancellationToken = default)
         {
+            return await InTransactionAsync(async () =>
+            {
             var result = await _stockMovementRepo.AddAsync(movement, cancellationToken).ConfigureAwait(false);
 
             foreach (var detail in details)
@@ -77,19 +115,30 @@ namespace MMNextPOS.Application.Services
 
             await _auditService.LogAsync(nameof(StockMovement), result.Id, "Create", null, movement, 1, "System", $"Created stock movement {result.MovementNo}", cancellationToken).ConfigureAwait(false);
             return result;
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task UpdateStockMovementAsync(StockMovement movement, IEnumerable<StockMovementDetail> details, CancellationToken cancellationToken = default)
         {
+            await InTransactionAsync(async () =>
+            {
             var existing = await _stockMovementRepo.GetByIdAsync(movement.Id, cancellationToken).ConfigureAwait(false);
-            await _stockMovementRepo.UpdateAsync(movement, cancellationToken).ConfigureAwait(false);
 
+            // Reverse old details BEFORE updating the header: reversal
+            // reads the movement type/location from the database, so it
+            // must still see the old values.
             var existingDetails = await _stockMovementDetailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
             var movementDetails = existingDetails.Where(d => d.StockMovementId == movement.Id).ToList();
             foreach (var detail in movementDetails)
             {
+                // Reverse the old detail's stock effect before replacing
+                // it; deleting without reversing double-counted stock
+                // on every movement edit.
+                await ReverseProductStockFromDetailAsync(detail, cancellationToken);
                 await _stockMovementDetailRepo.DeleteAsync(detail.Id, cancellationToken).ConfigureAwait(false);
             }
+
+            await _stockMovementRepo.UpdateAsync(movement, cancellationToken).ConfigureAwait(false);
 
             foreach (var detail in details)
             {
@@ -99,10 +148,13 @@ namespace MMNextPOS.Application.Services
             }
 
             await _auditService.LogAsync(nameof(StockMovement), movement.Id, "Update", null, movement, 1, "System", $"Updated stock movement {movement.MovementNo}", cancellationToken).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task DeleteStockMovementAsync(int id, CancellationToken cancellationToken = default)
         {
+            await InTransactionAsync(async () =>
+            {
             var existing = await _stockMovementRepo.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
 
             var allDetails = await _stockMovementDetailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
@@ -115,6 +167,7 @@ namespace MMNextPOS.Application.Services
 
             await _stockMovementRepo.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
             await _auditService.LogAsync(nameof(StockMovement), id, "Delete", null, null, 1, "System", $"Deleted stock movement {existing?.MovementNo ?? id.ToString()}", cancellationToken).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         // Stock Movement Details
@@ -299,13 +352,11 @@ namespace MMNextPOS.Application.Services
             if (transfer == null)
                 throw new KeyNotFoundException($"Stock transfer {transferId} not found");
 
-            if (transfer.Status == "Received" || transfer.Status == "Cancelled")
-                throw new InvalidOperationException($"Cannot receive transfer with status {transfer.Status}");
+            if (transfer.Status != "InTransit" && transfer.Status != "PartiallyReceived")
+                throw new InvalidOperationException($"Cannot receive transfer with status {transfer.Status}. Only InTransit or PartiallyReceived transfers can be received.");
 
-            transfer.Status = "Received";
             transfer.ReceivedDate = DateTime.UtcNow;
             transfer.ReceivedByUserId = receivedByUserId;
-            await _stockTransferRepo.UpdateAsync(transfer, cancellationToken).ConfigureAwait(false);
 
             var details = await _stockTransferDetailRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
             var transferDetails = details.Where(d => d.StockTransferId == transferId).ToList();
@@ -315,7 +366,12 @@ namespace MMNextPOS.Application.Services
                 var detail = transferDetails.FirstOrDefault(d => d.Id == item.detailId);
                 if (detail != null)
                 {
-                    detail.ReceivedQuantity = item.receivedQuantity;
+                    if (item.receivedQuantity <= 0)
+                        throw new InvalidOperationException($"Received quantity must be positive for product {detail.ProductId}.");
+                    var remainingQty = detail.Quantity - (detail.ReceivedQuantity ?? 0);
+                    if (item.receivedQuantity > remainingQty)
+                        throw new InvalidOperationException($"Cannot receive more than remaining quantity ({remainingQty}) for product {detail.ProductId}.");
+                    detail.ReceivedQuantity = (detail.ReceivedQuantity ?? 0) + item.receivedQuantity;
                     if (!string.IsNullOrEmpty(item.serialNumber))
                     {
                         detail.SerialNumber = item.serialNumber;
@@ -326,7 +382,7 @@ namespace MMNextPOS.Application.Services
                 }
             }
 
-            var allReceived = transferDetails.All(d => d.ReceivedQuantity >= d.Quantity);
+            var allReceived = transferDetails.All(d => (d.ReceivedQuantity ?? 0) >= d.Quantity);
             if (allReceived)
             {
                 transfer.Status = "Received";
@@ -366,6 +422,16 @@ namespace MMNextPOS.Application.Services
         // Stock Validation & Queries
         public async Task<int> GetAvailableStockAsync(int productId, int? locationId = null, CancellationToken cancellationToken = default)
         {
+            // Per-location balance when the product is tracked at that
+            // location; otherwise the global total (legacy behaviour).
+            if (_locationStockRepo != null && locationId is > 0)
+            {
+                var locationQty = await _locationStockRepo
+                    .GetQuantityAsync(productId, locationId.Value, cancellationToken)
+                    .ConfigureAwait(false);
+                if (locationQty.HasValue)
+                    return locationQty.Value;
+            }
             var product = await _productRepo.GetByIdAsync(productId, cancellationToken).ConfigureAwait(false);
             return product?.StockQuantity ?? 0;
         }
@@ -383,26 +449,38 @@ namespace MMNextPOS.Application.Services
         }
 
         // Private helper methods
+
+        /// <summary>
+        /// Signed stock effect of a movement detail. Adjust/CycleCount
+        /// carry their own sign in Quantity. Unknown types throw:
+        /// silently treating them as 0 hid stock drift.
+        /// </summary>
+        public static int SignedAdjustment(string movementType, int quantity) =>
+            movementType switch
+            {
+                "Receive" or "Purchase" or "Return" or "Opening" or
+                "TransferIn" or "Deassembly" or "Void" => quantity,
+                "Issue" or "Sale" or "Damaged" or "Lost" or
+                "TransferOut" or "Assembly" or "Expired" => -quantity,
+                "Adjust" or "CycleCount" => quantity,
+                _ => throw new InvalidOperationException(
+                    $"Unknown stock movement type '{movementType}'; stock was not adjusted.")
+            };
+
         private async Task UpdateProductStockFromDetailAsync(StockMovementDetail detail, CancellationToken cancellationToken)
         {
             var movement = await _stockMovementRepo.GetByIdAsync(detail.StockMovementId, cancellationToken);
             if (movement == null) return;
 
-            var adjustment = movement.MovementType switch
-            {
-                "Receive" => detail.Quantity,
-                "Purchase" => detail.Quantity,
-                "Return" => detail.Quantity,
-                "Issue" => -detail.Quantity,
-                "Sale" => -detail.Quantity,
-                "Damaged" => -detail.Quantity,
-                "Lost" => -detail.Quantity,
-                "Adjust" => detail.Quantity,
-                _ => 0
-            };
-
+            var adjustment = SignedAdjustment(movement.MovementType, detail.Quantity);
             if (adjustment != 0)
             {
+                var locationOk = await LocationStockHelper.TryAdjustSignedAsync(
+                    _locationStockRepo, detail.ProductId, movement.LocationId,
+                    adjustment, cancellationToken).ConfigureAwait(false);
+                if (!locationOk)
+                    throw new InvalidOperationException(
+                        $"Insufficient stock at location {movement.LocationId} for product {detail.ProductId}.");
                 await _productRepo.AdjustStockAsync(detail.ProductId, adjustment,
                     $"{movement.MovementType} - {movement.MovementNo}", 1, cancellationToken);
             }
@@ -415,21 +493,12 @@ namespace MMNextPOS.Application.Services
             var movement = await _stockMovementRepo.GetByIdAsync(detail.StockMovementId, cancellationToken);
             if (movement == null) return;
 
-            var adjustment = movement.MovementType switch
-            {
-                "Receive" => -detail.Quantity,
-                "Purchase" => -detail.Quantity,
-                "Return" => -detail.Quantity,
-                "Issue" => detail.Quantity,
-                "Sale" => detail.Quantity,
-                "Damaged" => detail.Quantity,
-                "Lost" => detail.Quantity,
-                "Adjust" => -detail.Quantity,
-                _ => 0
-            };
-
+            var adjustment = -SignedAdjustment(movement.MovementType, detail.Quantity);
             if (adjustment != 0)
             {
+                await LocationStockHelper.TryAdjustSignedAsync(
+                    _locationStockRepo, detail.ProductId, movement.LocationId,
+                    adjustment, cancellationToken).ConfigureAwait(false);
                 await _productRepo.AdjustStockAsync(detail.ProductId, adjustment,
                     $"Reverse {movement.MovementType} - {movement.MovementNo}", 1, cancellationToken);
             }
@@ -437,6 +506,9 @@ namespace MMNextPOS.Application.Services
 
         private async Task UpdateProductStockAtLocationAsync(int productId, int locationId, int quantity, CancellationToken cancellationToken)
         {
+            await LocationStockHelper.AdjustInboundAsync(
+                _locationStockRepo, productId, locationId, quantity, cancellationToken)
+                .ConfigureAwait(false);
             await _productRepo.AdjustStockAsync(productId, quantity,
                 $"Stock Transfer Receive at Location {locationId}", 1, cancellationToken);
         }
