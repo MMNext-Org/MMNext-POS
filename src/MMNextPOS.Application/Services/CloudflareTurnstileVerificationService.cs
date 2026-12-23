@@ -22,14 +22,19 @@ namespace MMNextPOS.Application.Services
         public CloudflareTurnstileVerificationService(IConfiguration configuration)
         {
             _configuration = configuration;
+            // Missing/placeholder secret means Turnstile is not configured:
+            // verification is disabled (passes) instead of blocking login.
             _secretKey = _configuration
                 .GetSection("Cloudflare:Turnstile:SecretKey")
-                .Value ?? throw new InvalidOperationException("Turnstile SecretKey not configured");
+                .Value ?? string.Empty;
             _httpClient = new HttpClient { BaseAddress = new Uri("https://api.cloudflare.com") };
         }
 
         public async Task<bool> VerifyAsync(string token)
         {
+            if (string.IsNullOrWhiteSpace(_secretKey) || _secretKey == "YOUR_SECRET_KEY")
+                return true;
+
             if (string.IsNullOrWhiteSpace(token))
                 return false;
 

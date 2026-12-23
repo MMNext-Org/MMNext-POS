@@ -441,7 +441,10 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            var isValid = await _turnstileService.VerifyAsync(_turnstileToken);
+            // Only verify when Turnstile is enabled. When no site key is
+            // configured the widget is hidden and there is no token, so
+            // verifying would always fail and block every login.
+            var isValid = !_turnstileEnabled || await _turnstileService.VerifyAsync(_turnstileToken);
             if (!isValid)
             {
                 ShowStatus("Security verification failed. Please try again.", true);
