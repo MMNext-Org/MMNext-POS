@@ -261,7 +261,8 @@ LIMIT @Limit";
                 new { Version = "026", FileName = "026_ProductCategoryCost.sql", Description = "Product CategoryId + CostPrice for sale-plan bundle pairing and margin cap" },
                 new { Version = "027", FileName = "027_TenantBackfillRepair.sql", Description = "Tenant backfill repair: Companies.TenantId = Id, NULL/0 cleanup, empty barcode to NULL" },
                 new { Version = "028", FileName = "028_DeviceMotherboardSerial.sql", Description = "Device binding: motherboard serial hash column for keyless business registration" },
-                new { Version = "029", FileName = "029_ProductLocationStocks.sql", Description = "Per-location stock balances (ProductLocationStocks) alongside the global product total" }
+                new { Version = "029", FileName = "029_ProductLocationStocks.sql", Description = "Per-location stock balances (ProductLocationStocks) alongside the global product total" },
+                new { Version = "030", FileName = "030_PosStandards.sql", Description = "POS standards: cash shifts/Z-report, cash movements, stocktake, loyalty ledger, customer points/credit limit, cashier PIN" }
             };
 
             foreach (var known in knownMigrations)

@@ -262,6 +262,21 @@ namespace MMNextPOS.Application
             services.Configure<Services.UpdateOptions>(configuration.GetSection(Services.UpdateOptions.SectionName));
             services.AddScoped<Services.IAutoUpdateService, Services.AutoUpdateService>();
 
+            // POS standards: split tender, cash shift X/Z, stocktake, loyalty,
+            // unit conversion, granular permissions/PIN, customer display.
+            services.AddScoped<ICashShiftRepository, CashShiftRepository>();
+            services.AddScoped<ICashMovementRepository, CashMovementRepository>();
+            services.AddScoped<IStocktakeRepository, StocktakeRepository>();
+            services.AddScoped<IStocktakeLineRepository, StocktakeLineRepository>();
+            services.AddScoped<ILoyaltyTransactionRepository, LoyaltyTransactionRepository>();
+            services.AddScoped<Services.ISplitPaymentService, Services.SplitPaymentService>();
+            services.AddScoped<Services.ICashShiftService, Services.CashShiftService>();
+            services.AddScoped<Services.IStocktakeService, Services.StocktakeService>();
+            services.AddScoped<Services.ILoyaltyService, Services.LoyaltyService>();
+            services.AddScoped<Services.IUnitConversionService, Services.UnitConversionService>();
+            services.AddScoped<Services.IPosSecurityService, Services.PosSecurityService>();
+            services.AddScoped<Services.ICustomerDisplayService, Services.CustomerDisplayService>();
+
             return services;
         }
     }
