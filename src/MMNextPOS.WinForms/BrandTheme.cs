@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Collections.Generic;
 using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
@@ -20,6 +21,38 @@ namespace MMNextPOS.WinForms
     /// </summary>
     public static class BrandTheme
     {
+        // Buttons styled through the Style* helpers, re-styled when the
+        // theme switches so hover/pressed shades (palette blends that
+        // ThemeManager's exact-color remap cannot know) stay correct.
+        private static readonly List<(WeakReference<Button> Ref, string Kind)> StyledButtons = new();
+
+        static BrandTheme()
+        {
+            ThemeManager.ThemeChanged += _ => RestyleButtons();
+        }
+
+        private static void RestyleButtons()
+        {
+            for (var i = StyledButtons.Count - 1; i >= 0; i--)
+            {
+                if (!StyledButtons[i].Ref.TryGetTarget(out var button) || button.IsDisposed)
+                {
+                    StyledButtons.RemoveAt(i);
+                    continue;
+                }
+
+                switch (StyledButtons[i].Kind)
+                {
+                    case "primary": StylePrimaryButton(button); break;
+                    case "secondary": StyleSecondaryButton(button); break;
+                    case "ghost": StyleGhostButton(button); break;
+                    case "danger": StyleDangerButton(button); break;
+                    case "danger-outline": StyleDangerOutlineButton(button); break;
+                    case "sidebar": StyleSidebarButton(button); break;
+                }
+            }
+        }
+
         // Brand greens (logo) + cream (logo tile).
         public static Color Primary => ThemeManager.Current.Primary;
         public static Color PrimaryDark => ThemeManager.Current.PrimaryDark;
@@ -74,19 +107,19 @@ namespace MMNextPOS.WinForms
         /// <summary>Filled primary action: palette Primary, hover/pressed shades, rounded corners.</summary>
         public static void StylePrimaryButton(Button button)
         {
-            StyleButton(button, Primary, OnPrimary, PrimaryHover, PrimaryDark, borderSize: 0, Border);
+            StyleButton(button, "primary", Primary, OnPrimary, PrimaryHover, PrimaryDark, borderSize: 0, Border);
         }
 
         /// <summary>Outlined secondary action on the surface color.</summary>
         public static void StyleSecondaryButton(Button button)
         {
-            StyleButton(button, Surface, Text, CreamAlt, Selection, borderSize: 1, Border);
+            StyleButton(button, "secondary", Surface, Text, CreamAlt, Selection, borderSize: 1, Border);
         }
 
         /// <summary>Quiet text-only action (Cancel / Exit / Close).</summary>
         public static void StyleGhostButton(Button button)
         {
-            StyleButton(button, Surface, MutedText, CreamAlt, Selection, borderSize: 0, Border);
+            StyleButton(button, "ghost", Surface, MutedText, CreamAlt, Selection, borderSize: 0, Border);
         }
 
         /// <summary>Quiet button on the dark sidebar (Change Password / language toggle).</summary>
@@ -94,6 +127,7 @@ namespace MMNextPOS.WinForms
         {
             StyleButton(
                 button,
+                "sidebar",
                 Blend(Sidebar, SidebarText, 0.14),
                 SidebarText,
                 Blend(Sidebar, SidebarText, 0.26),
@@ -105,18 +139,24 @@ namespace MMNextPOS.WinForms
         /// <summary>Destructive action in the palette Danger color.</summary>
         public static void StyleDangerButton(Button button)
         {
-            StyleButton(button, Danger, OnPrimary, Blend(Danger, Text, 0.15), Blend(Danger, Text, 0.3), borderSize: 0, Border);
+            StyleButton(button, "danger", Danger, OnPrimary, Blend(Danger, Text, 0.15), Blend(Danger, Text, 0.3), borderSize: 0, Border);
         }
 
         /// <summary>Outlined destructive action (Delete in list toolbars).</summary>
         public static void StyleDangerOutlineButton(Button button)
         {
-            StyleButton(button, Surface, Danger, Blend(Surface, Danger, 0.12), Blend(Surface, Danger, 0.22), borderSize: 1, Danger);
+            StyleButton(button, "danger-outline", Surface, Danger, Blend(Surface, Danger, 0.12), Blend(Surface, Danger, 0.22), borderSize: 1, Danger);
         }
 
         private static void StyleButton(
-            Button button, Color back, Color fore, Color hover, Color pressed, int borderSize, Color borderColor)
+            Button button, string kind, Color back, Color fore, Color hover, Color pressed, int borderSize, Color borderColor)
         {
+            if (!StyledButtons.Exists(entry =>
+                    entry.Ref.TryGetTarget(out var existing) && ReferenceEquals(existing, button)))
+            {
+                StyledButtons.Add((new WeakReference<Button>(button), kind));
+            }
+
             button.FlatStyle = FlatStyle.Flat;
             button.UseVisualStyleBackColor = false;
             button.BackColor = back;

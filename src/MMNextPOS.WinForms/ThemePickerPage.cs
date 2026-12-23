@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -34,12 +35,11 @@ namespace MMNextPOS.WinForms
             BackColor = BrandTheme.Cream;
             Font = BrandTheme.BodyFont;
 
-            var header = new Panel
+            var header = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 76,
-                BackColor = BrandTheme.Primary,
-                Padding = new Padding(BrandTheme.Spacing, 10, BrandTheme.Spacing, 10)
+                Height = 84,
+                Padding = new Padding(16, 12, 16, 14)
             };
             var title = new Label
             {
@@ -47,21 +47,23 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 34,
                 Font = BrandTheme.TitleFont,
-                ForeColor = Color.White
+                ForeColor = Color.White,
+                BackColor = Color.Transparent
             };
             var subtitle = new Label
             {
                 Text = "Theme တစ်ခုကို နှိပ်လိုက်တာနဲ့ app တစ်ခုလုံး ချက်ချင်း ပြောင်းသွားမယ်",
                 Dock = DockStyle.Fill,
-                Font = BrandTheme.SmallFont,
-                ForeColor = BrandTheme.SidebarText
+                Font = FontHelper.CreateMyanmarFont(9.5F),
+                ForeColor = BrandTheme.Accent,
+                BackColor = Color.Transparent
             };
             header.Controls.Add(subtitle);
             header.Controls.Add(title);
 
             _cards.Dock = DockStyle.Fill;
             _cards.AutoScroll = true;
-            _cards.Padding = new Padding(BrandTheme.Spacing);
+            _cards.Padding = new Padding(16);
             _cards.BackColor = BrandTheme.Cream;
             foreach (var palette in ThemeManager.Palettes)
                 _cards.Controls.Add(CreateCard(palette));
@@ -70,9 +72,9 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Bottom,
                 Height = 30,
-                Font = BrandTheme.SmallFont,
+                Font = FontHelper.CreateMyanmarFont(9.5F),
                 ForeColor = BrandTheme.MutedText,
-                Padding = new Padding(BrandTheme.Spacing, 6, 0, 0),
+                Padding = new Padding(16, 6, 0, 0),
                 Text = StatusText()
             };
 
@@ -88,28 +90,47 @@ namespace MMNextPOS.WinForms
         {
             if (IsDisposed) return;
             _status.Text = StatusText();
+            _status.ForeColor = palette.MutedText;
+            BackColor = palette.Background;
             _cards.BackColor = palette.Background;
-            foreach (Control card in _cards.Controls)
-                card.Invalidate();
+            // Rebuild: ThemeManager's recolor pass remaps exact palette
+            // colors, which would corrupt each card's own preview.
+            _cards.SuspendLayout();
+            while (_cards.Controls.Count > 0)
+            {
+                var old = _cards.Controls[0];
+                _cards.Controls.RemoveAt(0);
+                old.Dispose();
+            }
+            foreach (var item in ThemeManager.Palettes)
+                _cards.Controls.Add(CreateCard(item));
+            _cards.ResumeLayout();
         }
 
         private Panel CreateCard(ThemePalette palette)
         {
             var card = new Panel
             {
-                Width = 300,
-                Height = 190,
-                Margin = new Padding(0, 0, BrandTheme.Spacing, BrandTheme.Spacing),
+                Width = 304,
+                Height = 196,
+                Margin = new Padding(0, 0, 14, 14),
                 BackColor = palette.Surface,
                 Cursor = Cursors.Hand
             };
+            var hovered = false;
             card.Paint += (_, e) =>
             {
                 var selected = ThemeManager.Current.Code == palette.Code;
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var path = BrandTheme.RoundedRect(
+                    new Rectangle(1, 1, card.Width - 3, card.Height - 3), 12);
                 using var pen = new Pen(
-                    selected ? palette.Accent : palette.Border, selected ? 3 : 1);
-                e.Graphics.DrawRectangle(pen, 1, 1, card.Width - 3, card.Height - 3);
+                    selected ? palette.Accent : hovered ? palette.Primary : palette.Border,
+                    selected ? 3 : hovered ? 2 : 1);
+                e.Graphics.DrawPath(pen, path);
             };
+            card.MouseEnter += (_, _) => { hovered = true; card.Invalidate(); };
+            card.MouseLeave += (_, _) => { hovered = false; card.Invalidate(); };
 
             // Mini shell preview: sidebar strip + content area + header bar.
             var preview = new Panel
@@ -161,6 +182,7 @@ namespace MMNextPOS.WinForms
                 Top = 30,
                 BackColor = palette.Surface
             };
+            BrandTheme.ApplyRoundedCorners(sampleButton, 7);
             preview.Controls.Add(sampleButton);
             preview.Controls.Add(sampleCard);
             preview.Controls.Add(headerBar);
@@ -168,7 +190,7 @@ namespace MMNextPOS.WinForms
 
             var name = new Label
             {
-                Text = palette.Name,
+                Text = (ThemeManager.Current.Code == palette.Code ? "✓ " : string.Empty) + palette.Name,
                 Dock = DockStyle.Top,
                 Height = 28,
                 Font = BrandTheme.HeadingFont,
@@ -180,7 +202,7 @@ namespace MMNextPOS.WinForms
                 Text = palette.Description,
                 Dock = DockStyle.Top,
                 Height = 42,
-                Font = BrandTheme.SmallFont,
+                Font = FontHelper.CreateMyanmarFont(9.5F),
                 ForeColor = palette.MutedText,
                 Padding = new Padding(12, 0, 8, 0)
             };
@@ -196,14 +218,15 @@ namespace MMNextPOS.WinForms
                          palette.Background, palette.GridHeader
                      })
             {
-                swatches.Controls.Add(new Panel
+                var swatch = new Panel
                 {
-                    Width = 26,
+                    Width = 28,
                     Height = 18,
                     Margin = new Padding(0, 0, 6, 0),
-                    BackColor = color,
-                    BorderStyle = BorderStyle.FixedSingle
-                });
+                    BackColor = color
+                };
+                BrandTheme.ApplyRoundedCorners(swatch, 5);
+                swatches.Controls.Add(swatch);
             }
 
             card.Controls.Add(swatches);

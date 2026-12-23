@@ -157,6 +157,16 @@ namespace MMNextPOS.WinForms
                     control.BackColor = back;
                 if (foreMap.TryGetValue(control.ForeColor.ToArgb(), out var fore))
                     control.ForeColor = fore;
+                if (control is Button button)
+                {
+                    var flat = button.FlatAppearance;
+                    if (backMap.TryGetValue(flat.MouseOverBackColor.ToArgb(), out var over))
+                        flat.MouseOverBackColor = over;
+                    if (backMap.TryGetValue(flat.MouseDownBackColor.ToArgb(), out var down))
+                        flat.MouseDownBackColor = down;
+                    if (backMap.TryGetValue(flat.BorderColor.ToArgb(), out var border))
+                        flat.BorderColor = border;
+                }
             }
 
             foreach (Control child in control.Controls)
