@@ -45,12 +45,12 @@ namespace MMNextPOS.WinForms
         protected NativeDateEdit _dateToEdit = null!;
         protected NativeComboBoxEdit _statusFilter = null!;
         protected NativeButton _advancedFilterButton = null!;
-        protected NativePanel _advancedFilterPanel = null!;
+        protected Panel _advancedFilterPanel = null!;
         protected bool _isAdvancedFilterExpanded = false;
 
         // Toolbar hosting the standard action buttons (Search/Refresh/New/Edit/Delete/Export/Filters).
         // Derived pages may append module-specific buttons (e.g. Import CSV) via AppendToolbarButton().
-        protected NativePanel _toolbar = null!;
+        protected Panel _toolbar = null!;
 
         // Filter state
         protected DateTime? _filterDateFrom = null;
@@ -82,13 +82,19 @@ namespace MMNextPOS.WinForms
             this.Size = new Size(1200, 800);
             this.MinimumSize = new Size(1000, 600);
             this.StartPosition = FormStartPosition.CenterParent;
+            this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
 
             // Initialize controls
             _searchBox = new NativeTextEdit
             {
-                Width = 250,
+                Width = 280,
+                Height = 32,
+                Margin = new Padding(4, 2, 12, 2),
+                Font = new Font(BrandTheme.FontFamily, 10.5F),
                 Properties = { NullValuePrompt = "Search..." }
             };
+            BrandTheme.StyleInput(_searchBox);
             _searchBox.EditValueChanged += (s, e) =>
             {
                 _searchText = _searchBox.Text;
@@ -100,16 +106,21 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Refresh",
                 Width = 80,
-                Height = 30
+                Height = 32
             };
+            BrandTheme.StyleSecondaryButton(_refreshButton);
+            _refreshButton.Margin = new Padding(4, 2, 4, 2);
             _refreshButton.Click += async (s, e) => await LoadAsync();
 
             _newButton = new NativeButton
             {
                 Text = "New",
-                Width = 80,
-                Height = 30
+                Width = 88,
+                Height = 32,
+                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
+            BrandTheme.StylePrimaryButton(_newButton);
+            _newButton.Margin = new Padding(4, 2, 4, 2);
             _newButton.Click += async (s, e) => await OnNewAsync();
 
             _editButton = new NativeButton
@@ -119,6 +130,8 @@ namespace MMNextPOS.WinForms
                 Height = 30,
                 Enabled = false
             };
+            BrandTheme.StyleSecondaryButton(_editButton);
+            _editButton.Margin = new Padding(4, 2, 4, 2);
             _editButton.Click += async (s, e) => await OnEditAsync();
 
             _deleteButton = new NativeButton
@@ -128,14 +141,18 @@ namespace MMNextPOS.WinForms
                 Height = 30,
                 Enabled = false
             };
+            BrandTheme.StyleDangerOutlineButton(_deleteButton);
+            _deleteButton.Margin = new Padding(4, 2, 4, 2);
             _deleteButton.Click += async (s, e) => await OnDeleteAsync();
 
             _exportButton = new NativeButton
             {
                 Text = "Export CSV",
                 Width = 100,
-                Height = 30
+                Height = 32
             };
+            BrandTheme.StyleSecondaryButton(_exportButton);
+            _exportButton.Margin = new Padding(4, 2, 4, 2);
             _exportButton.Click += async (s, e) => await ExportCsvAsync();
 
             // Advanced filter button
@@ -143,8 +160,10 @@ namespace MMNextPOS.WinForms
             {
                 Text = "▼ Filters",
                 Width = 100,
-                Height = 30
+                Height = 32
             };
+            BrandTheme.StyleGhostButton(_advancedFilterButton);
+            _advancedFilterButton.Margin = new Padding(4, 2, 4, 2);
             _advancedFilterButton.Click += (s, e) => ToggleAdvancedFilter();
 
             // Toolbar – wrapping FlowLayoutPanel so buttons never overlap or clip off-screen.
@@ -155,9 +174,19 @@ namespace MMNextPOS.WinForms
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
-                Padding = new Padding(10, 8, 10, 8)
+                Padding = new Padding(14, 10, 14, 10),
+                BackColor = BrandTheme.Surface
             };
-            toolbarFlow.Controls.Add(new NativeLabel { Text = "Search:", AutoSizeMode = NativeLabelAutoSizeMode.None, Size = new Size(60, 25) });
+            toolbarFlow.Controls.Add(new NativeLabel
+            {
+                Text = "Search:",
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(62, 30),
+                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                TextAlign = ContentAlignment.MiddleLeft
+            });
             toolbarFlow.Controls.Add(_searchBox);
             toolbarFlow.Controls.Add(_refreshButton);
             toolbarFlow.Controls.Add(_newButton);
@@ -166,10 +195,10 @@ namespace MMNextPOS.WinForms
             toolbarFlow.Controls.Add(_exportButton);
             toolbarFlow.Controls.Add(_advancedFilterButton);
 
-            var toolbar = new NativePanel
+            var toolbar = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None,
+                Margin = new Padding(0, 0, 0, 8),
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink
             };
@@ -185,11 +214,11 @@ namespace MMNextPOS.WinForms
             };
 
             // Advanced Filter Panel (initially hidden)
-            _advancedFilterPanel = new NativePanel
+            _advancedFilterPanel = new CardPanel
             {
                 Dock = DockStyle.Top,
                 Height = 0,
-                BorderStyle = BorderStyle.FixedSingle,
+                Margin = new Padding(0, 0, 0, 8),
                 Visible = false
             };
             _advancedFilterPanel.Padding = new Padding(10);
@@ -209,27 +238,29 @@ namespace MMNextPOS.WinForms
             filterLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
 
             // Date From
-            filterLayout.Controls.Add(new NativeLabel { Text = "Date From:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 0);
+            filterLayout.Controls.Add(new NativeLabel { Text = "Date From:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold), ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 0);
             _dateFromEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue }
             };
             _dateFromEdit.EditValueChanged += (s, e) => { _filterDateFrom = _dateFromEdit.DateTime == DateTime.MinValue ? null : _dateFromEdit.DateTime; };
+            BrandTheme.StyleInput(_dateFromEdit);
             filterLayout.Controls.Add(_dateFromEdit, 1, 0);
 
             // Date To
-            filterLayout.Controls.Add(new NativeLabel { Text = "Date To:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 2, 0);
+            filterLayout.Controls.Add(new NativeLabel { Text = "Date To:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold), ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 2, 0);
             _dateToEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue }
             };
             _dateToEdit.EditValueChanged += (s, e) => { _filterDateTo = _dateToEdit.DateTime == DateTime.MinValue ? null : _dateToEdit.DateTime; };
+            BrandTheme.StyleInput(_dateToEdit);
             filterLayout.Controls.Add(_dateToEdit, 3, 0);
 
             // Status Filter
-            filterLayout.Controls.Add(new NativeLabel { Text = "Status:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 1);
+            filterLayout.Controls.Add(new NativeLabel { Text = "Status:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold), ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 1);
             _statusFilter = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
@@ -238,6 +269,7 @@ namespace MMNextPOS.WinForms
             _statusFilter.Properties.Items.AddRange(new[] { "All", "Active", "Inactive", "Draft", "Hold", "Received", "Cancelled", "Completed", "Voided" });
             _statusFilter.SelectedIndex = 0;
             _statusFilter.EditValueChanged += (s, e) => { _filterStatus = _statusFilter.Text == "All" ? string.Empty : _statusFilter.Text; };
+            BrandTheme.StyleInput(_statusFilter);
             filterLayout.Controls.Add(_statusFilter, 1, 1);
 
             // Clear Filters Button
@@ -245,8 +277,9 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Clear Filters",
                 Dock = DockStyle.Fill,
-                Height = 30
+                Height = 32
             };
+            BrandTheme.StyleGhostButton(clearFiltersButton);
             clearFiltersButton.Click += (s, e) => ClearFilters();
             filterLayout.Controls.Add(clearFiltersButton, 3, 1);
 
@@ -265,7 +298,8 @@ namespace MMNextPOS.WinForms
             _emptyStateLabel = new NativeLabel
             {
                 Text = "No records yet.\nUse New to add the first one, or clear the filters.",
-                Font = BrandTheme.BodyFont,
+                Font = new Font(BrandTheme.FontFamily, 11.5F),
+                BackColor = BrandTheme.Surface,
                 ForeColor = BrandTheme.MutedText,
                 Dock = DockStyle.Fill,
                 Visible = false,
@@ -280,8 +314,10 @@ namespace MMNextPOS.WinForms
                 Text = "Ready",
                 Dock = DockStyle.Bottom,
                 Height = 30,
+                Font = BrandTheme.SmallFont,
+                ForeColor = BrandTheme.MutedText,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Padding = new Padding(10, 0, 0, 0)
+                Padding = new Padding(6, 0, 0, 0)
             };
 
             // Layout
@@ -290,16 +326,23 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 4,
-                Padding = new Padding(10)
+                Padding = new Padding(4)
             };
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Toolbar - auto height for wrapping buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0)); // Advanced filter panel (dynamic height)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
 
+            var gridCard = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 10, 10, 10)
+            };
+            gridCard.Controls.Add(_grid);
+
             mainLayout.Controls.Add(toolbar, 0, 0);
             mainLayout.Controls.Add(_advancedFilterPanel, 0, 1);
-            mainLayout.Controls.Add(_grid, 0, 2);
+            mainLayout.Controls.Add(gridCard, 0, 2);
             mainLayout.Controls.Add(_statusLabel, 0, 3);
             Controls.Add(mainLayout);
         }
@@ -328,8 +371,10 @@ namespace MMNextPOS.WinForms
             {
                 Text = text,
                 Width = width,
-                Height = 30
+                Height = 32,
+                Margin = new Padding(4, 2, 4, 2)
             };
+            BrandTheme.StyleSecondaryButton(button);
             button.Click += onClick;
             var flow = _toolbar.Controls.OfType<FlowLayoutPanel>().FirstOrDefault();
             flow?.Controls.Add(button);
@@ -353,6 +398,8 @@ namespace MMNextPOS.WinForms
             try
             {
                 SetWaitCursor(true);
+                if (_statusLabel != null) _statusLabel.Text = "Loading…";
+                if (_refreshButton != null) _refreshButton.Enabled = false;
                 var items = await GetFilteredItemsAsync(cancellationToken);
                 // SortableBindingList restores DevExpress header-click sorting,
                 // which a plain List<T> data source does not provide.
@@ -371,6 +418,7 @@ namespace MMNextPOS.WinForms
             finally
             {
                 SetWaitCursor(false);
+                if (_refreshButton != null) _refreshButton.Enabled = true;
             }
         }
 

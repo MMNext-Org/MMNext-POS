@@ -50,6 +50,8 @@ namespace MMNextPOS.WinForms
             this.Size = new Size(1000, 700);
             this.MinimumSize = new Size(800, 500);
             this.StartPosition = FormStartPosition.CenterParent;
+            this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
 
             // Toolbar controls
             _typeFilter = new NativeComboBoxEdit
@@ -65,75 +67,101 @@ namespace MMNextPOS.WinForms
             _refreshButton = new NativeButton
             {
                 Text = "Refresh",
-                Location = new Point(260, 10),
                 Width = 100,
-                Height = 30
+                Height = 32,
+                Margin = new Padding(4, 2, 4, 2)
             };
+            BrandTheme.StyleSecondaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadAsync();
 
             _newSupplierButton = new NativeButton
             {
                 Text = "New Supplier Outstanding",
-                Location = new Point(370, 10),
                 Width = 180,
-                Height = 30
+                Height = 32,
+                Margin = new Padding(4, 2, 4, 2)
             };
+            BrandTheme.StylePrimaryButton(_newSupplierButton);
             _newSupplierButton.Click += async (s, e) => await OpenNewSupplierOutstandingAsync();
 
             _newCustomerButton = new NativeButton
             {
                 Text = "New Customer Outstanding",
-                Location = new Point(560, 10),
                 Width = 180,
-                Height = 30
+                Height = 32,
+                Margin = new Padding(4, 2, 4, 2)
             };
+            BrandTheme.StylePrimaryButton(_newCustomerButton);
             _newCustomerButton.Click += async (s, e) => await OpenNewCustomerOutstandingAsync();
 
             _editButton = new NativeButton
             {
                 Text = "Edit",
-                Location = new Point(750, 10),
                 Width = 100,
                 Height = 30,
                 Enabled = false
             };
+            BrandTheme.StyleSecondaryButton(_editButton);
             _editButton.Click += async (s, e) => await OnEditAsync();
 
             _deleteButton = new NativeButton
             {
                 Text = "Delete",
-                Location = new Point(860, 10),
                 Width = 100,
                 Height = 30,
                 Enabled = false
             };
+            BrandTheme.StyleDangerOutlineButton(_deleteButton);
             _deleteButton.Click += async (s, e) => await OnDeleteAsync();
 
             _ageingButton = new NativeButton
             {
                 Text = "AR Ageing",
-                Location = new Point(970, 10),
                 Width = 100,
-                Height = 30
+                Height = 32,
+                Margin = new Padding(4, 2, 4, 2)
             };
+            BrandTheme.StyleSecondaryButton(_ageingButton);
             _ageingButton.Click += async (s, e) => await OpenAgeingReportAsync();
 
-            // Toolbar
-            var toolbar = new NativePanel
+            // Toolbar: wrapping flow inside a card so actions never clip.
+            var toolbar = new CardPanel
             {
-                Dock = DockStyle.Top,
-                Height = 50,
-                BorderStyle = BorderStyle.None
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, 8),
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
             };
-
-            toolbar.Controls.Add(new NativeLabel { Text = "Type:", Location = new Point(10, 15), AutoSizeMode = NativeLabelAutoSizeMode.None, Size = new Size(60, 25) });
-            toolbar.Controls.Add(_typeFilter);
-            toolbar.Controls.Add(_refreshButton);
-            toolbar.Controls.Add(_newSupplierButton);
-            toolbar.Controls.Add(_newCustomerButton);
-            toolbar.Controls.Add(_editButton);
-            toolbar.Controls.Add(_deleteButton);
-            toolbar.Controls.Add(_ageingButton);
+            var toolbarFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                WrapContents = true,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.LeftToRight,
+                Padding = new Padding(14, 10, 14, 10),
+                BackColor = BrandTheme.Surface
+            };
+            BrandTheme.StyleInput(_typeFilter);
+            _typeFilter.Margin = new Padding(4, 2, 12, 2);
+            toolbarFlow.Controls.Add(new NativeLabel
+            {
+                Text = "Type:",
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(52, 30),
+                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                TextAlign = ContentAlignment.MiddleLeft
+            });
+            toolbarFlow.Controls.Add(_typeFilter);
+            toolbarFlow.Controls.Add(_refreshButton);
+            toolbarFlow.Controls.Add(_newSupplierButton);
+            toolbarFlow.Controls.Add(_newCustomerButton);
+            toolbarFlow.Controls.Add(_editButton);
+            toolbarFlow.Controls.Add(_deleteButton);
+            toolbarFlow.Controls.Add(_ageingButton);
+            toolbar.Controls.Add(toolbarFlow);
 
             // Grid
             _grid = NativeGridHelper.CreateListGrid();
@@ -149,7 +177,9 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Bottom,
                 Height = 30,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Padding = new Padding(10, 0, 0, 0)
+                Font = BrandTheme.SmallFont,
+                ForeColor = BrandTheme.MutedText,
+                Padding = new Padding(6, 0, 0, 0)
             };
 
             // Layout
@@ -158,14 +188,21 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 3,
-                Padding = new Padding(10)
+                Padding = new Padding(4)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
 
+            var gridCard = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 10, 10, 10)
+            };
+            gridCard.Controls.Add(_grid);
+
             mainLayout.Controls.Add(toolbar, 0, 0);
-            mainLayout.Controls.Add(_grid, 0, 1);
+            mainLayout.Controls.Add(gridCard, 0, 1);
             mainLayout.Controls.Add(_statusLabel, 0, 2);
             Controls.Add(mainLayout);
         }

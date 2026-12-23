@@ -52,8 +52,8 @@ namespace MMNextPOS.WinForms
         public const int Spacing = 12;
         public const int CardPadding = 12;
         public const int NavItemHeight = 36;
-        public const int GridRowHeight = 28;
-        public const int GridHeaderHeight = 34;
+        public const int GridRowHeight = 32;
+        public const int GridHeaderHeight = 38;
         public const int CornerRadius = 10;
 
         /// <summary>Mix two palette colors; ratio is the share of <paramref name="b"/> (0..1).</summary>
@@ -105,6 +105,12 @@ namespace MMNextPOS.WinForms
         public static void StyleDangerButton(Button button)
         {
             StyleButton(button, Danger, OnPrimary, Blend(Danger, Text, 0.15), Blend(Danger, Text, 0.3), borderSize: 0, Border);
+        }
+
+        /// <summary>Outlined destructive action (Delete in list toolbars).</summary>
+        public static void StyleDangerOutlineButton(Button button)
+        {
+            StyleButton(button, Surface, Danger, Blend(Surface, Danger, 0.12), Blend(Surface, Danger, 0.22), borderSize: 1, Danger);
         }
 
         private static void StyleButton(
@@ -264,6 +270,10 @@ namespace MMNextPOS.WinForms
             grid.BackgroundColor = Surface;
             grid.BorderStyle = BorderStyle.None;
             grid.GridColor = Border;
+            grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            grid.RowHeadersVisible = false;
+            grid.AllowUserToResizeRows = false;
             grid.Font = BodyFont;
             grid.RowTemplate.Height = GridRowHeight;
             grid.ColumnHeadersHeight = GridHeaderHeight;
