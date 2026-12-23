@@ -24,6 +24,7 @@ namespace MMNextPOS.WinForms
         private readonly ICustomerService _customerService;
         private readonly ICompanyService _companyService;
         private readonly ITranslationService _translationService;
+        private readonly IReceiptPrintRouter? _printRouter;
 
         // UI Controls
         private NativeLookUpEdit _customerLookup = null!;
@@ -63,7 +64,8 @@ namespace MMNextPOS.WinForms
             IProductService productService,
             ICustomerService customerService,
             ICompanyService companyService,
-            ITranslationService translationService)
+            ITranslationService translationService,
+            IReceiptPrintRouter? printRouter = null)
         {
             _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
             _saleTempService = saleTempService ?? throw new ArgumentNullException(nameof(saleTempService));
@@ -71,6 +73,7 @@ namespace MMNextPOS.WinForms
             _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
             _companyService = companyService ?? throw new ArgumentNullException(nameof(companyService));
             _translationService = translationService ?? throw new ArgumentNullException(nameof(translationService));
+            _printRouter = printRouter;
 
             InitializeComponent();
             this.Load += async (s, e) => await LoadReferenceDataAsync();
@@ -887,6 +890,79 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        /// <summary>
+        /// Routes the completed sale to the configured thermal printer.
+        /// Returns true when printed; false means "use the PDF fallback"
+        /// (no printer configured, or sending failed and was reported).
+        /// </summary>
+        private async Task<bool> TryPrintThermalReceiptAsync(int saleId)
+        {
+            try
+            {
+                var sale = await _salesService.GetByIdAsync(saleId, CancellationToken);
+                if (sale == null)
+                    return false;
+                var details = await _salesService.GetSaleDetailsAsync(saleId, CancellationToken);
+                var companies = await _companyService.GetAllAsync(CancellationToken);
+                var company = companies.FirstOrDefault(co => co.IsActive) ?? companies.FirstOrDefault();
+
+                var items = new List<ReceiptLineItem>();
+                foreach (var detail in details)
+                {
+                    var product = _allProducts.FirstOrDefault(pr => pr.Id == detail.ProductId)
+                        ?? await _productService.GetByIdAsync(detail.ProductId, CancellationToken);
+                    items.Add(new ReceiptLineItem(
+                        product?.Name ?? $"Product #{detail.ProductId}",
+                        detail.Quantity,
+                        detail.UnitPrice,
+                        detail.LineTotal));
+                }
+
+                var document = new ReceiptDocument
+                {
+                    ShopName = company?.Name ?? "MMNext POS",
+                    ShopAddress = company?.Address,
+                    ShopPhone = company?.Phone,
+                    Title = "Receipt",
+                    InvoiceNo = sale.InvoiceNo ?? sale.Id.ToString(),
+                    IssuedAt = sale.SaleDate.ToLocalTime(),
+                    CustomerName = sale.CustomerName ?? _customerLookup.Text,
+                    Items = items,
+                    SubTotal = sale.SubTotal,
+                    DiscountAmount = sale.DiscountAmount,
+                    TaxAmount = sale.TaxAmount,
+                    TotalAmount = sale.TotalAmount,
+                    PaidAmount = sale.PaidAmount,
+                    ChangeAmount = sale.ChangeAmount,
+                    PaymentMethod = sale.PaymentMethod
+                };
+
+                var isCash = string.Equals(
+                    sale.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase);
+                var result = await _printRouter!.PrintReceiptAsync(
+                    document, "Receipt", openCashDrawer: isCash ? null : false,
+                    CancellationToken).ConfigureAwait(true);
+
+                if (result.Sent)
+                {
+                    ShowInfo($"Receipt printed to {result.PrinterName}.");
+                    return true;
+                }
+                if (result.Status == PrintRouteStatus.Failed)
+                    ShowError($"Thermal print failed: {result.Error}\nSaving PDF receipt instead.");
+                return false;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Thermal print failed: {ex.Message}\nSaving PDF receipt instead.");
+                return false;
+            }
+        }
+
         private async Task PrintReceiptAsync()
         {
             int saleIdToPrint = 0;
@@ -934,6 +1010,16 @@ namespace MMNextPOS.WinForms
                 ShowProgress("Printing receipt...");
                 SetWaitCursor(true);
                 _printButton.Enabled = false;
+
+                // Thermal routing first: when a Receipt printer is
+                // configured, print ESC/POS (with cash-drawer kick for
+                // cash sales) and skip the PDF. No printer configured
+                // or a send failure falls back to the PDF receipt below.
+                if (_printRouter != null && _lastCompletedSaleId > 0 &&
+                    await TryPrintThermalReceiptAsync(saleIdToPrint).ConfigureAwait(true))
+                {
+                    return;
+                }
 
                 // Generate receipt PDF using report service with Myanmar Unicode support
                 var report = new SaleReceiptReport(_salesService, _productService, _customerService, _translationService);

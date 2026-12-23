@@ -25,6 +25,7 @@ namespace MMNextPOS.Application
 
             // Register infrastructure repositories as scoped services
             services.AddScoped<MMNextPOS.Infrastructure.Repositories.IProductRepository, MMNextPOS.Infrastructure.Repositories.ProductRepository>();
+            services.AddScoped<MMNextPOS.Infrastructure.Repositories.IProductLocationStockRepository, MMNextPOS.Infrastructure.Repositories.ProductLocationStockRepository>();
             services.AddScoped<ISaleRepository, SaleRepository>();
             services.AddScoped<ISaleDetailRepository, SaleDetailRepository>();
             services.AddScoped<ICustomerRepository, CustomerRepository>();
@@ -171,6 +172,12 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IThemeService, Services.ThemeService>();
             services.AddScoped<Services.ILanguageService, Services.LanguageService>();
             services.AddScoped<Services.IPrinterSettingService, Services.PrinterSettingService>();
+            // Device integration: ESC/POS receipt routing + scanner settings.
+            // The file transport is the dry-run default; the WinForms host
+            // overrides it with the Windows spooler RAW transport.
+            services.AddScoped<Services.IRawPrinterTransport, Services.FileRawPrinterTransport>();
+            services.AddScoped<Services.IReceiptPrintRouter, Services.ReceiptPrintRouter>();
+            services.AddScoped<Services.IScannerSettingsService, Services.ScannerSettingsService>();
             services.AddScoped<Services.ISalePriceHistoryService, Services.SalePriceHistoryService>();
             services.AddScoped<Services.IRemoteWarehouseService, Services.RemoteWarehouseService>();
             services.AddSingleton<Services.ITranslationService, Services.TranslationService>();

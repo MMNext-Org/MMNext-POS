@@ -85,6 +85,10 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<ReportsViewerForm>(); // Reports viewer
                     services.AddTransient<AssistantChatPage>(); // Burmese AI assistant chat
                     services.AddTransient<ThemePickerPage>(); // Theme picker (5 palettes)
+                    services.AddTransient<DeviceSettingsPage>(); // Scanner + thermal printer devices
+                    // Real ESC/POS transport (spooler RAW) overrides the
+                    // Application dry-run file transport registered earlier.
+                    services.AddScoped<IRawPrinterTransport, Services.WindowsRawPrinterTransport>();
                     services.AddTransient<ChangePasswordForm>();
                     services.AddTransient<ResetPasswordForm>();
                     services.AddTransient<LicenseRegistrationForm>(); // License activation

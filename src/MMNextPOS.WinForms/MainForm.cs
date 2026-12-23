@@ -123,6 +123,7 @@ namespace MMNextPOS.WinForms
         private ReportsViewerForm _reportsViewerForm = null!;
         private AssistantChatPage _assistantChatPage = null!;
         private ThemePickerPage _themePickerPage = null!;
+        private DeviceSettingsPage _deviceSettingsPage = null!;
         private readonly IBurmeseAssistantService _burmeseAssistantService;
 
         // Navigation (native: sidebar list + content panel, was
@@ -488,6 +489,7 @@ namespace MMNextPOS.WinForms
             _assistantChatPage = new AssistantChatPage(_burmeseAssistantService);
             _themePickerPage = new ThemePickerPage(
                 _serviceProvider.GetService<ISystemSettingService>());
+            _deviceSettingsPage = _serviceProvider.GetRequiredService<DeviceSettingsPage>();
 
             // System administration (resolved from DI; services not needed elsewhere here)
             _backupsListPage = _serviceProvider.GetRequiredService<BackupsListPage>();
@@ -585,6 +587,7 @@ namespace MMNextPOS.WinForms
                 AddNavigationPage("Themes", _themesListPage);
                 AddNavigationPage("Languages", _languagesListPage);
                 AddNavigationPage("Printers", _printerSettingsListPage);
+                AddNavigationPage("Devices", _deviceSettingsPage);
                 AddNavigationPage("Report Menus", _reportMenusListPage);
                 AddNavigationPage("Menu Permissions", _menuRolesListPage);
                 AddNavigationPage("Email Settings", _emailSettingsListPage);
