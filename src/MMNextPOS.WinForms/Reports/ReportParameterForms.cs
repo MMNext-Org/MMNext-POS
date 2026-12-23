@@ -30,6 +30,9 @@ namespace MMNextPOS.WinForms.Reports
             ShowIcon = false;
             ShowInTaskbar = false;
             KeyPreview = true;
+            BackColor = BrandTheme.Cream;
+            ForeColor = BrandTheme.Text;
+            Font = BrandTheme.BodyFont;
 
             var mainLayout = new TableLayoutPanel
             {
@@ -42,17 +45,29 @@ namespace MMNextPOS.WinForms.Reports
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            _paramPanel = new Panel { Dock = DockStyle.Fill };
+            _paramPanel = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(20, 16, 20, 16)
+            };
             mainLayout.Controls.Add(_paramPanel, 0, 0);
 
-            var buttonPanel = new Panel { Dock = DockStyle.Fill };
+            var buttonPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Padding = new Padding(0, 12, 0, 0)
+            };
             var okButton = new Button
             {
                 Text = "Generate",
-                Width = 100,
-                Height = 35,
-                Location = new Point(220, 12)
+                Width = 124,
+                Height = 38,
+                Margin = new Padding(8, 0, 0, 0),
+                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
+            BrandTheme.StylePrimaryButton(okButton);
             okButton.Click += (s, e) =>
             {
                 if (ValidateParameters())
@@ -67,13 +82,14 @@ namespace MMNextPOS.WinForms.Reports
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
-                Width = 100,
-                Height = 35,
-                Location = new Point(330, 12)
+                Width = 104,
+                Height = 38,
+                Margin = new Padding(8, 0, 0, 0)
             };
+            BrandTheme.StyleGhostButton(cancelButton);
 
-            buttonPanel.Controls.Add(okButton);
             buttonPanel.Controls.Add(cancelButton);
+            buttonPanel.Controls.Add(okButton);
             mainLayout.Controls.Add(buttonPanel, 0, 1);
 
             Controls.Add(mainLayout);
@@ -90,10 +106,21 @@ namespace MMNextPOS.WinForms.Reports
 
         public bool IsValid => _isValid;
 
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // Derived parameter controls exist by now; give any the form
+            // left unstyled the palette defaults.
+            BrandTheme.ApplyDefaultControlStyles(this);
+        }
+
         protected static Label CreateLabel(string text) => new()
         {
             Text = text,
             Dock = DockStyle.Fill,
+            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+            ForeColor = BrandTheme.Text,
+            BackColor = Color.Transparent,
             TextAlign = ContentAlignment.MiddleRight,
             Padding = new Padding(0, 0, 10, 0)
         };

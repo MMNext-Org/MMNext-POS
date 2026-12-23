@@ -111,15 +111,17 @@ namespace MMNextPOS.WinForms
             Size = new Size(1200, 800);
             MinimumSize = new Size(1000, 600);
             StartPosition = FormStartPosition.CenterParent;
+            BackColor = BrandTheme.Cream;
+            ForeColor = BrandTheme.Text;
 
             var mainLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 3,
-                Padding = new Padding(10)
+                Padding = new Padding(4)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -130,42 +132,74 @@ namespace MMNextPOS.WinForms
             _toolbarPanel = new NativePanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                BorderStyle = BorderStyle.None,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
             };
+            var toolbarCard = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, 8),
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
+            };
+            var toolbarFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                WrapContents = true,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.LeftToRight,
+                Padding = new Padding(14, 10, 14, 10),
+                BackColor = BrandTheme.Surface
+            };
+            toolbarCard.Controls.Add(toolbarFlow);
+            _toolbarPanel.Controls.Add(toolbarCard);
 
             var reportLabel = new NativeLabel
             {
                 Text = "Report:",
-                Location = new Point(10, 18),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(60, 25)
+                Size = new Size(62, 32),
+                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                TextAlign = ContentAlignment.MiddleLeft
             };
             _reportSelector = new NativeComboBoxEdit
             {
-                Location = new Point(80, 15),
-                Width = 300,
+                Width = 320,
+                Height = 32,
+                Margin = new Padding(4, 2, 12, 2),
+                Font = new Font(BrandTheme.FontFamily, 10.5F),
                 Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
+            BrandTheme.StyleInput(_reportSelector);
             _reportSelector.SelectedIndexChanged += (s, e) => _ = LoadSelectedReportAsync();
 
-            _refreshButton = new NativeButton { Text = "Refresh", Location = new Point(400, 15), Width = 80, Height = 30 };
+            _refreshButton = new NativeButton { Text = "Refresh", Width = 80, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            BrandTheme.StyleSecondaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadSelectedReportAsync();
 
-            _printButton = new NativeButton { Text = "Print", Location = new Point(500, 15), Width = 80, Height = 30 };
+            _printButton = new NativeButton { Text = "Print", Width = 80, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            _printButton.Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold);
+            BrandTheme.StylePrimaryButton(_printButton);
             _printButton.Click += (s, e) => PrintReport();
 
-            _exportPdfButton = new NativeButton { Text = "Export PDF", Location = new Point(590, 15), Width = 100, Height = 30 };
+            _exportPdfButton = new NativeButton { Text = "Export PDF", Width = 100, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            BrandTheme.StyleSecondaryButton(_exportPdfButton);
             _exportPdfButton.Click += async (s, e) => await ExportPdfReportAsync();
 
-            _exportExcelButton = new NativeButton { Text = "Export CSV", Location = new Point(700, 15), Width = 100, Height = 30 };
+            _exportExcelButton = new NativeButton { Text = "Export CSV", Width = 100, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            BrandTheme.StyleSecondaryButton(_exportExcelButton);
             _exportExcelButton.Click += async (s, e) => await ExportExcelReportAsync();
 
-            _toolbarPanel.Controls.Add(reportLabel);
-            _toolbarPanel.Controls.Add(_reportSelector);
-            _toolbarPanel.Controls.Add(_refreshButton);
-            _toolbarPanel.Controls.Add(_printButton);
-            _toolbarPanel.Controls.Add(_exportPdfButton);
-            _toolbarPanel.Controls.Add(_exportExcelButton);
+            toolbarFlow.Controls.Add(reportLabel);
+            toolbarFlow.Controls.Add(_reportSelector);
+            toolbarFlow.Controls.Add(_refreshButton);
+            toolbarFlow.Controls.Add(_printButton);
+            toolbarFlow.Controls.Add(_exportPdfButton);
+            toolbarFlow.Controls.Add(_exportExcelButton);
 
             mainLayout.Controls.Add(_toolbarPanel, 0, 0);
 
@@ -178,10 +212,19 @@ namespace MMNextPOS.WinForms
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Both,
                 WordWrap = false,
-                Font = new Font("Consolas", 10),
+                BorderStyle = BorderStyle.None,
+                BackColor = BrandTheme.Surface,
+                ForeColor = BrandTheme.Text,
+                Font = new Font("Consolas", 10.5F),
                 Text = "Select a report. Template reports open in print preview."
             };
-            mainLayout.Controls.Add(_previewBox, 0, 1);
+            var previewCard = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(16, 14, 16, 14)
+            };
+            previewCard.Controls.Add(_previewBox);
+            mainLayout.Controls.Add(previewCard, 0, 1);
 
             // Status bar
             var statusPanel = new NativePanel
@@ -192,9 +235,11 @@ namespace MMNextPOS.WinForms
             _statusLabel = new NativeLabel
             {
                 Text = "Ready",
-                Location = new Point(10, 10),
+                Location = new Point(6, 10),
+                Font = BrandTheme.SmallFont,
+                ForeColor = BrandTheme.MutedText,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(400, 25)
+                Size = new Size(600, 25)
             };
             statusPanel.Controls.Add(_statusLabel);
 
@@ -571,13 +616,26 @@ namespace MMNextPOS.WinForms
         {
             if (_statusLabel == null) return;
 
+            void Apply()
+            {
+                _statusLabel.Text = text;
+                var loading = text.StartsWith("Loading", StringComparison.Ordinal);
+                _statusLabel.ForeColor = text.StartsWith("Error", StringComparison.Ordinal)
+                    ? BrandTheme.Danger
+                    : loading ? BrandTheme.Primary : BrandTheme.MutedText;
+                if (_refreshButton != null) _refreshButton.Enabled = !loading;
+                if (_printButton != null) _printButton.Enabled = !loading;
+                if (_exportPdfButton != null) _exportPdfButton.Enabled = !loading;
+                if (_exportExcelButton != null) _exportExcelButton.Enabled = !loading;
+            }
+
             if (InvokeRequired)
             {
-                BeginInvoke(new Action(() => _statusLabel.Text = text));
+                BeginInvoke(new Action(Apply));
             }
             else
             {
-                _statusLabel.Text = text;
+                Apply();
             }
         }
 
