@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -29,6 +30,25 @@ namespace MMNextPOS.WinForms
         private NativeComboBoxEdit _statusCombo = null!;
         private NativeButton _saveButton = null!;
         private NativeButton _cancelButton = null!;
+
+        // Single DI constructor: the supplier/customer overloads below are
+        // ambiguous for the container (both are two services + a defaulted
+        // bool), which ValidateOnBuild rejects at startup. This one takes
+        // both party services; callers that need a specific mode use the
+        // overloads directly (see OutstandingListPage).
+        [ActivatorUtilitiesConstructor]
+        public OutstandingForm(
+            IOutstandingService outstandingService,
+            ISupplierService supplierService,
+            ICustomerService customerService)
+        {
+            _outstandingService = outstandingService ?? throw new ArgumentNullException(nameof(outstandingService));
+            _supplierService = supplierService ?? throw new ArgumentNullException(nameof(supplierService));
+            _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
+            _isSupplierOutstanding = true;
+
+            InitializeComponent();
+        }
 
         public OutstandingForm(
             IOutstandingService outstandingService,
