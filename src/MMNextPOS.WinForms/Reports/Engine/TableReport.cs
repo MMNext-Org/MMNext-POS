@@ -306,8 +306,8 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private float DrawCompanyHeader(Graphics graphics, float left, float y, float width)
         {
-            using var nameFont = new Font("Segoe UI", 16f * Scale, FontStyle.Bold);
-            using var detailFont = new Font("Segoe UI", 8.5f * Scale);
+            using var nameFont = new Font(BrandTheme.FontFamily, 16f * Scale, FontStyle.Bold);
+            using var detailFont = new Font(BrandTheme.FontFamily, 8.5f * Scale);
             using var brandBrush = new SolidBrush(BrandBlue);
             using var grayBrush = new SolidBrush(Color.Gray);
 
@@ -323,7 +323,7 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private float DrawTitleBlock(Graphics graphics, float left, float y, float width)
         {
-            using var titleFont = new Font("Segoe UI", 14f * Scale, FontStyle.Bold);
+            using var titleFont = new Font(BrandTheme.FontFamily, 14f * Scale, FontStyle.Bold);
             using var paramFont = FontHelper.CreateMyanmarFont(9.5f * Scale);
             using var titleBrush = new SolidBrush(Color.FromArgb(51, 51, 51));
             using var paramBrush = new SolidBrush(Color.Black);
@@ -346,7 +346,7 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private float DrawHeaderRow(Graphics graphics, float left, float y)
         {
-            using var font = new Font("Segoe UI", 9f * Scale, FontStyle.Bold);
+            using var font = new Font(BrandTheme.FontFamily, 9f * Scale, FontStyle.Bold);
             using var backBrush = new SolidBrush(HeaderBackColor);
             using var textBrush = new SolidBrush(Color.White);
             using var gridPen = new Pen(Color.White, 0.2f);
@@ -445,7 +445,7 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private void DrawPageFooter(Graphics graphics, float left, float width, int pageIndex)
         {
-            using var font = new Font("Segoe UI", 8f * Scale);
+            using var font = new Font(BrandTheme.FontFamily, 8f * Scale);
             using var brush = new SolidBrush(Color.Gray);
             using var centerFormat = new StringFormat { Alignment = StringAlignment.Center };
             float y = PageSetup.PaperHeightMm - PageSetup.MarginMm - FooterHeightMm + 2f;

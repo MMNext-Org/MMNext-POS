@@ -117,7 +117,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Text = "Total: $0.00",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new System.Drawing.Font("Segoe UI", 12, FontStyle.Bold),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             };
             mainLayout.Controls.Add(_lblTotal, 0, 3);

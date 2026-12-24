@@ -118,7 +118,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Appearance = { ForeColor = Color.DarkGreen, Font = new Font("Segoe UI", 10, FontStyle.Bold) }
+                Appearance = { ForeColor = Color.DarkGreen, Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold) }
             };
             mainLayout.Controls.Add(_availableStockLabel, 1, 2);
 

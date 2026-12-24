@@ -230,6 +230,64 @@ namespace MMNextPOS.Application.Services
             AddTranslation("Backup Path", "Backup Path", "အရန်သိမ်းရာနေရာ");
             AddTranslation("Symbol", "Symbol", "သင်္ကေတ");
 
+
+            // Sidebar menu groups & pages
+            AddTranslation("Dashboard", "Dashboard", "ဒက်ရှ်ဘုတ်");
+            AddTranslation("Products", "Products", "ပစ္စည်းများ");
+            AddTranslation("Customers", "Customers", "ဖောက်သည်များ");
+            AddTranslation("Cash Shift", "Cash Shift", "ငွေသိမ်းအလှည့်");
+            AddTranslation("Sale Drafts", "Sale Drafts", "အရောင်းမူကြမ်းများ");
+            AddTranslation("Sales Returns", "Sales Returns", "အရောင်းပြန်ပေးမှုများ");
+            AddTranslation("Outstanding", "Outstanding", "ရရန်ကျန်များ");
+            AddTranslation("Sale Price History", "Sale Price History", "ရောင်းဈေးမှတ်တမ်း");
+            AddTranslation("Inventory", "Inventory", "စတော့");
+            AddTranslation("Categories", "Categories", "အမျိုးအစားများ");
+            AddTranslation("Units", "Units", "ယူနစ်များ");
+            AddTranslation("Groups", "Groups", "အုပ်စုများ");
+            AddTranslation("Assemblies (BOM)", "Assemblies (BOM)", "ပေါင်းစပ်မှုများ");
+            AddTranslation("Serial Numbers", "Serial Numbers", "စီးရီးနံပါတ်များ");
+            AddTranslation("Stock Movements", "Stock Movements", "စတော့ရွေ့ပြောင်းမှုများ");
+            AddTranslation("Stock Transfers", "Stock Transfers", "စတော့လွှဲပြောင်းမှုများ");
+            AddTranslation("Stocktake", "Stocktake", "စတော့ရေတွက်ခြင်း");
+            AddTranslation("Received Transfers", "Received Transfers", "လက်ခံလွှဲပြောင်းမှုများ");
+            AddTranslation("Sale Price Transfers", "Sale Price Transfers", "ရောင်းဈေးလွှဲပြောင်းမှုများ");
+            AddTranslation("Locations", "Locations", "တည်နေရာများ");
+            AddTranslation("Remote Warehouses", "Remote Warehouses", "အဝေးဂိုဒေါင်များ");
+            AddTranslation("Purchases", "Purchases", "ဝယ်ယူမှုများ");
+            AddTranslation("Purchase Returns", "Purchase Returns", "ဝယ်ယူမှုပြန်ပေးမှုများ");
+            AddTranslation("Suppliers", "Suppliers", "ပေးသွင်းသူများ");
+            AddTranslation("Finance", "Finance", "ဘဏ္ဍာရေး");
+            AddTranslation("Financial View", "Financial View", "ဘဏ္ဍာရေးအမြင်");
+            AddTranslation("Expenses", "Expenses", "ကုန်ကျစရိတ်များ");
+            AddTranslation("Expense Types", "Expense Types", "ကုန်ကျစရိတ်အမျိုးအစားများ");
+            AddTranslation("Journal Vouchers", "Journal Vouchers", "ဂျာနယ်ဘောင်ချာများ");
+            AddTranslation("Payments", "Payments", "ငွေပေးချေမှုများ");
+            AddTranslation("Payment Report", "Payment Report", "ငွေပေးချေမှုအစီရင်ခံစာ");
+            AddTranslation("Taxes", "Taxes", "အခွန်များ");
+            AddTranslation("Discounts", "Discounts", "လျှော့စျေးများ");
+            AddTranslation("Currencies", "Currencies", "ငွေကြေးများ");
+            AddTranslation("Reports", "Reports", "အစီရင်ခံစာများ");
+            AddTranslation("Data View", "Data View", "ဒေတာအမြင်");
+            AddTranslation("Dashboard Widgets", "Dashboard Widgets", "ဒက်ရှ်ဘုတ်ဝစ်ဂျက်များ");
+            AddTranslation("Report Menus", "Report Menus", "အစီရင်ခံစာမီနူးများ");
+            AddTranslation("Settings", "Settings", "ဆက်တင်များ");
+            AddTranslation("Account", "Account", "အကောင့်");
+            AddTranslation("Companies", "Companies", "ကုမ္ပဏီများ");
+            AddTranslation("AI Assistant", "AI Assistant", "AI လက်ထောက်");
+            AddTranslation("Users", "Users", "အသုံးပြုသူများ");
+            AddTranslation("Roles", "Roles", "အခန်းကဏ္ဍများ");
+            AddTranslation("Menu Permissions", "Menu Permissions", "မီနူးခွင့်ပြုချက်များ");
+            AddTranslation("Themes", "Themes", "အပြင်အဆင်များ");
+            AddTranslation("Languages", "Languages", "ဘာသာစကားများ");
+            AddTranslation("Printers", "Printers", "ပရင်တာများ");
+            AddTranslation("Devices", "Devices", "စက်ပစ္စည်းများ");
+            AddTranslation("Email Settings", "Email Settings", "အီးမေးလ်ဆက်တင်");
+            AddTranslation("Backups", "Backups", "အရန်သိမ်းမှုများ");
+            AddTranslation("Data Migrations", "Data Migrations", "ဒေတာပြောင်းရွှေ့မှု");
+            AddTranslation("DB Connection Test", "DB Connection Test", "ဒေတာဘေ့စ်ချိတ်ဆက်မှု စမ်းသပ်ခြင်း");
+            AddTranslation("Super Admin", "Super Admin", "စူပါအက်ဒမင်");
+            AddTranslation("Appearance", "Appearance", "အသွင်အပြင်");
+
             // Lookup prompts (NullText)
             AddTranslation("Select a user...", "Select a user...", "အသုံးပြုသူ ရွေးချယ်ပါ...");
             AddTranslation("Select company...", "Select company...", "ကုမ္ပဏီ ရွေးချယ်ပါ...");

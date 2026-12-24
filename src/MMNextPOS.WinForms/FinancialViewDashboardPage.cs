@@ -98,7 +98,7 @@ namespace MMNextPOS.WinForms
             panel.Controls.Add(new NativeLabel
             {
                 Text = "Financial View Dashboard",
-                Font = new Font("Segoe UI", 16, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 16, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Location = new Point(0, 12),
                 Size = new Size(420, 28),
@@ -191,7 +191,7 @@ namespace MMNextPOS.WinForms
             _monthlyChartPanel.Controls.Add(new NativeLabel
             {
                 Text = "Monthly Income vs Expense",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Location = new Point(4, 2),
                 Size = new Size(400, 22),
@@ -201,7 +201,7 @@ namespace MMNextPOS.WinForms
             {
                 Name = "chartLegendIncome",
                 Text = "■ Income",
-                Font = new Font("Segoe UI", 8),
+                Font = new Font(BrandTheme.FontFamily, 8),
                 ForeColor = BrandTheme.Primary,
                 Location = new Point(430, 4),
                 Size = new Size(70, 18),
@@ -211,7 +211,7 @@ namespace MMNextPOS.WinForms
             {
                 Name = "chartLegendExpense",
                 Text = "■ Expense",
-                Font = new Font("Segoe UI", 8),
+                Font = new Font(BrandTheme.FontFamily, 8),
                 ForeColor = BrandTheme.Danger,
                 Location = new Point(505, 4),
                 Size = new Size(70, 18),
@@ -235,7 +235,7 @@ namespace MMNextPOS.WinForms
             var titleLabel = new NativeLabel
             {
                 Text = title,
-                Font = new Font("Segoe UI", 11, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 11, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 24,

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -76,7 +77,8 @@ namespace MMNextPOS.WinForms
         /// <summary>Text on a Primary fill; every palette's Primary is dark enough for white.</summary>
         public static Color OnPrimary => Color.White;
 
-        public const string FontFamily = "Segoe UI";
+        /// <summary>UI font family with Myanmar glyphs (Pyidaungsu bundled, Myanmar Text / Segoe UI fallback).</summary>
+        public static string FontFamily => FontHelper.UiFontFamilyName;
         public static Font TitleFont => new(FontFamily, 16F, FontStyle.Bold);
         public static Font HeadingFont => new(FontFamily, 12F, FontStyle.Bold);
         public static Font BodyFont => new(FontFamily, 10F);

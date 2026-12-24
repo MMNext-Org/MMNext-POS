@@ -43,7 +43,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Database Connection Test",
                 Dock = DockStyle.Fill,
-                Appearance = { Font = new Font("Segoe UI", 12, FontStyle.Bold) },
+                Appearance = { Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold) },
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             mainLayout.Controls.Add(titleLabel, 0, 0);

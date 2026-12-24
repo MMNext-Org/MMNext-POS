@@ -18,6 +18,7 @@ namespace MMNextPOS.WinForms
         private const string LogoResourceName = "MMNextPOS.WinForms.Assets.logo.b64";
 
         private static Image? _logo;
+        private static Icon? _appIcon;
 
         /// <summary>The MMNext logo image (cached; do not dispose).</summary>
         public static Image? Logo
@@ -41,6 +42,33 @@ namespace MMNextPOS.WinForms
                 catch
                 {
                     // Branding must never break a form.
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Window/taskbar icon built from Leo's logo PNG. ApplicationIcon in
+        /// the csproj only sets the exe file icon; WinForms windows show the
+        /// generic default unless Form.Icon is set, so every form takes this.
+        /// </summary>
+        public static Icon? AppIcon
+        {
+            get
+            {
+                if (_appIcon != null)
+                    return _appIcon;
+                try
+                {
+                    if (Logo is Bitmap bitmap)
+                    {
+                        using var sized = new Bitmap(bitmap, new Size(256, 256));
+                        _appIcon = Icon.FromHandle(sized.GetHicon());
+                    }
+                    return _appIcon;
+                }
+                catch
+                {
                     return null;
                 }
             }

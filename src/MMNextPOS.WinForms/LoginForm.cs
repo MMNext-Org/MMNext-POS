@@ -206,7 +206,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.Text },
-                Font = new System.Drawing.Font("Segoe UI", 24F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 24F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_titleLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
@@ -218,7 +218,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.MutedText },
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_subtitleLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
@@ -271,7 +271,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { ForeColor = BrandTheme.Text },
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(usernameLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
@@ -280,7 +280,7 @@ namespace MMNextPOS.WinForms
             _usernameEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Properties =
                 {
                     AutoHeight = false,
@@ -310,7 +310,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { ForeColor = BrandTheme.Text },
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(passwordLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
@@ -319,7 +319,7 @@ namespace MMNextPOS.WinForms
             _passwordEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Properties =
                 {
                     AutoHeight = false,
@@ -352,7 +352,7 @@ namespace MMNextPOS.WinForms
                 BackColor = BrandTheme.Surface,
                 ForeColor = BrandTheme.Text,
                 Cursor = Cursors.Hand,
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_rememberMeCheck, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
@@ -371,7 +371,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Sign In",
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             BrandTheme.StylePrimaryButton(_loginButton);
             _loginButton.Click += OnLoginClick;
@@ -383,7 +383,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Cashier PIN Login",
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
                 Visible = _posAuthService != null
             };
             BrandTheme.StyleSecondaryButton(_pinLoginButton);
@@ -396,7 +396,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Cancel",
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             BrandTheme.StyleGhostButton(_cancelButton);
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
@@ -419,7 +419,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.Danger },
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_statusLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
@@ -431,7 +431,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.MutedText },
-                Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_versionLabel, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // Flexible spacer

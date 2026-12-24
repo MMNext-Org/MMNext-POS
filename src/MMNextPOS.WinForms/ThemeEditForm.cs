@@ -166,7 +166,7 @@ namespace MMNextPOS.WinForms
             theme.AccentColor = ColorToHex(_accentNativeColorEdit.Color);
             theme.BackgroundColor = ColorToHex(_backgroundNativeColorEdit.Color);
             theme.TextColor = ColorToHex(_textNativeColorEdit.Color);
-            theme.FontFamily = _fontFamilyEdit.Text?.Trim() ?? "Segoe UI";
+            theme.FontFamily = _fontFamilyEdit.Text?.Trim() ?? BrandTheme.FontFamily;
             theme.FontSize = _fontSizeEdit.Text?.Trim() ?? "12pt";
             theme.IsDefault = _isDefaultCheck.Checked;
             theme.IsActive = _isActiveCheck.Checked;

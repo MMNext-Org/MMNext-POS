@@ -182,7 +182,7 @@ namespace MMNextPOS.WinForms
             var customerLabel = new NativeLabel
             {
                 Text = "Customer:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(16, 18),
@@ -211,7 +211,7 @@ namespace MMNextPOS.WinForms
             var productSearchLabel = new NativeLabel
             {
                 Text = "Product:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(426, 18),
@@ -306,7 +306,7 @@ namespace MMNextPOS.WinForms
             _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                Appearance = { Font = new Font(BrandTheme.FontFamily, 20, FontStyle.Bold), ForeColor = BrandTheme.Primary },
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -323,7 +323,7 @@ namespace MMNextPOS.WinForms
             var tenderedLabel = new NativeLabel
             {
                 Text = "Tendered:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(10, 12),
@@ -340,7 +340,7 @@ namespace MMNextPOS.WinForms
             var methodLabel = new NativeLabel
             {
                 Text = "Method:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(215, 12),
@@ -359,7 +359,7 @@ namespace MMNextPOS.WinForms
             var changeLabel = new NativeLabel
             {
                 Text = "Change due:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(415, 12),
@@ -372,7 +372,7 @@ namespace MMNextPOS.WinForms
                 Location = new Point(495, 8),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(100, 22),
-                Appearance = { Font = new Font("Segoe UI", 13, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                Appearance = { Font = new Font(BrandTheme.FontFamily, 13, FontStyle.Bold), ForeColor = BrandTheme.Primary },
                 BackColor = BrandTheme.Surface
             };
             _tenderedEdit.EditValueChanged += (s, e) => UpdateChangeDue();
@@ -391,7 +391,7 @@ namespace MMNextPOS.WinForms
             var discountLabel = new NativeLabel
             {
                 Text = "Discount %:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(10, 60),
@@ -412,7 +412,7 @@ namespace MMNextPOS.WinForms
             _loyaltyLabel = new NativeLabel
             {
                 Text = "Loyalty: -",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Primary,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(190, 60),
@@ -422,7 +422,7 @@ namespace MMNextPOS.WinForms
             var redeemLabel = new NativeLabel
             {
                 Text = "Redeem pts:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(345, 60),
@@ -446,7 +446,7 @@ namespace MMNextPOS.WinForms
                 Location = new Point(535, 54),
                 Width = 130,
                 Height = 34,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ToolTip = "Pay with several methods (e.g. KBZPay + Cash)"
             };
             BrandTheme.StyleSecondaryButton(_splitTenderButton);
@@ -471,7 +471,7 @@ namespace MMNextPOS.WinForms
             _splitSummaryLabel = new NativeLabel
             {
                 Text = string.Empty,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 9, FontStyle.Bold),
                 ForeColor = BrandTheme.Primary,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(710, 60),
@@ -502,7 +502,7 @@ namespace MMNextPOS.WinForms
                 Width = 120,
                 Height = 35
             };
-            _saveButton.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+            _saveButton.Font = new Font(BrandTheme.FontFamily, 11, FontStyle.Bold);
             BrandTheme.StylePrimaryButton(_saveButton);
             _saveButton.ToolTip = "Save the current sale";
             _saveButton.Click += async (s, e) => await SaveSaleAsync();

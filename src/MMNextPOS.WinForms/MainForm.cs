@@ -279,6 +279,7 @@ namespace MMNextPOS.WinForms
                 BackColor = BrandTheme.Sidebar,
                 ForeColor = BrandTheme.SidebarText,
                 DrawMode = DrawMode.OwnerDrawVariable,
+                ScrollAlwaysVisible = true,
                 Cursor = Cursors.Hand
             };
             _navigationList.DrawItem += DrawNavigationItem;
@@ -286,6 +287,7 @@ namespace MMNextPOS.WinForms
             _navigationList.MouseClick += OnNavigationMouseClick;
             _navigationList.KeyDown += OnNavigationKeyDown;
             ThemeManager.ThemeChanged += _ => _navigationList.Invalidate();
+            FormLocalizer.LanguageChanged += () => _navigationList.Invalidate();
             _navigationList.MouseMove += (s, e) =>
             {
                 var index = _navigationList.IndexFromPoint(e.Location);
@@ -320,7 +322,7 @@ namespace MMNextPOS.WinForms
                 AccessibleName = "Open account settings",
                 AccessibleDescription = "Open Settings > Account",
                 ToolTip = "Account settings",
-                Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Padding = new Padding(12, 4, 12, 4),
                 TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center } }
@@ -352,7 +354,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Text = "MMNext POS",
-                Font = new System.Drawing.Font("Segoe UI", 15F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 15F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
                 BackColor = System.Drawing.Color.Transparent,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center }, ForeColor = System.Drawing.Color.White },
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -361,9 +363,12 @@ namespace MMNextPOS.WinForms
             brandPanel.Controls.Add(brandTitle);
             brandPanel.Controls.Add(brandLogo);
 
-            _sidebarPanel.Controls.Add(brandPanel);
-            _sidebarPanel.Controls.Add(userInfoPanel);
+            // Docking runs in reverse add order: the Fill list must be added
+            // FIRST, then the Top panels, or the list fills the whole sidebar
+            // and its top menu rows hide behind the brand/user panels.
             _sidebarPanel.Controls.Add(_navigationList);
+            _sidebarPanel.Controls.Add(userInfoPanel);
+            _sidebarPanel.Controls.Add(brandPanel);
 
             // Main content container
             _mainContainer = new Panel
@@ -458,6 +463,9 @@ namespace MMNextPOS.WinForms
                 if (select < 0)
                     select = _navEntries.FindIndex(en => !en.IsHeader);
                 _navigationList.SelectedIndex = select;
+                if (select >= 0)
+                    _navigationList.TopIndex = Math.Max(0,
+                        Math.Min(select, Math.Max(0, _navEntries.Count - 1)));
             }
             finally
             {
@@ -498,7 +506,7 @@ namespace MMNextPOS.WinForms
                     e.Bounds.X + 16, e.Bounds.Y + 6, e.Bounds.Width - 56, e.Bounds.Height - 6);
                 using var headerFont = new System.Drawing.Font(
                     BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Bold);
-                TextRenderer.DrawText(e.Graphics, entry.Group.Title.ToUpperInvariant(),
+                TextRenderer.DrawText(e.Graphics, FormLocalizer.Translate(entry.Group.Title).ToUpperInvariant(),
                     headerFont, headerBounds, headerColor,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
@@ -534,7 +542,7 @@ namespace MMNextPOS.WinForms
             using var font = new System.Drawing.Font(
                 BrandTheme.FontFamily, 10.5F,
                 selected ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular);
-            TextRenderer.DrawText(e.Graphics, entry.Caption, font, textBounds,
+            TextRenderer.DrawText(e.Graphics, FormLocalizer.Translate(entry.Caption), font, textBounds,
                 selected
                     ? System.Drawing.Color.White
                     : BrandTheme.Blend(BrandTheme.SidebarText, BrandTheme.Sidebar, 0.12),

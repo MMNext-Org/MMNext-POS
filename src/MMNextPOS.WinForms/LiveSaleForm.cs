@@ -132,7 +132,7 @@ namespace MMNextPOS.WinForms
             var customerLabel = new NativeLabel
             {
                 Text = "Customer:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -157,7 +157,7 @@ namespace MMNextPOS.WinForms
             var paymentLabel = new NativeLabel
             {
                 Text = "Payment:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -174,7 +174,7 @@ namespace MMNextPOS.WinForms
             var productLabel = new NativeLabel
             {
                 Text = "Product:",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -284,7 +284,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                Appearance = { Font = new Font(BrandTheme.FontFamily, 20, FontStyle.Bold), ForeColor = BrandTheme.Primary },
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,

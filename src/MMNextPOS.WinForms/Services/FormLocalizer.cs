@@ -56,6 +56,10 @@ namespace MMNextPOS.WinForms.Services
 
         private static void OnServiceLanguageChanged() => LanguageChanged?.Invoke();
 
+        /// <summary>Translate one string for the current language (owner-drawn text, menu captions).</summary>
+        public static string Translate(string text) =>
+            TryTranslate(text, out var translated) ? translated : text;
+
         /// <summary>
         /// Translates the form caption and every control in its tree for the current
         /// language. Safe to call repeatedly; originals are preserved internally.

@@ -100,7 +100,7 @@ namespace MMNextPOS.WinForms
             panel.Controls.Add(new NativeLabel
             {
                 Text = "Data View Dashboard",
-                Font = new Font("Segoe UI", 16, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 16, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Location = new Point(0, 12),
                 Size = new Size(400, 28),
@@ -193,7 +193,7 @@ namespace MMNextPOS.WinForms
             _salesChartPanel.Controls.Add(new NativeLabel
             {
                 Text = "Sales by Day",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Location = new Point(4, 2),
                 Size = new Size(300, 22),
@@ -239,7 +239,7 @@ namespace MMNextPOS.WinForms
             var titleLabel = new NativeLabel
             {
                 Text = title,
-                Font = new Font("Segoe UI", 11, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 11, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 24,

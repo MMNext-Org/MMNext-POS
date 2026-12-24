@@ -27,6 +27,8 @@ namespace MMNextPOS.WinForms
             this.BackColor = BrandTheme.Cream;
             this.ForeColor = BrandTheme.Text;
             this.Font = BrandTheme.BodyFont;
+            if (BrandAssets.AppIcon != null)
+                this.Icon = BrandAssets.AppIcon;
         }
 
         private bool _hasLocalized = false;

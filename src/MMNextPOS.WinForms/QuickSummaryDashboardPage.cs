@@ -99,7 +99,7 @@ namespace MMNextPOS.WinForms
             panel.Controls.Add(new NativeLabel
             {
                 Text = "Quick Summary Dashboard",
-                Font = new Font("Segoe UI", 16, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 16, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Location = new Point(0, 12),
                 Size = new Size(400, 28),
@@ -190,7 +190,7 @@ namespace MMNextPOS.WinForms
             var recentTitle = new NativeLabel
             {
                 Text = "Recent Sales",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 28,
@@ -214,7 +214,7 @@ namespace MMNextPOS.WinForms
             var topTitle = new NativeLabel
             {
                 Text = "Top Selling Products",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 28,
@@ -242,7 +242,7 @@ namespace MMNextPOS.WinForms
             var lowStockTitle = new NativeLabel
             {
                 Text = "Low Stock Items",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 28,
