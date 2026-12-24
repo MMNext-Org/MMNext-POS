@@ -74,8 +74,8 @@ namespace MMNextPOS.WinForms
                 RowCount = 4,
                 Padding = new Padding(12)
             };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));   // toolbar
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // KPI tiles (auto-height)
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));   // toolbar
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));  // KPI tiles (large)
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 55));    // recent sales / top products
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 45));    // low stock
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -99,7 +99,7 @@ namespace MMNextPOS.WinForms
             panel.Controls.Add(new NativeLabel
             {
                 Text = "Quick Summary Dashboard",
-                Font = new Font(BrandTheme.FontFamily, 16, FontStyle.Bold),
+                Font = BrandTheme.TitleFont,
                 ForeColor = BrandTheme.Text,
                 Location = new Point(0, 12),
                 Size = new Size(400, 28),
@@ -128,8 +128,8 @@ namespace MMNextPOS.WinForms
             _refreshButton = new NativeButton
             {
                 Text = "Refresh",
-                Location = new Point(620, 10),
-                Size = new Size(90, 32)
+                Location = new Point(620, 6),
+                Size = new Size(150, 52)
             };
             BrandTheme.StylePrimaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadAsync();

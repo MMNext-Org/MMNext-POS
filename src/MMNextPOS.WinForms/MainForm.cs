@@ -379,15 +379,46 @@ namespace MMNextPOS.WinForms
             };
             this.BackColor = BrandTheme.Cream;
             this.ForeColor = BrandTheme.Text;
+
+            // Commercial POS status bar: cashier, terminal, clock, connection.
+            var statusBar = new StatusStrip
+            {
+                Dock = DockStyle.Bottom,
+                BackColor = BrandTheme.PrimaryDark,
+                ForeColor = System.Drawing.Color.White,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10.5F, System.Drawing.FontStyle.Bold),
+                SizingGrip = false,
+                Padding = new Padding(10, 4, 10, 4)
+            };
+            var cashierItem = new ToolStripStatusLabel { Text = "👤 Cashier: -", ForeColor = System.Drawing.Color.White };
+            var terminalItem = new ToolStripStatusLabel { Text = $"🖥 Terminal: {Environment.MachineName}", ForeColor = System.Drawing.Color.White };
+            var connectionItem = new ToolStripStatusLabel { Text = "● Online / Local DB", ForeColor = BrandTheme.Accent };
+            var clockItem = new ToolStripStatusLabel { Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss"), ForeColor = System.Drawing.Color.White, Alignment = ToolStripItemAlignment.Right };
+            statusBar.Items.Add(cashierItem);
+            statusBar.Items.Add(new ToolStripSeparator());
+            statusBar.Items.Add(terminalItem);
+            statusBar.Items.Add(new ToolStripSeparator());
+            statusBar.Items.Add(connectionItem);
+            statusBar.Items.Add(clockItem);
+            var clockTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            clockTimer.Tick += (s, e) =>
+            {
+                clockItem.Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss");
+                cashierItem.Text = $"👤 Cashier: {_userInfoButton.Text.Replace("\n", " · ")}";
+            };
+            clockTimer.Start();
+            Disposed += (s, e) => clockTimer.Dispose();
+
             this.Controls.Add(_mainContainer);
             this.Controls.Add(_sidebarPanel);
+            this.Controls.Add(statusBar);
         }
 
         private void MeasureNavigationItem(object? sender, MeasureItemEventArgs e)
         {
             e.ItemHeight = e.Index >= 0 && e.Index < _navEntries.Count && _navEntries[e.Index].IsHeader
-                ? 36
-                : 40;
+                ? 42
+                : BrandTheme.NavItemHeight;
         }
 
         private void OnNavigationSelectionChanged()

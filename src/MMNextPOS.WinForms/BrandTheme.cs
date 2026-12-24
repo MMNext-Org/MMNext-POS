@@ -387,13 +387,13 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Margin = new Padding(6, 4, 6, 4),
-                Padding = new Padding(16, 12, 16, 12)
+                Padding = new Padding(18, 14, 18, 14)
             };
 
             var accentBar = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 4,
+                Height = 6,
                 BackColor = accent,
                 Margin = Padding.Empty
             };
@@ -402,11 +402,11 @@ namespace MMNextPOS.WinForms
             var titleLabel = new NativeLabel
             {
                 Text = title,
-                Font = new Font(FontFamily, 10F, FontStyle.Bold),
+                Font = new Font(FontFamily, 11F, FontStyle.Bold),
                 ForeColor = MutedText,
                 BackColor = Surface,
                 Dock = DockStyle.Top,
-                Height = 26,
+                Height = 30,
                 Padding = new Padding(0, 8, 0, 0),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
@@ -415,7 +415,7 @@ namespace MMNextPOS.WinForms
             valueLabel = new NativeLabel
             {
                 Text = "-",
-                Font = new Font(FontFamily, 18F, FontStyle.Bold),
+                Font = KpiValueFont,
                 ForeColor = Text,
                 BackColor = Surface,
                 Dock = DockStyle.Fill,
