@@ -196,10 +196,10 @@ namespace MMNextPOS.WinForms
 
             _registerButton = new NativeButton
             {
-                Text = "Register",
+                Text = "✓ Register Business",
                 Dock = DockStyle.Fill,
-                Height = 50,
-                Font = new Font(BrandTheme.FontFamily, 13F, FontStyle.Bold),
+                Height = 60,
+                Font = new Font(BrandTheme.FontFamily, 14F, FontStyle.Bold),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BrandTheme.Primary,
                 ForeColor = Color.White,
@@ -207,7 +207,7 @@ namespace MMNextPOS.WinForms
             };
             BrandTheme.StylePrimaryButton(_registerButton);
             _registerButton.Click += OnRegisterClick;
-            AddRow(layout, _registerButton, 56);
+            AddRow(layout, _registerButton, 68);
 
             _exitButton = new NativeButton
             {

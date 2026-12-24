@@ -36,12 +36,12 @@ namespace MMNextPOS.WinForms
         {
             _okButton = new Button
             {
-                Text = "OK",
+                Text = "✓ Save",
                 DialogResult = DialogResult.OK,
-                Width = 116,
-                Height = 38,
+                Width = 170,
+                Height = 52,
                 Margin = new Padding(8, 2, 2, 2),
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_okButton);
             _okButton.Click += (s, e) => { if (ValidateForm()) DialogResult = DialogResult.OK; };
@@ -50,10 +50,11 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
-                Width = 104,
-                Height = 38,
+                Width = 150,
+                Height = 52,
                 Margin = new Padding(8, 2, 2, 2)
             };
+            _cancelButton.Font = BrandTheme.TouchButtonFont;
             BrandTheme.StyleGhostButton(_cancelButton);
 
             // Scrollable content panel – docked Fill so derived content fills the
@@ -71,7 +72,7 @@ namespace MMNextPOS.WinForms
             _buttonPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 62,
+                Height = 76,
                 BorderStyle = BorderStyle.None,
                 BackColor = BrandTheme.Cream
             };

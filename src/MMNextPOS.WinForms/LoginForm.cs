@@ -369,14 +369,14 @@ namespace MMNextPOS.WinForms
             // Login button
             _loginButton = new NativeButton
             {
-                Text = "Sign In",
+                Text = "🔐 Sign In",
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 14F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
             };
             BrandTheme.StylePrimaryButton(_loginButton);
             _loginButton.Click += OnLoginClick;
             mainLayout.Controls.Add(_loginButton, 0, row++);
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
 
             // Cashier PIN login (fast till sign-in, POS standard)
             _pinLoginButton = new NativeButton

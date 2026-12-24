@@ -88,11 +88,11 @@ namespace MMNextPOS.WinForms
             // Initialize controls
             _searchBox = new NativeTextEdit
             {
-                Width = 280,
-                Height = 32,
+                Width = 380,
+                Height = 48,
                 Margin = new Padding(4, 2, 12, 2),
-                Font = new Font(BrandTheme.FontFamily, 10.5F),
-                Properties = { NullValuePrompt = "Search..." }
+                Font = new Font(BrandTheme.FontFamily, 12F),
+                Properties = { NullValuePrompt = "🔍 Search..." }
             };
             BrandTheme.StyleInput(_searchBox);
             _searchBox.EditValueChanged += (s, e) =>
@@ -104,9 +104,9 @@ namespace MMNextPOS.WinForms
 
             _refreshButton = new NativeButton
             {
-                Text = "Refresh",
-                Width = 80,
-                Height = 32
+                Text = "↻ Refresh",
+                Width = 130,
+                Height = 48
             };
             BrandTheme.StyleSecondaryButton(_refreshButton);
             _refreshButton.Margin = new Padding(4, 2, 4, 2);
@@ -114,10 +114,10 @@ namespace MMNextPOS.WinForms
 
             _newButton = new NativeButton
             {
-                Text = "New",
-                Width = 88,
-                Height = 32,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
+                Text = "＋ New",
+                Width = 130,
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_newButton);
             _newButton.Margin = new Padding(4, 2, 4, 2);
@@ -125,9 +125,9 @@ namespace MMNextPOS.WinForms
 
             _editButton = new NativeButton
             {
-                Text = "Edit",
-                Width = 80,
-                Height = 30,
+                Text = "✎ Edit",
+                Width = 120,
+                Height = 48,
                 Enabled = false
             };
             BrandTheme.StyleSecondaryButton(_editButton);
@@ -136,9 +136,9 @@ namespace MMNextPOS.WinForms
 
             _deleteButton = new NativeButton
             {
-                Text = "Delete",
-                Width = 80,
-                Height = 30,
+                Text = "🗑 Delete",
+                Width = 130,
+                Height = 48,
                 Enabled = false
             };
             BrandTheme.StyleDangerOutlineButton(_deleteButton);
@@ -147,9 +147,9 @@ namespace MMNextPOS.WinForms
 
             _exportButton = new NativeButton
             {
-                Text = "Export CSV",
-                Width = 100,
-                Height = 32
+                Text = "⬇ Export CSV",
+                Width = 160,
+                Height = 48
             };
             BrandTheme.StyleSecondaryButton(_exportButton);
             _exportButton.Margin = new Padding(4, 2, 4, 2);
@@ -159,8 +159,8 @@ namespace MMNextPOS.WinForms
             _advancedFilterButton = new NativeButton
             {
                 Text = "▼ Filters",
-                Width = 100,
-                Height = 32
+                Width = 140,
+                Height = 48
             };
             BrandTheme.StyleGhostButton(_advancedFilterButton);
             _advancedFilterButton.Margin = new Padding(4, 2, 4, 2);
