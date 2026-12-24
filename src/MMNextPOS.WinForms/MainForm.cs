@@ -126,6 +126,7 @@ namespace MMNextPOS.WinForms
         private PaymentBreakdownPage _paymentBreakdownPage = null!;
         private AssistantChatPage _assistantChatPage = null!;
         private ThemePickerPage _themePickerPage = null!;
+        private Panel _accountPage = null!;
         private DeviceSettingsPage _deviceSettingsPage = null!;
         private readonly IBurmeseAssistantService _burmeseAssistantService;
 
@@ -137,6 +138,40 @@ namespace MMNextPOS.WinForms
         private NativePanel _sidebarPanel = null!;
         private NativeLabel _userInfoLabel = null!;
         private int _navHoverIndex = -1;
+
+        // Grouped sidebar menu: collapsible group headers with page items
+        // underneath. _navEntries is the flattened, currently visible rows
+        // (header rows have PageIndex -1); _navigationPages stays the page
+        // registry ShowNavigationPage indexes into.
+        private sealed class NavGroup
+        {
+            public NavGroup(string title) => Title = title;
+            public string Title { get; }
+            public bool Expanded { get; set; } = true;
+            public List<int> PageIndexes { get; } = new();
+        }
+
+        private sealed class NavEntry
+        {
+            public NavEntry(NavGroup group) => Group = group;
+            public NavEntry(NavGroup group, int pageIndex, string caption)
+            {
+                Group = group;
+                PageIndex = pageIndex;
+                Caption = caption;
+            }
+            public NavGroup Group { get; }
+            public int PageIndex { get; } = -1;
+            public string Caption { get; } = string.Empty;
+            public bool IsHeader => PageIndex < 0;
+            public override string ToString() => IsHeader ? Group.Title : Caption;
+        }
+
+        private readonly List<NavGroup> _navGroups = new();
+        private readonly List<NavEntry> _navEntries = new();
+        private NavGroup? _currentNavGroup;
+        private int _selectedPageIndex = -1;
+        private bool _rebuildingNav;
 
         public MainForm(
                     IServiceProvider serviceProvider,
@@ -243,10 +278,14 @@ namespace MMNextPOS.WinForms
                 ItemHeight = 40,
                 BackColor = BrandTheme.Sidebar,
                 ForeColor = BrandTheme.SidebarText,
-                DrawMode = DrawMode.OwnerDrawFixed,
+                DrawMode = DrawMode.OwnerDrawVariable,
                 Cursor = Cursors.Hand
             };
             _navigationList.DrawItem += DrawNavigationItem;
+            _navigationList.MeasureItem += MeasureNavigationItem;
+            _navigationList.MouseClick += OnNavigationMouseClick;
+            _navigationList.KeyDown += OnNavigationKeyDown;
+            ThemeManager.ThemeChanged += _ => _navigationList.Invalidate();
             _navigationList.MouseMove += (s, e) =>
             {
                 var index = _navigationList.IndexFromPoint(e.Location);
@@ -261,85 +300,29 @@ namespace MMNextPOS.WinForms
                 _navHoverIndex = -1;
                 _navigationList.Invalidate();
             };
-            _navigationList.SelectedIndexChanged += (s, e) => ShowNavigationPage(_navigationList.SelectedIndex);
+            _navigationList.SelectedIndexChanged += (s, e) => OnNavigationSelectionChanged();
 
-            // User info panel at top of navigation
+            // User info at top of navigation: name + role only.
+            // Account actions (change password, language, logout) live in
+            // Settings > Account, not on the main shell.
             var userInfoPanel = new NativePanel
             {
                 Dock = DockStyle.Top,
-                Height = 100,
+                Height = 52,
                 BorderStyle = BorderStyle.None,
-                Padding = new Padding(10, 5, 10, 5),
+                Padding = new Padding(16, 4, 16, 8),
                 Appearance = { BackColor = BrandTheme.Sidebar }
             };
-
-            var userInfoLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 3,
-                RowCount = 2,
-                Padding = new Padding(0),
-                Margin = new Padding(0)
-            };
-            userInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            userInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90F));
-            userInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44F));
-            userInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            userInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
 
             _userInfoLabel = new NativeLabel
             {
                 Dock = DockStyle.Fill,
                 Text = "Loading...",
-                Padding = new Padding(4, 2, 0, 0),
                 Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = BrandTheme.SidebarText },
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
-            userInfoLayout.Controls.Add(_userInfoLabel, 0, 0);
-            userInfoLayout.SetColumnSpan(_userInfoLabel, 3);
-
-            // Change Password button
-            var changePasswordButton = new NativeButton
-            {
-                Text = "Change Password",
-                Dock = DockStyle.Fill,
-                Height = 30,
-                Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Margin = new Padding(0, 4, 6, 4)
-            };
-            BrandTheme.StyleSidebarButton(changePasswordButton);
-            changePasswordButton.Click += OnChangePasswordClick;
-            userInfoLayout.Controls.Add(changePasswordButton, 0, 1);
-
-            // Logout button
-            var logoutButton = new NativeButton
-            {
-                Text = "Logout",
-                Dock = DockStyle.Fill,
-                Height = 30,
-                Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Margin = new Padding(0, 4, 6, 4)
-            };
-            BrandTheme.StyleDangerButton(logoutButton);
-            logoutButton.Click += OnLogoutClick;
-            userInfoLayout.Controls.Add(logoutButton, 1, 1);
-
-            // UI language toggle (EN / မြန်မာ)
-            _languageButton = new NativeButton
-            {
-                Text = _translationService.CurrentLanguage == LanguageType.Myanmar ? "မြ" : "EN",
-                Dock = DockStyle.Fill,
-                Height = 30,
-                Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                ToolTip = "Switch UI language",
-                Margin = new Padding(0, 4, 0, 4)
-            };
-            BrandTheme.StyleSidebarButton(_languageButton);
-            _languageButton.Click += (s, e) => ToggleUiLanguage();
-            userInfoLayout.Controls.Add(_languageButton, 2, 1);
-
-            userInfoPanel.Controls.Add(userInfoLayout);
+            userInfoPanel.Controls.Add(_userInfoLabel);
 
             // Sidebar: user info on top, navigation pane filling the rest.
             _sidebarPanel = new NativePanel
@@ -390,15 +373,136 @@ namespace MMNextPOS.WinForms
             this.Controls.Add(_sidebarPanel);
         }
 
+        private void MeasureNavigationItem(object? sender, MeasureItemEventArgs e)
+        {
+            e.ItemHeight = e.Index >= 0 && e.Index < _navEntries.Count && _navEntries[e.Index].IsHeader
+                ? 36
+                : 40;
+        }
+
+        private void OnNavigationSelectionChanged()
+        {
+            if (_rebuildingNav)
+                return;
+            var index = _navigationList.SelectedIndex;
+            if (index < 0 || index >= _navEntries.Count)
+                return;
+            var entry = _navEntries[index];
+            // Header rows only toggle their group; the open page stays put.
+            if (entry.IsHeader)
+                return;
+            _selectedPageIndex = entry.PageIndex;
+            ShowNavigationPage(entry.PageIndex);
+        }
+
+        private void OnNavigationMouseClick(object? sender, MouseEventArgs e)
+        {
+            var index = _navigationList.IndexFromPoint(e.Location);
+            if (index >= 0 && index < _navEntries.Count && _navEntries[index].IsHeader)
+                ToggleNavGroup(_navEntries[index].Group);
+        }
+
+        private void OnNavigationKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode is not (Keys.Enter or Keys.Space))
+                return;
+            var index = _navigationList.SelectedIndex;
+            if (index >= 0 && index < _navEntries.Count && _navEntries[index].IsHeader)
+            {
+                ToggleNavGroup(_navEntries[index].Group);
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        }
+
+        private void ToggleNavGroup(NavGroup group)
+        {
+            group.Expanded = !group.Expanded;
+            RebuildNavigationList(focusGroup: group);
+        }
+
+        /// <summary>Flatten groups into visible rows, keeping the open page selected.</summary>
+        private void RebuildNavigationList(NavGroup? focusGroup = null)
+        {
+            _navEntries.Clear();
+            foreach (var group in _navGroups)
+            {
+                if (group.PageIndexes.Count == 0)
+                    continue;
+                _navEntries.Add(new NavEntry(group));
+                if (!group.Expanded)
+                    continue;
+                foreach (var pageIndex in group.PageIndexes)
+                    _navEntries.Add(new NavEntry(group, pageIndex, _navigationPages[pageIndex].Caption));
+            }
+
+            _rebuildingNav = true;
+            try
+            {
+                _navigationList.BeginUpdate();
+                _navigationList.Items.Clear();
+                foreach (var entry in _navEntries)
+                    _navigationList.Items.Add(entry);
+                _navigationList.EndUpdate();
+
+                // Reselect the open page when visible; otherwise land on the
+                // header that was just toggled (its page is now hidden).
+                var select = _navEntries.FindIndex(en => en.PageIndex == _selectedPageIndex && !en.IsHeader);
+                if (select < 0 && focusGroup != null)
+                    select = _navEntries.FindIndex(en => en.IsHeader && en.Group == focusGroup);
+                if (select < 0)
+                    select = _navEntries.FindIndex(en => !en.IsHeader);
+                _navigationList.SelectedIndex = select;
+            }
+            finally
+            {
+                _rebuildingNav = false;
+            }
+
+            if (_selectedPageIndex >= 0)
+                ShowNavigationPage(_selectedPageIndex);
+        }
+
         private void DrawNavigationItem(object? sender, DrawItemEventArgs e)
         {
-            if (e.Index < 0) return;
+            if (e.Index < 0 || e.Index >= _navEntries.Count) return;
+            var entry = _navEntries[e.Index];
             var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            var hovered = e.Index == _navHoverIndex && !selected;
+            var hovered = e.Index == _navHoverIndex;
 
             using (var back = new System.Drawing.SolidBrush(BrandTheme.Sidebar))
             {
                 e.Graphics.FillRectangle(back, e.Bounds);
+            }
+
+            if (entry.IsHeader)
+            {
+                // Group header: small bold caption, chevron on the right,
+                // faint divider above (except at the very top).
+                if (e.Index > 0)
+                {
+                    using var divider = new System.Drawing.Pen(
+                        BrandTheme.Blend(BrandTheme.Sidebar, BrandTheme.SidebarText, 0.18));
+                    e.Graphics.DrawLine(divider,
+                        e.Bounds.X + 16, e.Bounds.Y, e.Bounds.Right - 16, e.Bounds.Y);
+                }
+
+                var headerColor = BrandTheme.Blend(BrandTheme.SidebarText, BrandTheme.Sidebar,
+                    hovered || selected ? 0.0 : 0.35);
+                var headerBounds = new System.Drawing.Rectangle(
+                    e.Bounds.X + 16, e.Bounds.Y + 6, e.Bounds.Width - 56, e.Bounds.Height - 6);
+                using var headerFont = new System.Drawing.Font(
+                    BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Bold);
+                TextRenderer.DrawText(e.Graphics, entry.Group.Title.ToUpperInvariant(),
+                    headerFont, headerBounds, headerColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+                var chevronBounds = new System.Drawing.Rectangle(
+                    e.Bounds.Right - 40, e.Bounds.Y + 6, 24, e.Bounds.Height - 6);
+                TextRenderer.DrawText(e.Graphics, entry.Group.Expanded ? "\u25BE" : "\u25B8",
+                    headerFont, chevronBounds, headerColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                return;
             }
 
             if (selected || hovered)
@@ -420,13 +524,12 @@ namespace MMNextPOS.WinForms
                 }
             }
 
-            var text = _navigationList.Items[e.Index]?.ToString() ?? string.Empty;
             var textBounds = new System.Drawing.Rectangle(
-                e.Bounds.X + 28, e.Bounds.Y, e.Bounds.Width - 40, e.Bounds.Height);
+                e.Bounds.X + 36, e.Bounds.Y, e.Bounds.Width - 48, e.Bounds.Height);
             using var font = new System.Drawing.Font(
                 BrandTheme.FontFamily, 10.5F,
                 selected ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular);
-            TextRenderer.DrawText(e.Graphics, text, font, textBounds,
+            TextRenderer.DrawText(e.Graphics, entry.Caption, font, textBounds,
                 selected
                     ? System.Drawing.Color.White
                     : BrandTheme.Blend(BrandTheme.SidebarText, BrandTheme.Sidebar, 0.12),
@@ -497,6 +600,7 @@ namespace MMNextPOS.WinForms
             _themePickerPage = new ThemePickerPage(
                 _serviceProvider.GetService<ISystemSettingService>());
             _deviceSettingsPage = _serviceProvider.GetRequiredService<DeviceSettingsPage>();
+            _accountPage = CreateAccountPage();
 
             // System administration (resolved from DI; services not needed elsewhere here)
             _backupsListPage = _serviceProvider.GetRequiredService<BackupsListPage>();
@@ -524,6 +628,12 @@ namespace MMNextPOS.WinForms
                 string.Equals(r.Code, "Manager", StringComparison.OrdinalIgnoreCase));
         }
 
+        private void BeginNavGroup(string title)
+        {
+            _currentNavGroup = new NavGroup(title);
+            _navGroups.Add(_currentNavGroup);
+        }
+
         private void InitializeNavigation()
         {
             if (!_userSession.IsAuthenticated)
@@ -535,77 +645,135 @@ namespace MMNextPOS.WinForms
             var isManager = roleCodes.Any(rc => string.Equals(rc, "Manager", StringComparison.OrdinalIgnoreCase));
             var isCashier = roleCodes.Any(rc => string.Equals(rc, "Cashier", StringComparison.OrdinalIgnoreCase));
             var isWarehouse = roleCodes.Any(rc => string.Equals(rc, "Warehouse", StringComparison.OrdinalIgnoreCase));
+            var isAdminOrManager = isAdmin || isManager;
 
-            // ============ CORE MODULES ============
-            // Products - visible to all roles
-            AddNavigationPage("Products", _productsListPage);
-
-            // Dashboards - visible to all roles
-            AddNavigationPage("Dashboard", _quickSummaryDashboardPage);
-
-            // Customers - visible to all roles
-            AddNavigationPage("Customers", _customersListPage);
-
-            // Sales - visible to Admin, Manager, Cashier
+            // Sales toolbar actions (New/Hold/Live Sale dialogs)
             if (isAdmin || isManager || isCashier)
             {
                 _salesListPage.AppendToolbarButton("New Sale", (s, e) => OpenNewSaleDialog());
                 _salesListPage.AppendToolbarButton("Hold Sale", (s, e) => OpenHoldSaleDialog());
                 _salesListPage.AppendToolbarButton("Live Sale", (s, e) => OpenLiveSaleDialog());
+            }
 
+            // Starman multi-site workflow buttons
+            if (isAdmin || isWarehouse)
+            {
+                _starStockTransfersReceivedListPage.AddWorkflowButtons();
+                _starSalePriceTransfersListPage.AddWorkflowButtons();
+            }
+
+            // ============ DASHBOARD (all roles) ============
+            BeginNavGroup("Dashboard");
+            AddNavigationPage("Dashboard", _quickSummaryDashboardPage);
+
+            // ============ SALES ============
+            BeginNavGroup("Sales");
+            if (isAdmin || isManager || isCashier)
+            {
                 AddNavigationPage("Sales", _salesListPage);
-
                 // Cash shift (open/close, denomination count, X/Z) - till roles
                 AddNavigationPage("Cash Shift", _cashShiftPage);
             }
-
-            // Stocktake counting - Admin, Manager, Warehouse
-            if (isAdmin || isManager || isWarehouse)
+            if (isAdminOrManager)
             {
-                AddNavigationPage("Stocktake", _stocktakePage);
+                AddNavigationPage("Sale Drafts", _saleTempsListPage);
+                AddNavigationPage("Sales Returns", _salesReturnsListPage);
             }
-
-            // Outstanding - visible to Admin, Manager
-            if (isAdmin || isManager)
+            // Customers - visible to all roles
+            AddNavigationPage("Customers", _customersListPage);
+            if (isAdminOrManager)
             {
                 AddNavigationPage("Outstanding", _outstandingListPage);
-                AddNavigationPage("Data View", _dataViewDashboardPage);
-                AddNavigationPage("Financial View", _financialViewDashboardPage);
+                AddNavigationPage("Sale Price History", _salePriceHistoryListPage);
             }
 
-            // Dashboard widget configuration - Admin only
-            if (isAdmin)
-            {
-                AddNavigationPage("Dashboard Widgets", _dashboardWidgetsListPage);
-            }
-
-            // ============ MASTER DATA ============
-            // Master data - visible to Admin, Manager
-            if (isAdmin || isManager)
+            // ============ INVENTORY ============
+            BeginNavGroup("Inventory");
+            // Products - visible to all roles
+            AddNavigationPage("Products", _productsListPage);
+            if (isAdminOrManager)
             {
                 AddNavigationPage("Categories", _categoriesListPage);
                 AddNavigationPage("Units", _unitsListPage);
                 AddNavigationPage("Groups", _groupsListPage);
-                AddNavigationPage("Currencies", _currenciesListPage);
-                AddNavigationPage("Taxes", _taxesListPage);
-                AddNavigationPage("Discounts", _discountsListPage);
+                AddNavigationPage("Assemblies (BOM)", _assembliesListPage);
+                AddNavigationPage("Serial Numbers", _serialNumbersListPage);
+            }
+            if (isAdmin || isManager || isWarehouse)
+            {
+                AddNavigationPage("Stock Movements", _stockMovementsListPage);
+                AddNavigationPage("Stock Transfers", _stockTransfersListPage);
+                AddNavigationPage("Stocktake", _stocktakePage);
+            }
+            if (isAdmin || isWarehouse)
+            {
+                AddNavigationPage("Received Transfers", _starStockTransfersReceivedListPage);
+                AddNavigationPage("Sale Price Transfers", _starSalePriceTransfersListPage);
+            }
+            if (isAdminOrManager)
+            {
                 AddNavigationPage("Locations", _locationsListPage);
-                AddNavigationPage("Companies", _companiesListPage);
+            }
+            if (isAdmin)
+            {
+                AddNavigationPage("Remote Warehouses", _remoteWarehousesListPage);
+            }
+
+            // ============ PURCHASES ============
+            BeginNavGroup("Purchases");
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Purchases", _purchasesListPage);
+                AddNavigationPage("Purchase Returns", _purchaseReturnsListPage);
                 AddNavigationPage("Suppliers", _suppliersListPage);
             }
 
-            // ============ ADMINISTRATION ============
-            // Administration - visible only to Admin
+            // ============ FINANCE ============
+            BeginNavGroup("Finance");
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Financial View", _financialViewDashboardPage);
+                AddNavigationPage("Expenses", _expensesListPage);
+                AddNavigationPage("Expense Types", _expenseTypesListPage);
+                AddNavigationPage("Journal Vouchers", _journalVouchersListPage);
+                AddNavigationPage("Payments", _paymentsListPage);
+                AddNavigationPage("Payment Report", _paymentBreakdownPage);
+                AddNavigationPage("Taxes", _taxesListPage);
+                AddNavigationPage("Discounts", _discountsListPage);
+                AddNavigationPage("Currencies", _currenciesListPage);
+            }
+
+            // ============ REPORTS ============
+            BeginNavGroup("Reports");
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Reports", _reportsViewerForm);
+                AddNavigationPage("Data View", _dataViewDashboardPage);
+            }
+            if (isAdmin)
+            {
+                AddNavigationPage("Dashboard Widgets", _dashboardWidgetsListPage);
+                AddNavigationPage("Report Menus", _reportMenusListPage);
+            }
+
+            // ============ SETTINGS ============
+            BeginNavGroup("Settings");
+            // Account actions for every role (change password, language, logout)
+            AddNavigationPage("Account", _accountPage);
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Companies", _companiesListPage);
+                AddNavigationPage("AI Assistant", _assistantChatPage);
+            }
             if (isAdmin)
             {
                 AddNavigationPage("Users", _usersListPage);
                 AddNavigationPage("Roles", _rolesListPage);
+                AddNavigationPage("Menu Permissions", _menuRolesListPage);
                 AddNavigationPage("Themes", _themesListPage);
                 AddNavigationPage("Languages", _languagesListPage);
                 AddNavigationPage("Printers", _printerSettingsListPage);
                 AddNavigationPage("Devices", _deviceSettingsPage);
-                AddNavigationPage("Report Menus", _reportMenusListPage);
-                AddNavigationPage("Menu Permissions", _menuRolesListPage);
                 AddNavigationPage("Email Settings", _emailSettingsListPage);
                 AddNavigationPage("Backups", _backupsListPage);
                 AddNavigationPage("Data Migrations", _migrationsListPage);
@@ -614,65 +782,12 @@ namespace MMNextPOS.WinForms
                 if (_userSession.CurrentUser?.TenantId == TenantConstants.DefaultTenantId)
                     AddNavigationPage("Super Admin", _superAdminForm);
             }
-
-            // ============ REPORTS ============
-            // Reports - visible to Admin, Manager
-            if (isAdmin || isManager)
-            {
-                AddNavigationPage("Reports", _reportsViewerForm);
-                AddNavigationPage("Payment Report", _paymentBreakdownPage);
-                AddNavigationPage("AI Assistant", _assistantChatPage);
-            }
-
-            // ============ TRANSACTIONS ============
-            // Transaction pages - visible to Admin, Manager
-            if (isAdmin || isManager)
-            {
-                AddNavigationPage("Sale Drafts", _saleTempsListPage);
-                AddNavigationPage("Sales Returns", _salesReturnsListPage);
-                AddNavigationPage("Purchases", _purchasesListPage);
-                AddNavigationPage("Purchase Returns", _purchaseReturnsListPage);
-                AddNavigationPage("Stock Movements", _stockMovementsListPage);
-                AddNavigationPage("Serial Numbers", _serialNumbersListPage);
-                AddNavigationPage("Sale Price History", _salePriceHistoryListPage);
-                AddNavigationPage("Assemblies (BOM)", _assembliesListPage);
-                AddNavigationPage("Stock Transfers", _stockTransfersListPage);
-                AddNavigationPage("Expenses", _expensesListPage);
-                AddNavigationPage("Expense Types", _expenseTypesListPage);
-                AddNavigationPage("Journal Vouchers", _journalVouchersListPage);
-                AddNavigationPage("Payments", _paymentsListPage);
-            }
-            // Warehouse-specific pages
-            else if (isWarehouse)
-            {
-                AddNavigationPage("Stock Movements", _stockMovementsListPage);
-                AddNavigationPage("Stock Transfers", _stockTransfersListPage);
-            }
-
-            // Starman multi-site transfers — Admin and Warehouse roles
-            if (isAdmin || isWarehouse)
-            {
-                _starStockTransfersReceivedListPage.AddWorkflowButtons();
-                _starSalePriceTransfersListPage.AddWorkflowButtons();
-
-                AddNavigationPage("Received Transfers", _starStockTransfersReceivedListPage);
-                AddNavigationPage("Sale Price Transfers", _starSalePriceTransfersListPage);
-            }
-
-            // Remote warehouse registrations — Admin only
-            if (isAdmin)
-            {
-                AddNavigationPage("Remote Warehouses", _remoteWarehousesListPage);
-            }
-
             // Appearance (theme picker) - every role, personal preference.
             AddNavigationPage("Appearance", _themePickerPage);
 
-            // Select first page by default
-            if (_navigationList.Items.Count > 0)
-            {
-                _navigationList.SelectedIndex = 0;
-            }
+            // Open on the Dashboard (first page of the first group).
+            _selectedPageIndex = _navigationPages.Count > 0 ? 0 : -1;
+            RebuildNavigationList();
         }
 
         private void AddNavigationPage(string caption, Control content)
@@ -697,7 +812,9 @@ namespace MMNextPOS.WinForms
             content.Visible = false;
             _mainContainer.Controls.Add(content);
             _navigationPages.Add((caption, content));
-            _navigationList.Items.Add(caption);
+            // Pages are registered under the current group; the visible
+            // sidebar rows are flattened by RebuildNavigationList().
+            _currentNavGroup?.PageIndexes.Add(_navigationPages.Count - 1);
         }
 
         private void ShowNavigationPage(int index)
@@ -710,6 +827,95 @@ namespace MMNextPOS.WinForms
             {
                 _navigationPages[index].Content.BringToFront();
             }
+        }
+
+        /// <summary>
+        /// Settings > Account page: change password, UI language toggle and
+        /// logout, kept off the main shell (sidebar shows name/role only).
+        /// </summary>
+        private Panel CreateAccountPage()
+        {
+            var page = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(24)
+            };
+
+            var card = new NativePanel
+            {
+                Dock = DockStyle.Top,
+                Height = 320,
+                Width = 460,
+                BorderStyle = BorderStyle.None,
+                Padding = new Padding(24),
+                Appearance = { BackColor = BrandTheme.Surface }
+            };
+
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 5,
+                Padding = new Padding(0),
+                Margin = new Padding(0)
+            };
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            var title = new NativeLabel
+            {
+                Dock = DockStyle.Fill,
+                Text = "Account",
+                Font = BrandTheme.HeadingFont,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = BrandTheme.Text },
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            layout.Controls.Add(title, 0, 0);
+
+            var changePasswordButton = new NativeButton
+            {
+                Text = "Change Password",
+                Dock = DockStyle.Fill,
+                Height = 44,
+                Margin = new Padding(0, 6, 0, 6)
+            };
+            BrandTheme.StylePrimaryButton(changePasswordButton);
+            changePasswordButton.Click += OnChangePasswordClick;
+            layout.Controls.Add(changePasswordButton, 0, 1);
+
+            // UI language toggle (EN / မြန်မာ)
+            _languageButton = new NativeButton
+            {
+                Text = _translationService.CurrentLanguage == LanguageType.Myanmar
+                    ? "Language: မြန်မာ"
+                    : "Language: English",
+                Dock = DockStyle.Fill,
+                Height = 44,
+                ToolTip = "Switch UI language",
+                Margin = new Padding(0, 6, 0, 6)
+            };
+            BrandTheme.StyleSecondaryButton(_languageButton);
+            _languageButton.Click += (s, e) => ToggleUiLanguage();
+            layout.Controls.Add(_languageButton, 0, 2);
+
+            var logoutButton = new NativeButton
+            {
+                Text = "Logout",
+                Dock = DockStyle.Fill,
+                Height = 44,
+                Margin = new Padding(0, 6, 0, 6)
+            };
+            BrandTheme.StyleDangerButton(logoutButton);
+            logoutButton.Click += OnLogoutClick;
+            layout.Controls.Add(logoutButton, 0, 3);
+
+            card.Controls.Add(layout);
+            page.Controls.Add(card);
+            return page;
         }
 
         private void UpdateUserInfo()
@@ -747,7 +953,7 @@ namespace MMNextPOS.WinForms
                             : LanguageType.English);
                         if (_languageButton != null)
                         {
-                            _languageButton.Text = _translationService.CurrentLanguage == LanguageType.Myanmar ? "မြ" : "EN";
+                            _languageButton.Text = _translationService.CurrentLanguage == LanguageType.Myanmar ? "Language: မြန်မာ" : "Language: English";
                         }
                     }
                     catch
@@ -812,7 +1018,7 @@ namespace MMNextPOS.WinForms
             _translationService.SetLanguage(next);
             if (_languageButton != null)
             {
-                _languageButton.Text = next == LanguageType.Myanmar ? "မြ" : "EN";
+                _languageButton.Text = next == LanguageType.Myanmar ? "Language: မြန်မာ" : "Language: English";
             }
 
             try
