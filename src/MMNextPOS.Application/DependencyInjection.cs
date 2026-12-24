@@ -283,6 +283,9 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IUnitConversionService, Services.UnitConversionService>();
             services.AddScoped<Services.IPosSecurityService, Services.PosSecurityService>();
             services.AddScoped<Services.ICustomerDisplayService, Services.CustomerDisplayService>();
+            // POS standards UI wiring: PIN login / manager approval, payment breakdown report.
+            services.AddScoped<Services.IPosAuthService, Services.PosAuthService>();
+            services.AddScoped<Services.IPaymentBreakdownService, Services.PaymentBreakdownService>();
 
             return services;
         }

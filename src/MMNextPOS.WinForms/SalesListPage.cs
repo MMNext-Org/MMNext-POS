@@ -194,6 +194,17 @@ namespace MMNextPOS.WinForms
                     return;
                 }
 
+                // POS standard: cashiers cannot void; a manager must approve
+                // with password/PIN unless the signed-in role holds sale.void.
+                var (voidAllowed, _) = await PosUiGuard.EnsurePermissionAsync(
+                    this, _serviceProvider, PosPermissions.SaleVoid,
+                    $"Void sale #{sale.Id} ({sale.TotalAmount:N0} Ks) — {reason}");
+                if (!voidAllowed)
+                {
+                    ShowInfo("Void cancelled — manager approval is required.");
+                    return;
+                }
+
                 try
                 {
                     SetWaitCursor(true);

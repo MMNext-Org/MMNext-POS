@@ -20,6 +20,7 @@ namespace MMNextPOS.WinForms
         private readonly IRoleService _roleService;
         private readonly ITurnstileVerificationService _turnstileService;
         private readonly IConfiguration _configuration;
+        private readonly IPosAuthService? _posAuthService;
 
         // UI Controls
         private NativeLabel _titleLabel = null!;
@@ -28,6 +29,7 @@ namespace MMNextPOS.WinForms
         private NativeTextEdit _passwordEdit = null!;
         private NativeCheckEdit _rememberMeCheck = null!;
         private NativeButton _loginButton = null!;
+        private NativeButton _pinLoginButton = null!;
         private NativeButton _cancelButton = null!;
         private NativeLabel _versionLabel = null!;
         private NativeLabel _statusLabel = null!;
@@ -44,7 +46,8 @@ namespace MMNextPOS.WinForms
             IUserRoleService userRoleService,
             IRoleService roleService,
             ITurnstileVerificationService turnstileService,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IPosAuthService? posAuthService = null)
         {
             _userService = userService ?? throw new ArgumentNullException(nameof(userService));
             _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
@@ -52,6 +55,7 @@ namespace MMNextPOS.WinForms
             _roleService = roleService ?? throw new ArgumentNullException(nameof(roleService));
             _turnstileService = turnstileService ?? throw new ArgumentNullException(nameof(turnstileService));
             _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+            _posAuthService = posAuthService;
 
             // Determine whether Turnstile is enabled before building UI, so we can
             // omit the WebView2 control entirely when no valid site key is configured.
@@ -374,6 +378,19 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_loginButton, 0, row++);
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
 
+            // Cashier PIN login (fast till sign-in, POS standard)
+            _pinLoginButton = new NativeButton
+            {
+                Text = "Cashier PIN Login",
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                Visible = _posAuthService != null
+            };
+            BrandTheme.StyleSecondaryButton(_pinLoginButton);
+            _pinLoginButton.Click += OnPinLoginClick;
+            mainLayout.Controls.Add(_pinLoginButton, 0, row++);
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, _posAuthService != null ? 42 : 0));
+
             // Cancel button
             _cancelButton = new NativeButton
             {
@@ -526,6 +543,47 @@ namespace MMNextPOS.WinForms
                 _usernameEdit.Enabled = true;
                 _passwordEdit.Enabled = true;
                 _rememberMeCheck.Enabled = true;
+            }
+        }
+
+        private async void OnPinLoginClick(object? sender, EventArgs e)
+        {
+            if (_posAuthService == null) return;
+            using var dialog = new PinPadDialog(_usernameEdit.Text?.Trim());
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+            _pinLoginButton.Enabled = false;
+            _loginButton.Enabled = false;
+            ShowStatus("Signing in with PIN...", false);
+            SetWaitCursor(true);
+            try
+            {
+                var user = await _posAuthService.AuthenticateByPinAsync(dialog.Username, dialog.Pin, CancellationToken);
+                if (user == null)
+                {
+                    // One generic message: wrong PIN, unset PIN and lockout
+                    // must look identical so usernames cannot be probed.
+                    ShowStatus("Invalid username or PIN (PIN may be locked after repeated failures)", true);
+                    return;
+                }
+                _userSession.CurrentUser = user;
+                var roles = await _userService.GetUserRolesAsync(user.Id, CancellationToken);
+                _userSession.Roles = roles;
+                this.DialogResult = DialogResult.OK;
+            }
+            catch (OperationCanceledException)
+            {
+                // Ignore
+            }
+            catch (Exception ex)
+            {
+                ShowStatus($"PIN login failed: {ex.Message}", true);
+            }
+            finally
+            {
+                SetWaitCursor(false);
+                _pinLoginButton.Enabled = true;
+                _loginButton.Enabled = true;
             }
         }
 

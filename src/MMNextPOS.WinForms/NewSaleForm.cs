@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure.Repositories;
 using MMNextPOS.WinForms.Reports;
 
 namespace MMNextPOS.WinForms
@@ -25,6 +26,15 @@ namespace MMNextPOS.WinForms
         private readonly ICompanyService _companyService;
         private readonly ITranslationService _translationService;
         private readonly IReceiptPrintRouter? _printRouter;
+        // POS-standards checkout wiring (split tender, loyalty, manager
+        // approval, cash shift). Optional so existing constructions/tests
+        // keep working; DI supplies them in the app.
+        private readonly ISplitPaymentService? _splitPaymentService;
+        private readonly ILoyaltyService? _loyaltyService;
+        private readonly IPosSecurityService? _posSecurityService;
+        private readonly IUserSession? _userSession;
+        private readonly IServiceProvider? _serviceProvider;
+        private readonly ICashShiftRepository? _cashShiftRepo;
 
         // UI Controls
         private NativeLookUpEdit _customerLookup = null!;
@@ -39,6 +49,13 @@ namespace MMNextPOS.WinForms
         private NativeSpinEdit _tenderedEdit = null!;
         private NativeComboBoxEdit _paymentMethodCombo = null!;
         private NativeLabel _changeDueLabel = null!;
+        private NativeSpinEdit _discountPercentEdit = null!;
+        private NativeLabel _loyaltyLabel = null!;
+        private NativeSpinEdit _loyaltyRedeemEdit = null!;
+        private NativeButton _splitTenderButton = null!;
+        private NativeLabel _splitSummaryLabel = null!;
+        private IReadOnlyList<Tender>? _splitTenders;
+        private List<Customer> _customers = new();
         private int _lastCompletedSaleId = 0;
         private NativeLookUpEdit _productLookup = null!;
         private NativeProgressBar _progressBar = null!;
@@ -65,7 +82,13 @@ namespace MMNextPOS.WinForms
             ICustomerService customerService,
             ICompanyService companyService,
             ITranslationService translationService,
-            IReceiptPrintRouter? printRouter = null)
+            IReceiptPrintRouter? printRouter = null,
+            ISplitPaymentService? splitPaymentService = null,
+            ILoyaltyService? loyaltyService = null,
+            IPosSecurityService? posSecurityService = null,
+            IUserSession? userSession = null,
+            IServiceProvider? serviceProvider = null,
+            ICashShiftRepository? cashShiftRepo = null)
         {
             _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
             _saleTempService = saleTempService ?? throw new ArgumentNullException(nameof(saleTempService));
@@ -74,6 +97,12 @@ namespace MMNextPOS.WinForms
             _companyService = companyService ?? throw new ArgumentNullException(nameof(companyService));
             _translationService = translationService ?? throw new ArgumentNullException(nameof(translationService));
             _printRouter = printRouter;
+            _splitPaymentService = splitPaymentService;
+            _loyaltyService = loyaltyService;
+            _posSecurityService = posSecurityService;
+            _userSession = userSession;
+            _serviceProvider = serviceProvider;
+            _cashShiftRepo = cashShiftRepo;
 
             InitializeComponent();
             this.Load += async (s, e) => await LoadReferenceDataAsync();
@@ -139,7 +168,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // Grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Line buttons (Add/Remove)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Total
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));   // Payment
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 118));  // Payment (+ discount/loyalty/split)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // Progress bar
 
@@ -176,6 +205,7 @@ namespace MMNextPOS.WinForms
             };
             _customerLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Name", "Name"));
             _customerLookup.ToolTip = "Select a customer for this sale";
+            _customerLookup.EditValueChanged += (s, e) => RefreshLoyaltyLabel();
             _customerLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Phone", "Phone"));
 
             var productSearchLabel = new NativeLabel
@@ -357,6 +387,107 @@ namespace MMNextPOS.WinForms
             paymentPanel.Controls.Add(changeLabel);
             paymentPanel.Controls.Add(_changeDueLabel);
 
+            // Second payment row: bill discount %, loyalty redeem, split tender.
+            var discountLabel = new NativeLabel
+            {
+                Text = "Discount %:",
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(10, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(85, 22)
+            };
+            _discountPercentEdit = new NativeSpinEdit
+            {
+                Location = new Point(100, 56),
+                Width = 80,
+                Height = 30,
+                Properties = { MinValue = 0, MaxValue = 100, Increment = 1, IsFloatValue = true },
+                ToolTip = "Bill discount percent. Over 10% needs manager approval."
+            };
+            _discountPercentEdit.EditValueChanged += (s, e) => UpdateTotal();
+            BrandTheme.StyleInput(_discountPercentEdit);
+
+            _loyaltyLabel = new NativeLabel
+            {
+                Text = "Loyalty: -",
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(190, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(150, 22)
+            };
+            var redeemLabel = new NativeLabel
+            {
+                Text = "Redeem pts:",
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(345, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(85, 22)
+            };
+            _loyaltyRedeemEdit = new NativeSpinEdit
+            {
+                Location = new Point(435, 56),
+                Width = 90,
+                Height = 30,
+                Properties = { MinValue = 0, MaxValue = 1000000, Increment = 100 },
+                ToolTip = "Loyalty points to redeem (min 100, max 20% of bill)"
+            };
+            _loyaltyRedeemEdit.EditValueChanged += (s, e) => UpdateTotal();
+            BrandTheme.StyleInput(_loyaltyRedeemEdit);
+
+            _splitTenderButton = new NativeButton
+            {
+                Text = "Split Payment",
+                Location = new Point(535, 54),
+                Width = 130,
+                Height = 34,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ToolTip = "Pay with several methods (e.g. KBZPay + Cash)"
+            };
+            BrandTheme.StyleSecondaryButton(_splitTenderButton);
+            _splitTenderButton.Click += (s, e) => OpenSplitTenderDialog();
+
+            var clearSplitButton = new NativeButton
+            {
+                Text = "✕",
+                Location = new Point(670, 54),
+                Width = 34,
+                Height = 34,
+                ToolTip = "Clear split payment (back to single tender)"
+            };
+            BrandTheme.StyleGhostButton(clearSplitButton);
+            clearSplitButton.Click += (s, e) =>
+            {
+                _splitTenders = null;
+                RefreshSplitSummary();
+                UpdateChangeDue();
+            };
+
+            _splitSummaryLabel = new NativeLabel
+            {
+                Text = string.Empty,
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(710, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(170, 22)
+            };
+
+            paymentPanel.Controls.Add(discountLabel);
+            paymentPanel.Controls.Add(_discountPercentEdit);
+            paymentPanel.Controls.Add(_loyaltyLabel);
+            paymentPanel.Controls.Add(redeemLabel);
+            paymentPanel.Controls.Add(_loyaltyRedeemEdit);
+            paymentPanel.Controls.Add(_splitTenderButton);
+            paymentPanel.Controls.Add(clearSplitButton);
+            paymentPanel.Controls.Add(_splitSummaryLabel);
+
             // Bottom buttons
             var buttonPanel = new NativePanel
             {
@@ -445,7 +576,9 @@ namespace MMNextPOS.WinForms
 
                 // Load customers
                 var customers = await _customerService.GetAllAsync(CancellationToken);
+                _customers = customers.ToList();
                 _customerLookup.Properties.DataSource = customers;
+                RefreshLoyaltyLabel();
 
                 // Load products for lookup (active only, so memory filter matches DB search)
                 _allProducts = (await _productService.GetAllAsync(CancellationToken))
@@ -647,6 +780,7 @@ namespace MMNextPOS.WinForms
                 Sku = product.Sku,
                 Quantity = 1,
                 UnitPrice = product.Price,
+                OriginalUnitPrice = product.Price,
                 AvailableStock = product.StockQuantity
             };
 
@@ -694,17 +828,103 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        private decimal SubTotalAmount() => _lineItems.Sum(l => l.LineTotal);
+
+        private decimal DiscountPercent() => _discountPercentEdit?.Value ?? 0m;
+
+        private decimal DiscountAmount()
+            => Math.Round(SubTotalAmount() * DiscountPercent() / 100m, 2, MidpointRounding.ToEven);
+
+        private Customer? SelectedCustomer()
+        {
+            if (_customerLookup.EditValue == null) return null;
+            var id = Convert.ToInt32(_customerLookup.EditValue);
+            return _customers.FirstOrDefault(c => c.Id == id);
+        }
+
+        private int LoyaltyPointsToRedeem() => (int)(_loyaltyRedeemEdit?.Value ?? 0m);
+
+        /// <summary>
+        /// Estimated loyalty redemption value for display/total. The service
+        /// re-validates authoritatively at save; an invalid request shows 0
+        /// here and is rejected with the service's message on save.
+        /// </summary>
+        private decimal LoyaltyRedeemValueEstimate()
+        {
+            var points = LoyaltyPointsToRedeem();
+            var customer = SelectedCustomer();
+            if (points <= 0 || customer == null || _loyaltyService == null) return 0m;
+            var bill = SubTotalAmount() - DiscountAmount();
+            var redemption = _loyaltyService.Redeem(customer.LoyaltyPoints, points, bill);
+            return redemption.IsValid ? redemption.ValueAmount : 0m;
+        }
+
+        private decimal NetDueAmount()
+            => Math.Max(0m, SubTotalAmount() - DiscountAmount() - LoyaltyRedeemValueEstimate());
+
+        private void RefreshLoyaltyLabel()
+        {
+            if (_loyaltyLabel == null) return;
+            var customer = SelectedCustomer();
+            _loyaltyLabel.Text = customer == null
+                ? "Loyalty: -"
+                : $"Loyalty: {customer.LoyaltyPoints:N0} pts";
+            UpdateTotal();
+        }
+
+        private void RefreshSplitSummary()
+        {
+            if (_splitSummaryLabel == null) return;
+            _splitSummaryLabel.Text = _splitTenders == null || _splitTenders.Count == 0
+                ? string.Empty
+                : string.Join(" + ", _splitTenders.Select(t => $"{t.Method} {t.Amount:N0}"));
+        }
+
+        private void OpenSplitTenderDialog()
+        {
+            if (!_lineItems.Any())
+            {
+                ShowInfo("Please add at least one product line first.");
+                return;
+            }
+            var splitService = _splitPaymentService ?? new SplitPaymentService();
+            using var dialog = new SplitTenderDialog(
+                splitService,
+                NetDueAmount(),
+                allowCredit: _customerLookup.EditValue != null,
+                existing: _splitTenders);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                _splitTenders = dialog.Tenders;
+                RefreshSplitSummary();
+                UpdateChangeDue();
+            }
+        }
+
         private void UpdateTotal()
         {
-            decimal total = _lineItems.Sum(l => l.LineTotal);
-            _totalLabel.Text = $"Total: {total:C2}";
+            if (_totalLabel == null) return;
+            var subTotal = SubTotalAmount();
+            var netDue = NetDueAmount();
+            _totalLabel.Text = netDue == subTotal
+                ? $"Total: {netDue:C2}"
+                : $"Total: {netDue:C2}  (subtotal {subTotal:C2})";
             UpdateChangeDue();
         }
 
         private void UpdateChangeDue()
         {
             if (_tenderedEdit == null || _changeDueLabel == null) return;
-            var total = _lineItems.Sum(l => l.LineTotal);
+            var total = NetDueAmount();
+            if (_splitTenders != null && _splitTenders.Count > 0)
+            {
+                var splitService = _splitPaymentService ?? new SplitPaymentService();
+                var result = splitService.Evaluate(total, _splitTenders, allowCredit: true);
+                _changeDueLabel.Text = result.ChangeAmount.ToString("C2");
+                _changeDueLabel.Appearance.ForeColor =
+                    result.RemainingAmount > 0 ? BrandTheme.Danger : BrandTheme.Primary;
+                return;
+            }
             var tendered = (decimal)_tenderedEdit.Value;
             var change = Math.Max(0m, tendered - total);
             _changeDueLabel.Text = change.ToString("C2");
@@ -737,6 +957,39 @@ namespace MMNextPOS.WinForms
                 }
             }
 
+            // POS-standard manager approvals: discount over 10% and any
+            // unit-price override below the product price. A signed-in
+            // manager/admin holding the permission proceeds without a prompt.
+            int? approvedByUserId = null;
+            if (_serviceProvider != null && _posSecurityService != null)
+            {
+                if (_posSecurityService.RequiresManagerApproval("discount", DiscountPercent()))
+                {
+                    var (allowed, approver) = await PosUiGuard.EnsurePermissionAsync(
+                        this, _serviceProvider, PosPermissions.DiscountOverride,
+                        $"Discount {DiscountPercent():0.#}% on sale of {SubTotalAmount():N0} Ks");
+                    if (!allowed)
+                    {
+                        ShowInfo("Sale cancelled — manager approval is required for discount over 10%.");
+                        return;
+                    }
+                    approvedByUserId = approver?.Id;
+                }
+                var overridden = _lineItems.FirstOrDefault(l => l.UnitPrice < l.OriginalUnitPrice);
+                if (overridden != null && _posSecurityService.RequiresManagerApproval("priceoverride"))
+                {
+                    var (allowed, approver) = await PosUiGuard.EnsurePermissionAsync(
+                        this, _serviceProvider, PosPermissions.PriceOverride,
+                        $"Price override: {overridden.ProductName} {overridden.OriginalUnitPrice:N0} -> {overridden.UnitPrice:N0} Ks");
+                    if (!allowed)
+                    {
+                        ShowInfo("Sale cancelled — manager approval is required for price override.");
+                        return;
+                    }
+                    approvedByUserId ??= approver?.Id;
+                }
+            }
+
             try
             {
                 ShowProgress("Saving sale...");
@@ -748,12 +1001,33 @@ namespace MMNextPOS.WinForms
 
                 var customerId = Convert.ToInt32(_customerLookup.EditValue);
 
+                // Open cash shift for this cashier (cash tenders land in
+                // its drawer totals). No open shift never blocks a sale.
+                int? cashShiftId = null;
+                if (_cashShiftRepo != null && _userSession?.CurrentUser != null)
+                {
+                    try
+                    {
+                        var openShift = await _cashShiftRepo.GetOpenShiftAsync(
+                            _userSession.CurrentUser.Id, _userSession.CurrentUser.LocationId, CancellationToken);
+                        cashShiftId = openShift?.Id;
+                    }
+                    catch
+                    {
+                        // Shift lookup is best-effort at checkout.
+                    }
+                }
+
                 // Build sale
                 var sale = new Sale
                 {
                     CustomerId = customerId,
                     SaleDate = DateTime.UtcNow,
-                    TotalAmount = _lineItems.Sum(l => l.LineTotal)
+                    TotalAmount = NetDueAmount(),
+                    DiscountAmount = DiscountAmount(),
+                    TerminalId = PosUiGuard.TerminalId(_serviceProvider),
+                    CashShiftId = cashShiftId,
+                    LocationId = _userSession?.CurrentUser?.LocationId
                 };
 
                 var details = _lineItems.Select(l => new SaleDetail
@@ -763,15 +1037,18 @@ namespace MMNextPOS.WinForms
                     UnitPrice = l.UnitPrice
                 }).ToList();
 
-                // Build payment instruction from the payment panel.
-                var netAmount = _lineItems.Sum(l => l.LineTotal);
+                // Build payment instruction from the payment panel: split
+                // tenders when chosen, otherwise the single tender as before.
                 var tendered = (decimal)_tenderedEdit.Value;
                 var payment = new SalePaymentRequest
                 {
                     AmountTendered = tendered,
                     Method = _paymentMethodCombo.Text,
                     ReferenceNo = null,
-                    Notes = null
+                    Notes = null,
+                    Tenders = _splitTenders is { Count: > 0 } ? _splitTenders : null,
+                    LoyaltyPointsToRedeem = LoyaltyPointsToRedeem(),
+                    ApprovedByUserId = approvedByUserId
                 };
 
                 // Create sale via service
@@ -786,8 +1063,13 @@ namespace MMNextPOS.WinForms
                 }
 
                 ShowInfo($"Sale #{createdSale.Id} created successfully!\n" +
-                         $"Paid: {createdSale.PaidAmount:C2} | Change: {createdSale.ChangeAmount:C2} | " +
-                         $"Outstanding: {createdSale.NetAmount - createdSale.PaidAmount:C2}");
+                         $"Paid: {createdSale.PaidAmount:C2} ({createdSale.PaymentMethod}) | Change: {createdSale.ChangeAmount:C2} | " +
+                         $"Outstanding: {createdSale.NetAmount - createdSale.PaidAmount:C2}" +
+                         (createdSale.LoyaltyPointsEarned > 0 || createdSale.LoyaltyPointsRedeemed > 0
+                             ? $"\nLoyalty: earned {createdSale.LoyaltyPointsEarned} pts" +
+                               (createdSale.LoyaltyPointsRedeemed > 0
+                                   ? $", redeemed {createdSale.LoyaltyPointsRedeemed} pts" : string.Empty)
+                             : string.Empty));
                 _printButton.Enabled = true;
                 this.DialogResult = DialogResult.OK;
             }
@@ -1179,6 +1461,7 @@ namespace MMNextPOS.WinForms
             public string Sku { get; set; } = string.Empty;
             public int Quantity { get; set; }
             public decimal UnitPrice { get; set; }
+            public decimal OriginalUnitPrice { get; set; }
             public int AvailableStock { get; set; }
             public decimal LineTotal => Quantity * UnitPrice;
         }

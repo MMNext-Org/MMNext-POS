@@ -331,7 +331,8 @@ namespace MMNextPOS.WinForms
                         var outstanding = list.FirstOrDefault(o => o.Id == item.Id);
                         if (outstanding != null)
                         {
-                            using var dialog = new OutstandingForm(_outstandingService, _supplierService, outstanding, true);
+                            using var dialog = new OutstandingForm(_outstandingService, _supplierService, _customerService);
+                            dialog.ConfigureEditSupplier(outstanding);
                             if (dialog.ShowDialog(this) == DialogResult.OK)
                             {
                                 await LoadAsync();
@@ -344,7 +345,8 @@ namespace MMNextPOS.WinForms
                         var outstanding = list.FirstOrDefault(o => o.Id == item.Id);
                         if (outstanding != null)
                         {
-                            using var dialog = new OutstandingForm(_outstandingService, _customerService, outstanding, false);
+                            using var dialog = new OutstandingForm(_outstandingService, _supplierService, _customerService);
+                            dialog.ConfigureEditCustomer(outstanding);
                             if (dialog.ShowDialog(this) == DialogResult.OK)
                             {
                                 await LoadAsync();
@@ -379,7 +381,8 @@ namespace MMNextPOS.WinForms
 
         private async Task OpenNewSupplierOutstandingAsync()
         {
-            using var dialog = new OutstandingForm(_outstandingService, _supplierService, true);
+            using var dialog = new OutstandingForm(_outstandingService, _supplierService, _customerService);
+            dialog.ConfigureNewSupplier();
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 await LoadAsync();
@@ -388,7 +391,8 @@ namespace MMNextPOS.WinForms
 
         private async Task OpenNewCustomerOutstandingAsync()
         {
-            using var dialog = new OutstandingForm(_outstandingService, _customerService, false);
+            using var dialog = new OutstandingForm(_outstandingService, _supplierService, _customerService);
+            dialog.ConfigureNewCustomer();
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 await LoadAsync();

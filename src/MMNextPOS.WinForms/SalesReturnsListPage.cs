@@ -50,6 +50,15 @@ namespace MMNextPOS.WinForms
             {
                 var entity = new SalesReturn();
                 dialog.SaveEntityData(entity);
+                // POS standard: refunds are manager-approved at the till.
+                var (allowed, _) = await PosUiGuard.EnsurePermissionAsync(
+                    this, _serviceProvider, PosPermissions.SaleRefund,
+                    $"Refund {entity.TotalAmount:N0} Ks for sale #{entity.SaleId}");
+                if (!allowed)
+                {
+                    ShowInfo("Refund cancelled — manager approval is required.");
+                    return;
+                }
                 await _service.AddAsync(entity, CancellationToken);
                 await LoadAsync();
             }
@@ -62,6 +71,14 @@ namespace MMNextPOS.WinForms
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 dialog.SaveEntityData(entity);
+                var (allowed, _) = await PosUiGuard.EnsurePermissionAsync(
+                    this, _serviceProvider, PosPermissions.SaleRefund,
+                    $"Edit refund {entity.ReturnNo} ({entity.TotalAmount:N0} Ks)");
+                if (!allowed)
+                {
+                    ShowInfo("Refund edit cancelled — manager approval is required.");
+                    return;
+                }
                 await _service.UpdateAsync(entity, CancellationToken);
                 await LoadAsync();
             }

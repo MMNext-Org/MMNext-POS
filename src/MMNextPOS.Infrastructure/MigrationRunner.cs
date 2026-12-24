@@ -262,7 +262,8 @@ LIMIT @Limit";
                 new { Version = "027", FileName = "027_TenantBackfillRepair.sql", Description = "Tenant backfill repair: Companies.TenantId = Id, NULL/0 cleanup, empty barcode to NULL" },
                 new { Version = "028", FileName = "028_DeviceMotherboardSerial.sql", Description = "Device binding: motherboard serial hash column for keyless business registration" },
                 new { Version = "029", FileName = "029_ProductLocationStocks.sql", Description = "Per-location stock balances (ProductLocationStocks) alongside the global product total" },
-                new { Version = "030", FileName = "030_PosStandards.sql", Description = "POS standards: cash shifts/Z-report, cash movements, stocktake, loyalty ledger, customer points/credit limit, cashier PIN" }
+                new { Version = "030", FileName = "030_PosStandards.sql", Description = "POS standards: cash shifts/Z-report, cash movements, stocktake, loyalty ledger, customer points/credit limit, cashier PIN" },
+                new { Version = "031", FileName = "031_SaleTerminalShiftLoyalty.sql", Description = "POS standards UI: sale TerminalId + CashShiftId + loyalty points earned/redeemed columns" }
             };
 
             foreach (var known in knownMigrations)

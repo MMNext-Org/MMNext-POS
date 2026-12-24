@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
@@ -31,12 +30,13 @@ namespace MMNextPOS.WinForms
         private NativeButton _saveButton = null!;
         private NativeButton _cancelButton = null!;
 
-        // Single DI constructor: the supplier/customer overloads below are
-        // ambiguous for the container (both are two services + a defaulted
-        // bool), which ValidateOnBuild rejects at startup. This one takes
-        // both party services; callers that need a specific mode use the
-        // overloads directly (see OutstandingListPage).
-        [ActivatorUtilitiesConstructor]
+        private bool _initialized;
+
+        // Single constructor only: multiple service constructors are
+        // ambiguous for the DI container (ValidateOnBuild rejects them at
+        // startup, and [ActivatorUtilitiesConstructor] is only honoured by
+        // ActivatorUtilities, not by the service provider). Callers pick
+        // the mode through the Configure* methods below.
         public OutstandingForm(
             IOutstandingService outstandingService,
             ISupplierService supplierService,
@@ -46,54 +46,58 @@ namespace MMNextPOS.WinForms
             _supplierService = supplierService ?? throw new ArgumentNullException(nameof(supplierService));
             _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
             _isSupplierOutstanding = true;
-
-            InitializeComponent();
         }
 
-        public OutstandingForm(
-            IOutstandingService outstandingService,
-            ISupplierService supplierService,
-            bool isSupplierOutstanding = true)
+        public void ConfigureNewSupplier()
         {
-            _outstandingService = outstandingService ?? throw new ArgumentNullException(nameof(outstandingService));
-            _supplierService = supplierService ?? throw new ArgumentNullException(nameof(supplierService));
-            _customerService = null!;
-            _isSupplierOutstanding = isSupplierOutstanding;
-
-            InitializeComponent();
+            _isSupplierOutstanding = true;
+            _isNewMode = true;
+            _currentSupplierOutstanding = null;
+            _currentCustomerOutstanding = null;
+            EnsureInitialized();
         }
 
-        public OutstandingForm(
-            IOutstandingService outstandingService,
-            ICustomerService customerService,
-            bool isSupplierOutstanding = false)
+        public void ConfigureNewCustomer()
         {
-            _outstandingService = outstandingService ?? throw new ArgumentNullException(nameof(outstandingService));
-            _supplierService = null!;
-            _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
-            _isSupplierOutstanding = isSupplierOutstanding;
-
-            InitializeComponent();
+            _isSupplierOutstanding = false;
+            _isNewMode = true;
+            _currentSupplierOutstanding = null;
+            _currentCustomerOutstanding = null;
+            EnsureInitialized();
         }
 
-        public OutstandingForm(
-            IOutstandingService outstandingService,
-            ISupplierService supplierService,
-            SupplierOutstanding outstanding,
-            bool isSupplierOutstanding = true) : this(outstandingService, supplierService, isSupplierOutstanding)
+        public void ConfigureEditSupplier(SupplierOutstanding outstanding)
         {
-            _currentSupplierOutstanding = outstanding;
+            _isSupplierOutstanding = true;
             _isNewMode = false;
+            _currentSupplierOutstanding = outstanding ?? throw new ArgumentNullException(nameof(outstanding));
+            _currentCustomerOutstanding = null;
+            EnsureInitialized();
         }
 
-        public OutstandingForm(
-            IOutstandingService outstandingService,
-            ICustomerService customerService,
-            CustomerOutstanding outstanding,
-            bool isSupplierOutstanding = false) : this(outstandingService, customerService, isSupplierOutstanding)
+        public void ConfigureEditCustomer(CustomerOutstanding outstanding)
         {
-            _currentCustomerOutstanding = outstanding;
+            _isSupplierOutstanding = false;
             _isNewMode = false;
+            _currentCustomerOutstanding = outstanding ?? throw new ArgumentNullException(nameof(outstanding));
+            _currentSupplierOutstanding = null;
+            EnsureInitialized();
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_initialized) return;
+            _initialized = true;
+            InitializeComponent();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            // DI-resolved instances may be shown without a Configure* call;
+            // default to new-supplier mode. InitializeComponent hooks the
+            // Load event, so it must run before base.OnLoad raises it.
+            EnsureInitialized();
+            base.OnLoad(e);
         }
 
         private void InitializeComponent()

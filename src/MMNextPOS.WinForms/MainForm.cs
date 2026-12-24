@@ -121,6 +121,9 @@ namespace MMNextPOS.WinForms
         private StarSalePriceTransfersListPage _starSalePriceTransfersListPage = null!;
 
         private ReportsViewerForm _reportsViewerForm = null!;
+        private CashShiftPage _cashShiftPage = null!;
+        private StocktakePage _stocktakePage = null!;
+        private PaymentBreakdownPage _paymentBreakdownPage = null!;
         private AssistantChatPage _assistantChatPage = null!;
         private ThemePickerPage _themePickerPage = null!;
         private DeviceSettingsPage _deviceSettingsPage = null!;
@@ -486,6 +489,10 @@ namespace MMNextPOS.WinForms
 
             // Reports
             _reportsViewerForm = new ReportsViewerForm(_reportService, _serviceProvider);
+            // POS standards screens (cash shift X/Z, stocktake, payment breakdown)
+            _cashShiftPage = _serviceProvider.GetRequiredService<CashShiftPage>();
+            _stocktakePage = _serviceProvider.GetRequiredService<StocktakePage>();
+            _paymentBreakdownPage = _serviceProvider.GetRequiredService<PaymentBreakdownPage>();
             _assistantChatPage = new AssistantChatPage(_burmeseAssistantService);
             _themePickerPage = new ThemePickerPage(
                 _serviceProvider.GetService<ISystemSettingService>());
@@ -547,6 +554,15 @@ namespace MMNextPOS.WinForms
                 _salesListPage.AppendToolbarButton("Live Sale", (s, e) => OpenLiveSaleDialog());
 
                 AddNavigationPage("Sales", _salesListPage);
+
+                // Cash shift (open/close, denomination count, X/Z) - till roles
+                AddNavigationPage("Cash Shift", _cashShiftPage);
+            }
+
+            // Stocktake counting - Admin, Manager, Warehouse
+            if (isAdmin || isManager || isWarehouse)
+            {
+                AddNavigationPage("Stocktake", _stocktakePage);
             }
 
             // Outstanding - visible to Admin, Manager
@@ -604,6 +620,7 @@ namespace MMNextPOS.WinForms
             if (isAdmin || isManager)
             {
                 AddNavigationPage("Reports", _reportsViewerForm);
+                AddNavigationPage("Payment Report", _paymentBreakdownPage);
                 AddNavigationPage("AI Assistant", _assistantChatPage);
             }
 
@@ -877,6 +894,9 @@ namespace MMNextPOS.WinForms
 
                 // Dispose reports viewer
                 _reportsViewerForm.Dispose();
+                _cashShiftPage?.Dispose();
+                _stocktakePage?.Dispose();
+                _paymentBreakdownPage?.Dispose();
 
                 // Dispose system administration screens
                 _backupsListPage?.Dispose();

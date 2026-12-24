@@ -128,6 +128,20 @@ namespace MMNextPOS.WinForms.Tests
             services.AddTransient<SuperAdminForm>();
             services.AddTransient<ConnectionTestPage>();
 
+            // POS standards screens resolved by MainForm.InitializeListPages()
+            services.AddSingleton(Mock.Of<ICashShiftRepository>());
+            services.AddSingleton(Mock.Of<ICashMovementRepository>());
+            services.AddSingleton<ICashShiftService>(new CashShiftService());
+            services.AddSingleton(Mock.Of<IStocktakeRepository>());
+            services.AddSingleton(Mock.Of<IStocktakeLineRepository>());
+            services.AddSingleton<IStocktakeService>(new StocktakeService());
+            services.AddSingleton(Mock.Of<IProductRepository>());
+            services.AddSingleton<IPaymentBreakdownService>(new PaymentBreakdownService());
+            services.AddSingleton(Mock.Of<IPosAuthService>());
+            services.AddTransient<CashShiftPage>();
+            services.AddTransient<StocktakePage>();
+            services.AddTransient<PaymentBreakdownPage>();
+
             var fingerprintMock = new Mock<IDeviceFingerprintService>();
             fingerprintMock
                 .Setup(s => s.GetCurrent())
@@ -848,6 +862,28 @@ namespace MMNextPOS.WinForms.Tests
                 var clientRect = new Rectangle(0, 0, form.Size.Width, form.Size.Height);
                 AssertControlsWithinBounds(form, "NewSaleForm", clientRect);
                 form.Dispose();
+            });
+        }
+
+        [Fact]
+        public void PosStandardsScreens_ConstructionDoesNotThrow()
+        {
+            RunSta(() =>
+            {
+                var sp = CreateServiceProvider();
+                using var split = new SplitTenderDialog(new SplitPaymentService(), 10000m, allowCredit: true);
+                Assert.False(split.IsDisposed);
+                using var pinPad = new PinPadDialog("cashier1");
+                Assert.Equal("cashier1", pinPad.Username);
+                using var approval = new ManagerApprovalDialog(
+                    sp.GetRequiredService<IPosAuthService>(), PosPermissions.SaleVoid, "Void sale #1");
+                Assert.False(approval.IsDisposed);
+                using var shiftPage = sp.GetRequiredService<CashShiftPage>();
+                Assert.False(shiftPage.IsDisposed);
+                using var stocktakePage = sp.GetRequiredService<StocktakePage>();
+                Assert.False(stocktakePage.IsDisposed);
+                using var paymentPage = sp.GetRequiredService<PaymentBreakdownPage>();
+                Assert.False(paymentPage.IsDisposed);
             });
         }
 

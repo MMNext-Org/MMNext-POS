@@ -88,6 +88,26 @@ namespace MMNextPOS.Domain.Models
         public string? InvoiceNo { get; set; }
 
         /// <summary>
+        /// Till/terminal that rang up the sale (machine name + device
+        /// fingerprint prefix) for multi-terminal X/Z reporting.
+        /// Null on legacy sales recorded before terminal stamping.
+        /// </summary>
+        [MaxLength(64)]
+        public string? TerminalId { get; set; }
+
+        /// <summary>
+        /// Open cash shift the sale was rung into, when the cashier had a
+        /// shift open. Cash tenders increment that shift's drawer totals.
+        /// </summary>
+        public int? CashShiftId { get; set; }
+
+        /// <summary>Loyalty points earned by this sale (ledger in LoyaltyTransactions).</summary>
+        public int LoyaltyPointsEarned { get; set; }
+
+        /// <summary>Loyalty points redeemed against this sale (value applied as discount).</summary>
+        public int LoyaltyPointsRedeemed { get; set; }
+
+        /// <summary>
         /// Navigation property for sale line items
         /// </summary>
         public ICollection<SaleDetail> SaleDetails { get; set; } = new List<SaleDetail>();

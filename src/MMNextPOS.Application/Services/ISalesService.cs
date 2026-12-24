@@ -104,6 +104,27 @@ namespace MMNextPOS.Application.Services
         public string? ReferenceNo { get; set; }
 
         public string? Notes { get; set; }
+
+        /// <summary>
+        /// Split tender: when set (non-empty), these tenders replace the
+        /// single <see cref="AmountTendered"/>/<see cref="Method"/> pair.
+        /// Each applied tender persists as its own Payment row (the
+        /// payment-method breakdown source); change comes only from cash.
+        /// A "Credit" tender / shortfall becomes customer outstanding,
+        /// subject to the customer's credit limit when one is set.
+        /// </summary>
+        public IReadOnlyList<Tender>? Tenders { get; set; }
+
+        /// <summary>
+        /// Loyalty points the customer asked to redeem on this bill.
+        /// Validated/capped by LoyaltyService; the value is applied as an
+        /// additional header discount. Points are also earned on the amount
+        /// actually paid, whether or not any are redeemed.
+        /// </summary>
+        public int LoyaltyPointsToRedeem { get; set; }
+
+        /// <summary>Manager who approved an override on this sale (discount &gt;10%, price override), for audit.</summary>
+        public int? ApprovedByUserId { get; set; }
     }
 
     /// <summary>

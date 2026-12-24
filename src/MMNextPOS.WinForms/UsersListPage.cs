@@ -22,6 +22,47 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Users";
 
+        protected override void InitializeComponent()
+        {
+            base.InitializeComponent();
+            var setPinButton = AppendToolbarButton("Set PIN", async (s, e) => await OnSetPinAsync(), 90);
+            setPinButton.ToolTip = "Set/clear the cashier PIN used for fast PIN login at the till";
+        }
+
+        private async Task OnSetPinAsync()
+        {
+            var user = SelectedEntity;
+            if (user == null)
+            {
+                ShowInfo("Please select a user first.");
+                return;
+            }
+            var auth = _serviceProvider.GetService<IPosAuthService>();
+            if (auth == null)
+            {
+                ShowError("PIN service is not available.");
+                return;
+            }
+
+            using var dialog = new PinPadDialog(user.Username);
+            dialog.Text = $"Set PIN — {user.Username}";
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (!string.Equals(dialog.Username, user.Username, StringComparison.OrdinalIgnoreCase))
+            {
+                ShowError("Username in the dialog must match the selected user.");
+                return;
+            }
+            try
+            {
+                await auth.SetPinAsync(user.Id, dialog.Pin, CancellationToken);
+                ShowInfo($"PIN set for {user.Username}. They can now use Cashier PIN Login.");
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Failed to set PIN: {ex.Message}");
+            }
+        }
+
         protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
