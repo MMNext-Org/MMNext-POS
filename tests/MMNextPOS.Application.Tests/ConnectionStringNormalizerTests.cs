@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using MMNextPOS.Infrastructure;
@@ -31,6 +32,28 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal(MySqlSslMode.Required, builder.SslMode);
         }
 
+        [Theory]
+        [InlineData("Server=localhost;Database=mmnextpos;User ID=root;Password=x")]
+        [InlineData("Server=127.0.0.1;Database=mmnextpos;User ID=root;Password=x")]
+        [InlineData("Server=::1;Database=mmnextpos;User ID=root;Password=x")]
+        public void Normalize_LocalServerWithoutPooling_DisablesPooling(string connectionString)
+        {
+            var normalized = MySqlConnectionStringNormalizer.Normalize(connectionString);
+
+            var builder = new MySqlConnectionStringBuilder(normalized);
+            Assert.False(builder.Pooling);
+        }
+
+        [Fact]
+        public void Normalize_ExplicitPooling_IsRespected()
+        {
+            var normalized = MySqlConnectionStringNormalizer.Normalize(
+                "Server=localhost;Database=mmnextpos;User ID=root;Password=x;Pooling=true");
+
+            var builder = new MySqlConnectionStringBuilder(normalized);
+            Assert.True(builder.Pooling);
+        }
+
         [Fact]
         public void Normalize_RemoteServer_KeepsDriverDefault()
         {
@@ -39,6 +62,7 @@ namespace MMNextPOS.Application.Tests
 
             var builder = new MySqlConnectionStringBuilder(normalized);
             Assert.Equal(MySqlSslMode.Preferred, builder.SslMode);
+            Assert.True(builder.Pooling);
         }
 
         [Fact]
@@ -70,6 +94,39 @@ namespace MMNextPOS.Application.Tests
                 delayForAttempt: _ => TimeSpan.Zero);
 
             Assert.Equal(3, attempts);
+        }
+
+        [Fact]
+        public async Task ExecuteAsync_ProtocolPacketOutOfOrder_RetriesUntilSuccess()
+        {
+            var attempts = 0;
+
+            await TransientConnectionRetry.ExecuteAsync(
+                _ =>
+                {
+                    attempts++;
+                    if (attempts < 3)
+                    {
+                        throw CreateProtocolException();
+                    }
+
+                    return Task.CompletedTask;
+                },
+                delayForAttempt: _ => TimeSpan.Zero);
+
+            Assert.Equal(3, attempts);
+        }
+
+        private static MySqlProtocolException CreateProtocolException()
+        {
+            // MySqlProtocolException has no public constructor; the driver
+            // creates it internally for packet sequence errors.
+            return (MySqlProtocolException)Activator.CreateInstance(
+                typeof(MySqlProtocolException),
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                binder: null,
+                args: new object[] { "Packet received out-of-order. Expected 2; got 1." },
+                culture: null)!;
         }
 
         [Fact]

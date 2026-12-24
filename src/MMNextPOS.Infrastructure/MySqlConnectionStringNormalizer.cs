@@ -8,15 +8,18 @@ namespace MMNextPOS.Infrastructure
     /// Applies safe connection-string defaults without overriding anything the
     /// user explicitly configured.
     ///
-    /// Why: MySqlConnector defaults to SslMode=Preferred. Against a local
-    /// MySQL server that offers TLS with a self-signed certificate, pooled
-    /// connections can fail during pool reset with
-    /// "NotSupportedException: This method may not be called when another
-    /// read operation is pending" from SslStream (ServerSession
-    /// .TryResetConnectionAsync), which crashed app startup. For a local
-    /// server TLS buys nothing, so when the user did not specify SslMode we
-    /// default local servers to SslMode=None. Remote servers keep the
-    /// driver default, and an explicit SslMode is always respected.
+    /// Why: MySqlConnector defaults to SslMode=Preferred and Pooling=true.
+    /// Against a local MySQL server, pooled connections can fail during pool
+    /// reset with SslStream read races or
+    /// "MySqlProtocolException: Packet received out-of-order" from
+    /// ServerSession.TryResetConnectionAsync, which crashed app startup. For
+    /// a local server TLS buys nothing and opening a fresh localhost
+    /// connection is cheap, so when the user did not specify them we default
+    /// local servers to SslMode=None and Pooling=false. Disabling pooling is
+    /// safer than ConnectionReset=false here: it removes the reset path
+    /// entirely without letting session state leak between operations.
+    /// Remote servers keep the driver defaults, and explicit SslMode or
+    /// Pooling settings are always respected.
     /// </summary>
     public static class MySqlConnectionStringNormalizer
     {
@@ -51,15 +54,23 @@ namespace MMNextPOS.Infrastructure
                 return connectionString;
             }
 
-            if (!HasExplicitSslMode(connectionString) && IsLocalServer(builder.Server))
+            if (IsLocalServer(builder.Server))
             {
-                builder.SslMode = MySqlSslMode.None;
+                if (!HasExplicitKey(connectionString, "SslMode"))
+                {
+                    builder.SslMode = MySqlSslMode.None;
+                }
+
+                if (!HasExplicitKey(connectionString, "Pooling"))
+                {
+                    builder.Pooling = false;
+                }
             }
 
             return builder.ConnectionString;
         }
 
-        internal static bool HasExplicitSslMode(string connectionString)
+        internal static bool HasExplicitKey(string connectionString, string expectedKey)
         {
             foreach (var part in connectionString.Split(';'))
             {
@@ -70,8 +81,7 @@ namespace MMNextPOS.Infrastructure
                 }
 
                 var key = part[..eq].Trim().Replace(" ", string.Empty, StringComparison.Ordinal);
-                if (key.Equals("SslMode", StringComparison.OrdinalIgnoreCase) ||
-                    key.Equals("SSLMode", StringComparison.OrdinalIgnoreCase))
+                if (key.Equals(expectedKey, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }

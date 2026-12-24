@@ -64,6 +64,10 @@ namespace MMNextPOS.Infrastructure
             return ex switch
             {
                 MySqlException => true,
+                // Packet sequence desync while resetting a pooled session.
+                // MySqlProtocolException derives from InvalidOperationException,
+                // not MySqlException, so it needs its own case.
+                MySqlProtocolException => true,
                 TimeoutException => true,
                 IOException => true,
                 SocketException => true,
