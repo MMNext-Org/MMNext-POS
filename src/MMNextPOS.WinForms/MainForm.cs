@@ -136,7 +136,7 @@ namespace MMNextPOS.WinForms
         private ListBox _navigationList = null!;
         private readonly List<(string Caption, Control Content)> _navigationPages = new();
         private NativePanel _sidebarPanel = null!;
-        private NativeLabel _userInfoLabel = null!;
+        private NativeButton _userInfoButton = null!;
         private int _navHoverIndex = -1;
 
         // Grouped sidebar menu: collapsible group headers with page items
@@ -302,27 +302,32 @@ namespace MMNextPOS.WinForms
             };
             _navigationList.SelectedIndexChanged += (s, e) => OnNavigationSelectionChanged();
 
-            // User info at top of navigation: name + role only.
-            // Account actions (change password, language, logout) live in
-            // Settings > Account, not on the main shell.
+            // User info is a sidebar button: name + role, opening
+            // Settings > Account (change password, language, logout).
             var userInfoPanel = new NativePanel
             {
                 Dock = DockStyle.Top,
-                Height = 52,
+                Height = 64,
                 BorderStyle = BorderStyle.None,
-                Padding = new Padding(16, 4, 16, 8),
+                Padding = new Padding(12, 4, 12, 10),
                 Appearance = { BackColor = BrandTheme.Sidebar }
             };
 
-            _userInfoLabel = new NativeLabel
+            _userInfoButton = new NativeButton
             {
                 Dock = DockStyle.Fill,
                 Text = "Loading...",
+                AccessibleName = "Open account settings",
+                AccessibleDescription = "Open Settings > Account",
+                ToolTip = "Account settings",
                 Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = BrandTheme.SidebarText },
-                AutoSizeMode = NativeLabelAutoSizeMode.None
+                Padding = new Padding(12, 4, 12, 4),
+                TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center } }
             };
-            userInfoPanel.Controls.Add(_userInfoLabel);
+            BrandTheme.StyleSidebarButton(_userInfoButton);
+            _userInfoButton.Click += (s, e) => OpenAccountPage();
+            userInfoPanel.Controls.Add(_userInfoButton);
 
             // Sidebar: user info on top, navigation pane filling the rest.
             _sidebarPanel = new NativePanel
@@ -918,12 +923,28 @@ namespace MMNextPOS.WinForms
             return page;
         }
 
+        private void OpenAccountPage()
+        {
+            var accountPageIndex = _navigationPages.FindIndex(
+                page => string.Equals(page.Caption, "Account", StringComparison.Ordinal));
+            if (accountPageIndex < 0)
+                return;
+
+            var accountGroup = _navGroups.FirstOrDefault(
+                group => group.PageIndexes.Contains(accountPageIndex));
+            if (accountGroup != null)
+                accountGroup.Expanded = true;
+
+            _selectedPageIndex = accountPageIndex;
+            RebuildNavigationList(focusGroup: accountGroup);
+        }
+
         private void UpdateUserInfo()
         {
-            if (_userInfoLabel != null && _userSession.IsAuthenticated)
+            if (_userInfoButton != null && _userSession.IsAuthenticated)
             {
                 var roles = string.Join(", ", _userSession.Roles.Select(r => r.Name));
-                _userInfoLabel.Text = $"{_userSession.CurrentUser?.FullName ?? _userSession.CurrentUser?.Username}\n{roles}";
+                _userInfoButton.Text = $"{_userSession.CurrentUser?.FullName ?? _userSession.CurrentUser?.Username}\r\n{roles}";
             }
         }
 
@@ -1114,7 +1135,7 @@ namespace MMNextPOS.WinForms
                 _navigationList?.Dispose();
                 _mainContainer?.Dispose();
                 _sidebarPanel?.Dispose();
-                _userInfoLabel?.Dispose();
+                _userInfoButton?.Dispose();
 
                 _productsListPage = null!;
                 _customersListPage = null!;
