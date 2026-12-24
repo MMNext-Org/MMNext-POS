@@ -49,6 +49,8 @@ namespace MMNextPOS.WinForms
                     case "ghost": StyleGhostButton(button); break;
                     case "danger": StyleDangerButton(button); break;
                     case "danger-outline": StyleDangerOutlineButton(button); break;
+                    case "warning": StyleWarningButton(button); break;
+                    case "pay": StylePayButton(button); break;
                     case "sidebar": StyleSidebarButton(button); break;
                 }
             }
@@ -79,17 +81,21 @@ namespace MMNextPOS.WinForms
 
         /// <summary>UI font family with Myanmar glyphs (Pyidaungsu bundled, Myanmar Text / Segoe UI fallback).</summary>
         public static string FontFamily => FontHelper.UiFontFamilyName;
-        public static Font TitleFont => new(FontFamily, 16F, FontStyle.Bold);
-        public static Font HeadingFont => new(FontFamily, 12F, FontStyle.Bold);
-        public static Font BodyFont => new(FontFamily, 10F);
-        public static Font SmallFont => new(FontFamily, 9F);
-        public static Font KpiValueFont => new(FontFamily, 20F, FontStyle.Bold);
+        public static Font TitleFont => new(FontFamily, 18F, FontStyle.Bold);
+        public static Font HeadingFont => new(FontFamily, 13F, FontStyle.Bold);
+        public static Font BodyFont => new(FontFamily, 11F);
+        public static Font SmallFont => new(FontFamily, 10F);
+        public static Font KpiValueFont => new(FontFamily, 24F, FontStyle.Bold);
+        public static Font TouchButtonFont => new(FontFamily, 12F, FontStyle.Bold);
+        public static Font TotalFont => new(FontFamily, 28F, FontStyle.Bold);
 
-        public const int Spacing = 12;
+        public const int Spacing = 16;
+        public const int TouchButtonHeight = 52;
+        public const int TouchInputHeight = 48;
         public const int CardPadding = 12;
-        public const int NavItemHeight = 36;
-        public const int GridRowHeight = 32;
-        public const int GridHeaderHeight = 38;
+        public const int NavItemHeight = 48;
+        public const int GridRowHeight = 40;
+        public const int GridHeaderHeight = 46;
         public const int CornerRadius = 10;
 
         /// <summary>Mix two palette colors; ratio is the share of <paramref name="b"/> (0..1).</summary>
@@ -142,6 +148,20 @@ namespace MMNextPOS.WinForms
         public static void StyleDangerButton(Button button)
         {
             StyleButton(button, "danger", Danger, OnPrimary, Blend(Danger, Text, 0.15), Blend(Danger, Text, 0.3), borderSize: 0, Border);
+        }
+
+        /// <summary>Hold / caution action in the palette Warning color (amber).</summary>
+        public static void StyleWarningButton(Button button)
+        {
+            StyleButton(button, "warning", Warning, Color.Black, Blend(Warning, Color.White, 0.15), Blend(Warning, Color.Black, 0.12), borderSize: 0, Border);
+        }
+
+        /// <summary>Large green pay/checkout action — the primary money button on a sale screen.</summary>
+        public static void StylePayButton(Button button)
+        {
+            StyleButton(button, "pay", Primary, OnPrimary, PrimaryHover, PrimaryDark, borderSize: 0, Border);
+            button.Font = new Font(FontFamily, 14F, FontStyle.Bold);
+            if (button.Height < TouchButtonHeight) button.Height = TouchButtonHeight;
         }
 
         /// <summary>Outlined destructive action (Delete in list toolbars).</summary>

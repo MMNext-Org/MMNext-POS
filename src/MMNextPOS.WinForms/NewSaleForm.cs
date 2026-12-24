@@ -148,8 +148,8 @@ namespace MMNextPOS.WinForms
         private void InitializeComponent()
         {
             this.Text = "New Sale";
-            this.Size = new Size(900, 650);
-            this.MinimumSize = new Size(800, 550);
+            this.Size = new Size(1280, 820);
+            this.MinimumSize = new Size(1024, 680);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.KeyPreview = true;
@@ -164,12 +164,12 @@ namespace MMNextPOS.WinForms
                 RowCount = 7,
                 Padding = new Padding(16, 14, 16, 10)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));   // Header
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 84));   // Header (touch search)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // Grid
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Line buttons (Add/Remove)
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Total
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 118));  // Payment (+ discount/loyalty/split)
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));   // Line buttons (Add/Remove)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));   // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));  // Payment (+ discount/loyalty/split/quick cash)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));   // Buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // Progress bar
 
             // Header panel (Customer + Product search)
@@ -274,8 +274,8 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Add Product",
                 Location = new Point(10, 10),
-                Width = 120,
-                Height = 30
+                Width = 170,
+                Height = 52
             };
             BrandTheme.StyleSecondaryButton(_addLineButton);
             _addLineButton.ToolTip = "Add a product line to the sale";
@@ -284,11 +284,11 @@ namespace MMNextPOS.WinForms
             _removeLineButton = new NativeButton
             {
                 Text = "Remove Line",
-                Location = new Point(140, 10),
-                Width = 120,
-                Height = 30
+                Location = new Point(190, 6),
+                Width = 170,
+                Height = 52
             };
-            BrandTheme.StyleGhostButton(_removeLineButton);
+            BrandTheme.StyleDangerOutlineButton(_removeLineButton);
             _removeLineButton.ToolTip = "Remove the selected product line";
             _removeLineButton.Click += (s, e) => RemoveSelectedLine();
 
@@ -306,7 +306,7 @@ namespace MMNextPOS.WinForms
             _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font(BrandTheme.FontFamily, 20, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.Primary },
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -333,8 +333,8 @@ namespace MMNextPOS.WinForms
             _tenderedEdit = new NativeSpinEdit
             {
                 Location = new Point(85, 8),
-                Width = 120,
-                Height = 30,
+                Width = 170,
+                Height = 52,
                 Properties = { MinValue = 0, MaxValue = 999999, Increment = 0.01m }
             };
             var methodLabel = new NativeLabel
@@ -443,9 +443,9 @@ namespace MMNextPOS.WinForms
             _splitTenderButton = new NativeButton
             {
                 Text = "Split Payment",
-                Location = new Point(535, 54),
-                Width = 130,
-                Height = 34,
+                Location = new Point(535, 48),
+                Width = 170,
+                Height = 52,
                 Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ToolTip = "Pay with several methods (e.g. KBZPay + Cash)"
             };
@@ -455,9 +455,9 @@ namespace MMNextPOS.WinForms
             var clearSplitButton = new NativeButton
             {
                 Text = "✕",
-                Location = new Point(670, 54),
-                Width = 34,
-                Height = 34,
+                Location = new Point(715, 48),
+                Width = 52,
+                Height = 52,
                 ToolTip = "Clear split payment (back to single tender)"
             };
             BrandTheme.StyleGhostButton(clearSplitButton);
@@ -479,6 +479,48 @@ namespace MMNextPOS.WinForms
                 Size = new Size(170, 22)
             };
 
+            // Quick cash keys (commercial POS): one tap sets tendered.
+            var quickCashLabel = new NativeLabel
+            {
+                Text = "Quick Cash:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(10, 112),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(85, 22)
+            };
+            paymentPanel.Controls.Add(quickCashLabel);
+            var quickAmounts = new[] { 1000m, 5000m, 10000m, 20000m, 50000m, 100000m };
+            for (var qi = 0; qi < quickAmounts.Length; qi++)
+            {
+                var amount = quickAmounts[qi];
+                var quickButton = new NativeButton
+                {
+                    Text = amount.ToString("N0"),
+                    Location = new Point(100 + qi * 112, 104),
+                    Width = 104,
+                    Height = 40,
+                    Font = BrandTheme.TouchButtonFont,
+                    ToolTip = "Set tendered amount"
+                };
+                BrandTheme.StyleSecondaryButton(quickButton);
+                quickButton.Click += (s, e) => { _tenderedEdit.Value = amount; UpdateChangeDue(); };
+                paymentPanel.Controls.Add(quickButton);
+            }
+            var exactButton = new NativeButton
+            {
+                Text = "Exact",
+                Location = new Point(772, 104),
+                Width = 104,
+                Height = 40,
+                Font = BrandTheme.TouchButtonFont,
+                ToolTip = "Tender the exact total"
+            };
+            BrandTheme.StylePrimaryButton(exactButton);
+            exactButton.Click += (s, e) => { _tenderedEdit.Value = _currentDraft?.NetAmount ?? 0m; UpdateChangeDue(); };
+            paymentPanel.Controls.Add(exactButton);
+
             paymentPanel.Controls.Add(discountLabel);
             paymentPanel.Controls.Add(_discountPercentEdit);
             paymentPanel.Controls.Add(_loyaltyLabel);
@@ -497,47 +539,49 @@ namespace MMNextPOS.WinForms
 
             _saveButton = new NativeButton
             {
-                Text = "Save Sale",
-                Location = new Point(10, 15),
-                Width = 120,
-                Height = 35
+                Text = "💰 PAY / Save Sale",
+                Location = new Point(10, 10),
+                Width = 240,
+                Height = 56
             };
-            _saveButton.Font = new Font(BrandTheme.FontFamily, 11, FontStyle.Bold);
-            BrandTheme.StylePrimaryButton(_saveButton);
+            BrandTheme.StylePayButton(_saveButton);
             _saveButton.ToolTip = "Save the current sale";
             _saveButton.Click += async (s, e) => await SaveSaleAsync();
 
             _holdButton = new NativeButton
             {
-                Text = "Hold Draft",
-                Location = new Point(140, 15),
-                Width = 100,
-                Height = 35
+                Text = "⏸ Hold Draft",
+                Location = new Point(262, 10),
+                Width = 170,
+                Height = 56
             };
-            BrandTheme.StyleSecondaryButton(_holdButton);
+            _holdButton.Font = BrandTheme.TouchButtonFont;
+            BrandTheme.StyleWarningButton(_holdButton);
             _holdButton.ToolTip = "Hold the current draft for later resumption";
             _holdButton.Click += async (s, e) => await HoldDraftAsync();
 
             _printButton = new NativeButton
             {
-                Text = "Print Receipt",
-                Location = new Point(250, 15),
-                Width = 100,
-                Height = 35,
+                Text = "🖨 Print Receipt",
+                Location = new Point(444, 10),
+                Width = 190,
+                Height = 56,
                 Enabled = false
             };
+            _printButton.Font = BrandTheme.TouchButtonFont;
             BrandTheme.StyleSecondaryButton(_printButton);
             _printButton.ToolTip = "Print a receipt for the current sale";
             _printButton.Click += async (s, e) => await PrintReceiptAsync();
 
             _cancelButton = new NativeButton
             {
-                Text = "Cancel",
-                Location = new Point(360, 15),
-                Width = 100,
-                Height = 35
+                Text = "✕ Cancel / Void",
+                Location = new Point(646, 10),
+                Width = 190,
+                Height = 56
             };
-            BrandTheme.StyleGhostButton(_cancelButton);
+            _cancelButton.Font = BrandTheme.TouchButtonFont;
+            BrandTheme.StyleDangerButton(_cancelButton);
             _cancelButton.ToolTip = "Cancel the current sale and close the form";
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 

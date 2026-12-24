@@ -85,8 +85,8 @@ namespace MMNextPOS.WinForms
         private void InitializeComponent()
         {
             this.Text = "Live Sale";
-            this.Size = new Size(900, 650);
-            this.MinimumSize = new Size(800, 550);
+            this.Size = new Size(1280, 820);
+            this.MinimumSize = new Size(1024, 680);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.KeyPreview = true;
@@ -247,8 +247,8 @@ namespace MMNextPOS.WinForms
             _printButton = new NativeButton
             {
                 Text = "Print Receipt",
-                Width = 120,
-                Height = 35,
+                Width = 200,
+                Height = 56,
                 Enabled = false
             };
             BrandTheme.StylePrimaryButton(_printButton);
@@ -257,8 +257,8 @@ namespace MMNextPOS.WinForms
             var closeButton = new NativeButton
             {
                 Text = "Close",
-                Width = 100,
-                Height = 35
+                Width = 170,
+                Height = 56
             };
             BrandTheme.StyleGhostButton(closeButton);
             closeButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
@@ -284,7 +284,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font(BrandTheme.FontFamily, 20, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.Primary },
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,
