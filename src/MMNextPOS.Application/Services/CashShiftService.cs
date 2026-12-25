@@ -82,8 +82,8 @@ namespace MMNextPOS.Application.Services
             if (!new[] { "CashIn", "CashOut", "Payout", "SafeDrop" }.Contains(type, StringComparer.OrdinalIgnoreCase))
                 errors.Add("Movement type must be CashIn, CashOut, Payout or SafeDrop.");
             if (movement.Amount <= 0) errors.Add("Amount must be positive.");
-            if (!type.Equals("CashIn", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(movement.Reason))
-                errors.Add("A reason is required when cash leaves the drawer.");
+            if (string.IsNullOrWhiteSpace(movement.Reason))
+                errors.Add("A reason is required for every cash movement.");
             return errors;
         }
     }

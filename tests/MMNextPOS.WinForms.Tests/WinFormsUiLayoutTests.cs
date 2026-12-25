@@ -138,6 +138,9 @@ namespace MMNextPOS.WinForms.Tests
             // POS standards screens resolved by MainForm.InitializeListPages()
             services.AddSingleton(Mock.Of<ICashShiftRepository>());
             services.AddSingleton(Mock.Of<ICashMovementRepository>());
+            services.AddSingleton(Mock.Of<ISaleRepository>());
+            services.AddSingleton(Mock.Of<IPaymentRepository>());
+            services.AddSingleton(Mock.Of<IUserRepository>());
             services.AddSingleton<ICashShiftService>(new CashShiftService());
             services.AddSingleton(Mock.Of<IStocktakeRepository>());
             services.AddSingleton(Mock.Of<IStocktakeLineRepository>());

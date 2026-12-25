@@ -61,6 +61,8 @@ namespace MMNextPOS.Application.Tests
             var svc = new CashShiftService();
             Assert.NotEmpty(svc.ValidateMovement(new CashMovement { MovementType = "Payout", Amount = 5000m }));
             Assert.Empty(svc.ValidateMovement(new CashMovement { MovementType = "Payout", Amount = 5000m, Reason = "Supplier" }));
+            Assert.NotEmpty(svc.ValidateMovement(new CashMovement { MovementType = "CashIn", Amount = 5000m }));
+            Assert.Empty(svc.ValidateMovement(new CashMovement { MovementType = "CashIn", Amount = 5000m, Reason = "Float top-up" }));
         }
 
         [Fact]
