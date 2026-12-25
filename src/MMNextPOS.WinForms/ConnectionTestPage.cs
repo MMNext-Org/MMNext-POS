@@ -59,7 +59,7 @@ namespace MMNextPOS.WinForms
                 Text = "Test Connection",
                 Location = new Point(0, 12),
                 Width = 140,
-                Height = 32
+                Height = 48
             };
             _testButton.Click += async (s, e) => await TestConnectionAsync();
 
@@ -68,7 +68,7 @@ namespace MMNextPOS.WinForms
                 Text = "Get Server Info",
                 Location = new Point(150, 12),
                 Width = 140,
-                Height = 32,
+                Height = 48,
                 Enabled = false
             };
             _serverInfoButton.Click += async (s, e) => await LoadServerInfoAsync();

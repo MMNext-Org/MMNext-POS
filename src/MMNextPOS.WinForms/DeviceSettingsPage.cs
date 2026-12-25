@@ -162,7 +162,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Save Scanner Settings",
                 Dock = DockStyle.Fill,
-                Height = 38,
+                Height = 48,
                 Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
             BrandTheme.StylePrimaryButton(saveButton);
@@ -216,7 +216,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Print Test Page",
                 Dock = DockStyle.Fill,
-                Height = 38
+                Height = 48
             };
             BrandTheme.StyleSecondaryButton(testButton);
             testButton.Click += async (s, e) => await PrintTestAsync().ConfigureAwait(true);
@@ -226,7 +226,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Open Cash Drawer",
                 Dock = DockStyle.Fill,
-                Height = 38,
+                Height = 48,
                 Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
             BrandTheme.StylePrimaryButton(drawerButton);

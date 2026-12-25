@@ -66,11 +66,11 @@ namespace MMNextPOS.WinForms
                 Height = 52,
                 BorderStyle = BorderStyle.None
             };
-            _runButton = new NativeButton { Text = "Run Backup", Width = 110, Height = 32, Location = new Point(10, 10), Enabled = !_isNew };
+            _runButton = new NativeButton { Text = "Run Backup", Width = 110, Height = 48, Location = new Point(10, 10), Enabled = !_isNew };
             _runButton.Click += async (s, e) => await RunBackupAsync();
-            _historyButton = new NativeButton { Text = "History", Width = 100, Height = 32, Location = new Point(130, 10), Enabled = !_isNew };
+            _historyButton = new NativeButton { Text = "History", Width = 100, Height = 48, Location = new Point(130, 10), Enabled = !_isNew };
             _historyButton.Click += async (s, e) => await ShowHistoryAsync();
-            _restoreButton = new NativeButton { Text = "Restore", Width = 100, Height = 32, Location = new Point(240, 10), Enabled = !_isNew };
+            _restoreButton = new NativeButton { Text = "Restore", Width = 100, Height = 48, Location = new Point(240, 10), Enabled = !_isNew };
             _restoreButton.Click += async (s, e) => await RestoreAsync();
             toolbar.Controls.Add(_runButton);
             toolbar.Controls.Add(_historyButton);

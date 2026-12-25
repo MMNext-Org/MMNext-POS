@@ -241,7 +241,7 @@ namespace MMNextPOS.WinForms
                 Text = _isNewMode ? "Save" : "Update",
                 Location = new Point(10, 20),
                 Width = 120,
-                Height = 35,
+                Height = 48,
                 Enabled = false
             };
             _saveButton.Click += OnSaveClick;
@@ -251,7 +251,7 @@ namespace MMNextPOS.WinForms
                 Text = "Cancel",
                 Location = new Point(140, 20),
                 Width = 100,
-                Height = 35
+                Height = 48
             };
             _cancelButton.Click += (_, _) => Close();
 

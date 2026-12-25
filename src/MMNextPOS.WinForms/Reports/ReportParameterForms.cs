@@ -63,7 +63,7 @@ namespace MMNextPOS.WinForms.Reports
             {
                 Text = "Generate",
                 Width = 124,
-                Height = 38,
+                Height = 48,
                 Margin = new Padding(8, 0, 0, 0),
                 Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
@@ -83,7 +83,7 @@ namespace MMNextPOS.WinForms.Reports
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
                 Width = 104,
-                Height = 38,
+                Height = 48,
                 Margin = new Padding(8, 0, 0, 0)
             };
             BrandTheme.StyleGhostButton(cancelButton);

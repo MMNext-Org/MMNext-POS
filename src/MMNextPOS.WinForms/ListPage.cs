@@ -47,6 +47,7 @@ namespace MMNextPOS.WinForms
         protected NativeButton _advancedFilterButton = null!;
         protected Panel _advancedFilterPanel = null!;
         protected bool _isAdvancedFilterExpanded = false;
+        private bool _deleteExportAllowed = true;
 
         // Toolbar hosting the standard action buttons (Search/Refresh/New/Edit/Delete/Export/Filters).
         // Derived pages may append module-specific buttons (e.g. Import CSV) via AppendToolbarButton().
@@ -181,7 +182,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Search:",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(62, 30),
+                Size = new Size(72, 48),
                 Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
@@ -239,8 +240,8 @@ namespace MMNextPOS.WinForms
             filterLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             filterLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
             filterLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            filterLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            filterLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            filterLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+            filterLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
 
             // Date From
             filterLayout.Controls.Add(new NativeLabel { Text = "Date From:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold), ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 0);
@@ -282,7 +283,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Clear Filters",
                 Dock = DockStyle.Fill,
-                Height = 32
+                Height = 48
             };
             BrandTheme.StyleGhostButton(clearFiltersButton);
             clearFiltersButton.Click += (s, e) => ClearFilters();
@@ -352,6 +353,26 @@ namespace MMNextPOS.WinForms
             Controls.Add(mainLayout);
         }
 
+        /// <summary>
+        /// Role gate for Delete/Export (e.g. Cashier/Warehouse on
+        /// Products/Customers): hides both buttons and blocks the actions
+        /// even if invoked programmatically.
+        /// </summary>
+        public void SetDeleteExportAllowed(bool allowed)
+        {
+            _deleteExportAllowed = allowed;
+            if (_deleteButton != null)
+            {
+                _deleteButton.Visible = allowed && ShowDeleteButton;
+                _deleteButton.Enabled = allowed && SelectedEntity != null;
+            }
+            if (_exportButton != null)
+            {
+                _exportButton.Visible = allowed;
+                _exportButton.Enabled = allowed;
+            }
+        }
+
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
@@ -370,13 +391,13 @@ namespace MMNextPOS.WinForms
         /// Appends an action button to the right of the standard toolbar buttons.
         /// Returns the created button so callers can wire their own click handler.
         /// </summary>
-        public NativeButton AppendToolbarButton(string text, EventHandler onClick, int width = 100)
+        public NativeButton AppendToolbarButton(string text, EventHandler onClick, int width = 150)
         {
             var button = new NativeButton
             {
                 Text = text,
                 Width = width,
-                Height = 32,
+                Height = 48,
                 Margin = new Padding(4, 2, 4, 2)
             };
             BrandTheme.StyleSecondaryButton(button);
@@ -571,6 +592,7 @@ namespace MMNextPOS.WinForms
 
         protected virtual async Task OnDeleteAsync()
         {
+            if (!_deleteExportAllowed) return;
             var entity = SelectedEntity;
             if (entity != null)
             {
@@ -589,6 +611,7 @@ namespace MMNextPOS.WinForms
 
         protected virtual async Task ExportCsvAsync()
         {
+            if (!_deleteExportAllowed) return;
             if (_grid.Rows.Count == 0)
             {
                 ShowInfo("No data to export.");
@@ -645,7 +668,7 @@ namespace MMNextPOS.WinForms
         {
             var hasRow = SelectedEntity != null;
             if (_editButton != null) _editButton.Enabled = hasRow;
-            if (_deleteButton != null) _deleteButton.Enabled = hasRow;
+            if (_deleteButton != null) _deleteButton.Enabled = hasRow && _deleteExportAllowed;
         }
 
         protected virtual string GetEntityName() => typeof(T).Name;
@@ -657,7 +680,7 @@ namespace MMNextPOS.WinForms
                 as MMNextPOS.Application.Services.ITranslationService;
             if (translator != null && translator.TryGetText("ShowingRecords", out var localized))
             {
-                text = localized;
+                text = localized.Contains("{0}") ? string.Format(localized, count) : localized;
             }
             _statusLabel.Text = text;
         }
@@ -674,7 +697,7 @@ namespace MMNextPOS.WinForms
             {
                 if (_isAdvancedFilterExpanded)
                 {
-                    mainLayout.RowStyles[1] = new RowStyle(SizeType.Absolute, 100);
+                    mainLayout.RowStyles[1] = new RowStyle(SizeType.Absolute, 132);
                     _advancedFilterButton.Text = "▲ Filters";
                 }
                 else

@@ -160,7 +160,7 @@ namespace MMNextPOS.WinForms
             {
                 return (bool)Invoke(new Func<string, string, bool>(ShowConfirm), message, caption);
             }
-            var result = MessageBox.Show(this, message, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            var result = MessageBox.Show(this, Services.FormLocalizer.TranslateMessage(message), Services.FormLocalizer.Translate(caption), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             return result == DialogResult.Yes;
         }
 
@@ -231,14 +231,14 @@ namespace MMNextPOS.WinForms
                 Text = "OK",
                 DialogResult = DialogResult.OK,
                 Width = 80,
-                Height = 35
+                Height = 48
             };
             var cancelButton = new Button
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
                 Width = 80,
-                Height = 35
+                Height = 48
             };
             BrandTheme.StylePrimaryButton(okButton);
             BrandTheme.StyleGhostButton(cancelButton);
@@ -267,7 +267,7 @@ namespace MMNextPOS.WinForms
                 this.Invoke(new Action(() => ShowError(message)));
                 return;
             }
-            MessageBox.Show(this, message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Services.FormLocalizer.TranslateMessage(message), Services.FormLocalizer.Translate("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         protected void ShowInfo(string message)
@@ -277,7 +277,7 @@ namespace MMNextPOS.WinForms
                 this.Invoke(new Action(() => ShowInfo(message)));
                 return;
             }
-            MessageBox.Show(this, message, "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Services.FormLocalizer.TranslateMessage(message), Services.FormLocalizer.Translate("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         /// <summary>

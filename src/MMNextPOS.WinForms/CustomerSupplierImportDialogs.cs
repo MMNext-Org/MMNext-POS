@@ -72,9 +72,9 @@ namespace MMNextPOS.WinForms
 
             // Buttons
             var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
-            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
+            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 48 };
             btnImport.Click += BtnImport_Click;
-            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
+            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 48 };
             btnCancel.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             buttonPanel.Controls.Add(btnImport);
             buttonPanel.Controls.Add(btnCancel);
@@ -261,9 +261,9 @@ namespace MMNextPOS.WinForms
 
             // Buttons
             var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
-            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
+            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 48 };
             btnImport.Click += BtnImport_Click;
-            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
+            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 48 };
             btnCancel.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             buttonPanel.Controls.Add(btnImport);
             buttonPanel.Controls.Add(btnCancel);

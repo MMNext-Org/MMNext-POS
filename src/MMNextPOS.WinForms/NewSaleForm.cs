@@ -585,7 +585,7 @@ namespace MMNextPOS.WinForms
                     Text = amount.ToString("N0"),
                     Location = new Point(100 + qi * 112, 104),
                     Width = 104,
-                    Height = 40,
+                    Height = 48,
                     Font = BrandTheme.TouchButtonFont,
                     ToolTip = "Set tendered amount"
                 };
@@ -598,7 +598,7 @@ namespace MMNextPOS.WinForms
                 Text = "Exact",
                 Location = new Point(772, 104),
                 Width = 104,
-                Height = 40,
+                Height = 48,
                 Font = BrandTheme.TouchButtonFont,
                 ToolTip = "Tender the exact total"
             };
@@ -862,7 +862,7 @@ namespace MMNextPOS.WinForms
             var tab = new NativeButton
             {
                 Text = text,
-                Height = 44,
+                Height = 48,
                 AutoSize = true,
                 MinimumSize = new Size(84, 44),
                 Margin = new Padding(0, 0, 6, 0),

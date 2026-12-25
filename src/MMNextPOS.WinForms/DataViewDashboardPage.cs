@@ -147,7 +147,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Refresh",
                 Location = new Point(770, 10),
-                Size = new Size(90, 32)
+                Size = new Size(90, 48)
             };
             BrandTheme.StylePrimaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadAsync();

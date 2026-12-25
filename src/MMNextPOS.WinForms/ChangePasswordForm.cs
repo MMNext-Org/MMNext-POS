@@ -232,7 +232,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Change Password",
                 Dock = DockStyle.Fill,
-                Height = 44,
+                Height = 48,
                 Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
                 Appearance =
                 {
@@ -249,7 +249,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Cancel",
                 Dock = DockStyle.Fill,
-                Height = 40,
+                Height = 48,
                 Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
                 Appearance =
                 {

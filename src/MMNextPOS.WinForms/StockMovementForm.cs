@@ -241,7 +241,7 @@ namespace MMNextPOS.WinForms
                 Text = "Add Line",
                 Location = new Point(10, 5),
                 Width = 100,
-                Height = 30
+                Height = 48
             };
             _addLineButton.Click += async (s, e) => await AddProductLineAsync();
 
@@ -250,7 +250,7 @@ namespace MMNextPOS.WinForms
                 Text = "Remove Line",
                 Location = new Point(120, 5),
                 Width = 100,
-                Height = 30
+                Height = 48
             };
             _removeLineButton.Click += (s, e) => RemoveSelectedLine();
 
@@ -286,7 +286,7 @@ namespace MMNextPOS.WinForms
                 Text = "Save",
                 Location = new Point(10, 15),
                 Width = 100,
-                Height = 35
+                Height = 48
             };
             _saveButton.Click += async (s, e) => await SaveMovementAsync();
 
@@ -295,7 +295,7 @@ namespace MMNextPOS.WinForms
                 Text = "Cancel",
                 Location = new Point(120, 15),
                 Width = 100,
-                Height = 35
+                Height = 48
             };
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 

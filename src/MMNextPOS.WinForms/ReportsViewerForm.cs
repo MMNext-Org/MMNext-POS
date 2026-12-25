@@ -177,20 +177,20 @@ namespace MMNextPOS.WinForms
             BrandTheme.StyleInput(_reportSelector);
             _reportSelector.SelectedIndexChanged += (s, e) => _ = LoadSelectedReportAsync();
 
-            _refreshButton = new NativeButton { Text = "Refresh", Width = 80, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            _refreshButton = new NativeButton { Text = "Refresh", Width = 80, Height = 48, Margin = new Padding(4, 2, 4, 2) };
             BrandTheme.StyleSecondaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadSelectedReportAsync();
 
-            _printButton = new NativeButton { Text = "Print", Width = 80, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            _printButton = new NativeButton { Text = "Print", Width = 80, Height = 48, Margin = new Padding(4, 2, 4, 2) };
             _printButton.Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold);
             BrandTheme.StylePrimaryButton(_printButton);
             _printButton.Click += (s, e) => PrintReport();
 
-            _exportPdfButton = new NativeButton { Text = "Export PDF", Width = 100, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            _exportPdfButton = new NativeButton { Text = "Export PDF", Width = 100, Height = 48, Margin = new Padding(4, 2, 4, 2) };
             BrandTheme.StyleSecondaryButton(_exportPdfButton);
             _exportPdfButton.Click += async (s, e) => await ExportPdfReportAsync();
 
-            _exportExcelButton = new NativeButton { Text = "Export CSV", Width = 100, Height = 32, Margin = new Padding(4, 2, 4, 2) };
+            _exportExcelButton = new NativeButton { Text = "Export CSV", Width = 100, Height = 48, Margin = new Padding(4, 2, 4, 2) };
             BrandTheme.StyleSecondaryButton(_exportExcelButton);
             _exportExcelButton.Click += async (s, e) => await ExportExcelReportAsync();
 

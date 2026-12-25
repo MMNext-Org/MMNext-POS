@@ -361,7 +361,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Use counted total as Opening Float",
                 Dock = DockStyle.Top,
-                Height = 36,
+                Height = 48,
                 Margin = new Padding(0, 6, 0, 0)
             };
             BrandTheme.StyleGhostButton(useAsFloat);

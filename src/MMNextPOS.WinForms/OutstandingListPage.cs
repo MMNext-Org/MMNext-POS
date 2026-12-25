@@ -68,7 +68,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Refresh",
                 Width = 100,
-                Height = 32,
+                Height = 48,
                 Margin = new Padding(4, 2, 4, 2)
             };
             BrandTheme.StyleSecondaryButton(_refreshButton);
@@ -78,7 +78,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "New Supplier Outstanding",
                 Width = 180,
-                Height = 32,
+                Height = 48,
                 Margin = new Padding(4, 2, 4, 2)
             };
             BrandTheme.StylePrimaryButton(_newSupplierButton);
@@ -88,7 +88,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "New Customer Outstanding",
                 Width = 180,
-                Height = 32,
+                Height = 48,
                 Margin = new Padding(4, 2, 4, 2)
             };
             BrandTheme.StylePrimaryButton(_newCustomerButton);
@@ -98,7 +98,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Edit",
                 Width = 100,
-                Height = 30,
+                Height = 48,
                 Enabled = false
             };
             BrandTheme.StyleSecondaryButton(_editButton);
@@ -108,7 +108,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Delete",
                 Width = 100,
-                Height = 30,
+                Height = 48,
                 Enabled = false
             };
             BrandTheme.StyleDangerOutlineButton(_deleteButton);
@@ -118,7 +118,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "AR Ageing",
                 Width = 100,
-                Height = 32,
+                Height = 48,
                 Margin = new Padding(4, 2, 4, 2)
             };
             BrandTheme.StyleSecondaryButton(_ageingButton);

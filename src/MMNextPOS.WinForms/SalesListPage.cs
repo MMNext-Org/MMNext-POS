@@ -424,13 +424,13 @@ namespace MMNextPOS.WinForms
             _okButton.Text = "Resume";
             _okButton.Location = new Point(10, 10);
             _okButton.Width = 100;
-            _okButton.Height = 30;
+            _okButton.Height = 48;
             _okButton.Click += (s, e) => AcceptSelection();
 
             _cancelButton.Text = "Cancel";
             _cancelButton.Location = new Point(120, 10);
             _cancelButton.Width = 100;
-            _cancelButton.Height = 30;
+            _cancelButton.Height = 48;
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
             buttonPanel.Controls.Add(_okButton);

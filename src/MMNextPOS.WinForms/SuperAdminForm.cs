@@ -94,7 +94,7 @@ namespace MMNextPOS.WinForms
             toolbar.Controls.Add(new NativeLabel { Text = "To:", Location = new Point(185, 16) });
             _logToEdit = new NativeDateEdit { Location = new Point(215, 13), Width = 120, Properties = { CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue } };
             toolbar.Controls.Add(_logToEdit);
-            _logRefreshButton = new NativeButton { Text = "Refresh", Width = 90, Height = 30, Location = new Point(350, 11) };
+            _logRefreshButton = new NativeButton { Text = "Refresh", Width = 90, Height = 48, Location = new Point(350, 11) };
             _logRefreshButton.Click += async (s, e) => await LoadLogsAsync();
             toolbar.Controls.Add(_logRefreshButton);
 
@@ -142,7 +142,7 @@ namespace MMNextPOS.WinForms
             toolbar.Controls.Add(new NativeLabel { Text = "To:", Location = new Point(185, 16) });
             _auditToEdit = new NativeDateEdit { Location = new Point(215, 13), Width = 120, Properties = { CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue } };
             toolbar.Controls.Add(_auditToEdit);
-            _runAuditButton = new NativeButton { Text = "Run Audit", Width = 100, Height = 30, Location = new Point(350, 11) };
+            _runAuditButton = new NativeButton { Text = "Run Audit", Width = 100, Height = 48, Location = new Point(350, 11) };
             _runAuditButton.Click += async (s, e) => await RunSecurityAuditAsync();
             toolbar.Controls.Add(_runAuditButton);
 
@@ -227,11 +227,11 @@ namespace MMNextPOS.WinForms
             _tenantCityEdit = AddField(3, 0, "City:");
 
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, Height = 40 };
-            var provisionButton = new NativeButton { Text = "Provision Tenant", Width = 150, Height = 32 };
+            var provisionButton = new NativeButton { Text = "Provision Tenant", Width = 150, Height = 48 };
             provisionButton.Click += async (s, e) => await ProvisionTenantAsync();
-            var reissueButton = new NativeButton { Text = "Re-issue Activation Code", Width = 200, Height = 32 };
+            var reissueButton = new NativeButton { Text = "Re-issue Activation Code", Width = 200, Height = 48 };
             reissueButton.Click += async (s, e) => await ReissueActivationCodeAsync();
-            var refreshButton = new NativeButton { Text = "Refresh List", Width = 120, Height = 32 };
+            var refreshButton = new NativeButton { Text = "Refresh List", Width = 120, Height = 48 };
             refreshButton.Click += async (s, e) => await LoadTenantsAsync();
             buttons.Controls.AddRange(new Control[] { provisionButton, reissueButton, refreshButton });
             form.Controls.Add(buttons, 0, 4);
@@ -247,7 +247,7 @@ namespace MMNextPOS.WinForms
             };
             form.Controls.Add(_activationCodeEdit, 1, 5);
             form.SetColumnSpan(_activationCodeEdit, 2);
-            var copyButton = new NativeButton { Text = "Copy", Width = 90, Height = 32 };
+            var copyButton = new NativeButton { Text = "Copy", Width = 90, Height = 48 };
             copyButton.Click += (s, e) =>
             {
                 if (!string.IsNullOrWhiteSpace(_activationCodeEdit.Text))
@@ -372,15 +372,15 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            _clearCacheButton = new NativeButton { Text = "Clear Cache", Dock = DockStyle.Fill, Height = 36 };
+            _clearCacheButton = new NativeButton { Text = "Clear Cache", Dock = DockStyle.Fill, Height = 48 };
             _clearCacheButton.Click += async (s, e) => await RunMaintenanceAsync("Clear Cache", _service.ClearCacheAsync);
             layout.Controls.Add(_clearCacheButton, 0, 0);
 
-            _rebuildIndexesButton = new NativeButton { Text = "Rebuild Indexes", Dock = DockStyle.Fill, Height = 36 };
+            _rebuildIndexesButton = new NativeButton { Text = "Rebuild Indexes", Dock = DockStyle.Fill, Height = 48 };
             _rebuildIndexesButton.Click += async (s, e) => await RunMaintenanceAsync("Rebuild Indexes", _service.RebuildIndexesAsync);
             layout.Controls.Add(_rebuildIndexesButton, 0, 1);
 
-            _vacuumButton = new NativeButton { Text = "Vacuum Database", Dock = DockStyle.Fill, Height = 36 };
+            _vacuumButton = new NativeButton { Text = "Vacuum Database", Dock = DockStyle.Fill, Height = 48 };
             _vacuumButton.Click += async (s, e) => await RunMaintenanceAsync("Vacuum Database", _service.VacuumDatabaseAsync);
             layout.Controls.Add(_vacuumButton, 0, 2);
 

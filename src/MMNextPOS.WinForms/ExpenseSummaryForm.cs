@@ -115,7 +115,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Refresh",
                 Dock = DockStyle.Fill,
-                Height = 35,
+                Height = 48,
                 Margin = new Padding(10, 10, 0, 0)
             };
             _refreshButton.Click += async (_, _) => await RefreshSummary();
@@ -144,7 +144,7 @@ namespace MMNextPOS.WinForms
 
             _countLabel = new NativeLabel { Text = "Transactions: 0", Dock = DockStyle.Fill, Padding = new Padding(5, 5, 0, 0), AutoSizeMode = NativeLabelAutoSizeMode.None };
             _avgLabel = new NativeLabel { Text = "Avg/Transaction: 0.00", Dock = DockStyle.Fill, Padding = new Padding(5, 5, 0, 0), AutoSizeMode = NativeLabelAutoSizeMode.None };
-            var exportButton = new NativeButton { Text = "Export to CSV", Dock = DockStyle.Fill, Height = 30 };
+            var exportButton = new NativeButton { Text = "Export to CSV", Dock = DockStyle.Fill, Height = 48 };
             exportButton.Click += OnExportCsv;
 
             gridHeaderLayout.Controls.Add(_countLabel, 0, 0);

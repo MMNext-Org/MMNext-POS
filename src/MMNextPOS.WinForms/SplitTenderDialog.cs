@@ -245,7 +245,7 @@ namespace MMNextPOS.WinForms
                 Text = "Exact",
                 Location = new Point(452, 6),
                 Width = 52,
-                Height = 32,
+                Height = 48,
                 ToolTip = "Fill the remaining balance"
             };
             BrandTheme.StyleGhostButton(exactButton);
@@ -261,7 +261,7 @@ namespace MMNextPOS.WinForms
                 Text = "✕",
                 Location = new Point(508, 6),
                 Width = 32,
-                Height = 32,
+                Height = 48,
                 ToolTip = "Remove this tender"
             };
             BrandTheme.StyleDangerOutlineButton(removeButton);

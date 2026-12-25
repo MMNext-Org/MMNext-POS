@@ -68,23 +68,16 @@ namespace MMNextPOS.WinForms
         // Master data ListPages
         private CategoriesListPage _categoriesListPage = null!;
         private UnitsListPage _unitsListPage = null!;
-        private GroupsListPage _groupsListPage = null!;
-        private CurrenciesListPage _currenciesListPage = null!;
         private TaxesListPage _taxesListPage = null!;
-        private DiscountsListPage _discountsListPage = null!;
         private LocationsListPage _locationsListPage = null!;
         private CompaniesListPage _companiesListPage = null!;
         private UsersListPage _usersListPage = null!;
         private RolesListPage _rolesListPage = null!;
         private ReportMenusListPage _reportMenusListPage = null!;
-        private EmailSettingsListPage _emailSettingsListPage = null!;
         private SuppliersListPage _suppliersListPage = null!;
-        private ThemesListPage _themesListPage = null!;
-        private LanguagesListPage _languagesListPage = null!;
 
         // System administration screens
         private BackupsListPage _backupsListPage = null!;
-        private MigrationsListPage _migrationsListPage = null!;
         private SuperAdminForm _superAdminForm = null!;
         private ConnectionTestPage _connectionTestPage = null!;
 
@@ -113,7 +106,6 @@ namespace MMNextPOS.WinForms
         // Inventory & menu registers
         private SerialNumbersListPage _serialNumbersListPage = null!;
         private SalePriceHistoryListPage _salePriceHistoryListPage = null!;
-        private MenuRolesListPage _menuRolesListPage = null!;
 
         // Starman multi-site
         private RemoteWarehousesListPage _remoteWarehousesListPage = null!;
@@ -591,19 +583,13 @@ namespace MMNextPOS.WinForms
             // Master data
             _categoriesListPage = new CategoriesListPage(_categoryService, _serviceProvider);
             _unitsListPage = new UnitsListPage(_unitService, _serviceProvider);
-            _groupsListPage = new GroupsListPage(_groupService, _serviceProvider);
-            _currenciesListPage = new CurrenciesListPage(_currencyService, _serviceProvider);
             _taxesListPage = new TaxesListPage(_taxService, _serviceProvider);
-            _discountsListPage = new DiscountsListPage(_discountService, _serviceProvider);
             _locationsListPage = new LocationsListPage(_locationService, _serviceProvider);
             _companiesListPage = new CompaniesListPage(_companyService, _serviceProvider);
             _usersListPage = new UsersListPage(_userService, _serviceProvider);
             _rolesListPage = new RolesListPage(_roleService, _serviceProvider);
             _reportMenusListPage = new ReportMenusListPage(_reportMenusService, _serviceProvider);
-            _emailSettingsListPage = new EmailSettingsListPage(_emailSettingService, _serviceProvider);
             _suppliersListPage = new SuppliersListPage(_supplierService, _purchaseService, _serviceProvider);
-            _themesListPage = new ThemesListPage(_themeService, _serviceProvider);
-            _languagesListPage = new LanguagesListPage(_languageService, _serviceProvider);
 
             // Transaction ListPages
             _saleTempsListPage = new SaleTempsListPage(_saleTempService, _serviceProvider);
@@ -629,7 +615,6 @@ namespace MMNextPOS.WinForms
             _printerSettingsListPage = _serviceProvider.GetRequiredService<PrinterSettingsListPage>();
             _serialNumbersListPage = _serviceProvider.GetRequiredService<SerialNumbersListPage>();
             _salePriceHistoryListPage = _serviceProvider.GetRequiredService<SalePriceHistoryListPage>();
-            _menuRolesListPage = _serviceProvider.GetRequiredService<MenuRolesListPage>();
             _remoteWarehousesListPage = _serviceProvider.GetRequiredService<RemoteWarehousesListPage>();
             _starStockTransfersReceivedListPage = _serviceProvider.GetRequiredService<StarStockTransfersReceivedListPage>();
             _starSalePriceTransfersListPage = _serviceProvider.GetRequiredService<StarSalePriceTransfersListPage>();
@@ -648,7 +633,6 @@ namespace MMNextPOS.WinForms
 
             // System administration (resolved from DI; services not needed elsewhere here)
             _backupsListPage = _serviceProvider.GetRequiredService<BackupsListPage>();
-            _migrationsListPage = _serviceProvider.GetRequiredService<MigrationsListPage>();
             _superAdminForm = _serviceProvider.GetRequiredService<SuperAdminForm>();
             _connectionTestPage = _serviceProvider.GetRequiredService<ConnectionTestPage>();
 
@@ -690,6 +674,14 @@ namespace MMNextPOS.WinForms
             var isCashier = roleCodes.Any(rc => string.Equals(rc, "Cashier", StringComparison.OrdinalIgnoreCase));
             var isWarehouse = roleCodes.Any(rc => string.Equals(rc, "Warehouse", StringComparison.OrdinalIgnoreCase));
             var isAdminOrManager = isAdmin || isManager;
+
+            // Cashier/Warehouse can view Products/Customers but must not
+            // delete records or export the full lists.
+            if (!isAdminOrManager && (isCashier || isWarehouse))
+            {
+                _productsListPage.SetDeleteExportAllowed(false);
+                _customersListPage.SetDeleteExportAllowed(false);
+            }
 
             // Sales toolbar actions (New/Hold/Live Sale dialogs)
             if (isAdmin || isManager || isCashier)
@@ -741,7 +733,7 @@ namespace MMNextPOS.WinForms
             {
                 AddNavigationPage("Categories", _categoriesListPage);
                 AddNavigationPage("Units", _unitsListPage);
-                AddNavigationPage("Groups", _groupsListPage);
+                // Groups removed: duplicate of Categories for shop use.
                 AddNavigationPage("Assemblies (BOM)", _assembliesListPage);
                 AddNavigationPage("Serial Numbers", _serialNumbersListPage);
             }
@@ -785,8 +777,7 @@ namespace MMNextPOS.WinForms
                 AddNavigationPage("Payments", _paymentsListPage);
                 AddNavigationPage("Payment Report", _paymentBreakdownPage);
                 AddNavigationPage("Taxes", _taxesListPage);
-                AddNavigationPage("Discounts", _discountsListPage);
-                AddNavigationPage("Currencies", _currenciesListPage);
+                // Discounts/Currencies removed: not wired into checkout / single-currency shop.
             }
 
             // ============ REPORTS ============
@@ -813,14 +804,11 @@ namespace MMNextPOS.WinForms
             {
                 AddNavigationPage("Users", _usersListPage);
                 AddNavigationPage("Roles", _rolesListPage);
-                AddNavigationPage("Menu Permissions", _menuRolesListPage);
-                AddNavigationPage("Themes", _themesListPage);
-                AddNavigationPage("Languages", _languagesListPage);
+                // Menu Permissions/Themes/Languages/Email Settings/Data Migrations removed:
+                // fake, duplicate (Appearance), or unused pages. Code kept, menu entries gone.
                 AddNavigationPage("Printers", _printerSettingsListPage);
                 AddNavigationPage("Devices", _deviceSettingsPage);
-                AddNavigationPage("Email Settings", _emailSettingsListPage);
                 AddNavigationPage("Backups", _backupsListPage);
-                AddNavigationPage("Data Migrations", _migrationsListPage);
                 AddNavigationPage("DB Connection Test", _connectionTestPage);
                 // Platform-operator page: only the default tenant's admin.
                 if (_userSession.CurrentUser?.TenantId == TenantConstants.DefaultTenantId)
@@ -924,7 +912,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Change Password",
                 Dock = DockStyle.Fill,
-                Height = 44,
+                Height = 48,
                 Margin = new Padding(0, 6, 0, 6)
             };
             BrandTheme.StylePrimaryButton(changePasswordButton);
@@ -938,7 +926,7 @@ namespace MMNextPOS.WinForms
                     ? "Language: မြန်မာ"
                     : "Language: English",
                 Dock = DockStyle.Fill,
-                Height = 44,
+                Height = 48,
                 ToolTip = "Switch UI language",
                 Margin = new Padding(0, 6, 0, 6)
             };
@@ -950,7 +938,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Logout",
                 Dock = DockStyle.Fill,
-                Height = 44,
+                Height = 48,
                 Margin = new Padding(0, 6, 0, 6)
             };
             BrandTheme.StyleDangerButton(logoutButton);
@@ -1118,19 +1106,13 @@ namespace MMNextPOS.WinForms
                 // Dispose master data list pages
                 _categoriesListPage.Dispose();
                 _unitsListPage.Dispose();
-                _groupsListPage.Dispose();
-                _currenciesListPage.Dispose();
                 _taxesListPage.Dispose();
-                _discountsListPage.Dispose();
                 _locationsListPage.Dispose();
                 _companiesListPage.Dispose();
                 _usersListPage.Dispose();
                 _rolesListPage.Dispose();
                 _reportMenusListPage.Dispose();
-                _emailSettingsListPage.Dispose();
                 _suppliersListPage.Dispose();
-                _themesListPage.Dispose();
-                _languagesListPage.Dispose();
 
                 // Dispose transaction list pages
                 _saleTempsListPage.Dispose();
@@ -1153,7 +1135,6 @@ namespace MMNextPOS.WinForms
                 _printerSettingsListPage?.Dispose();
                 _serialNumbersListPage?.Dispose();
                 _salePriceHistoryListPage?.Dispose();
-                _menuRolesListPage?.Dispose();
                 _remoteWarehousesListPage?.Dispose();
                 _starStockTransfersReceivedListPage?.Dispose();
                 _starSalePriceTransfersListPage?.Dispose();
@@ -1166,7 +1147,6 @@ namespace MMNextPOS.WinForms
 
                 // Dispose system administration screens
                 _backupsListPage?.Dispose();
-                _migrationsListPage?.Dispose();
                 _superAdminForm?.Dispose();
                 _connectionTestPage?.Dispose();
 
@@ -1182,16 +1162,12 @@ namespace MMNextPOS.WinForms
                 _outstandingListPage = null!;
                 _categoriesListPage = null!;
                 _unitsListPage = null!;
-                _groupsListPage = null!;
-                _currenciesListPage = null!;
                 _taxesListPage = null!;
-                _discountsListPage = null!;
                 _locationsListPage = null!;
                 _companiesListPage = null!;
                 _usersListPage = null!;
                 _rolesListPage = null!;
                 _reportMenusListPage = null!;
-                _emailSettingsListPage = null!;
                 _suppliersListPage = null!;
                 _saleTempsListPage = null!;
                 _salesReturnsListPage = null!;
@@ -1206,7 +1182,6 @@ namespace MMNextPOS.WinForms
                 _paymentsListPage = null!;
                 _reportsViewerForm = null!;
                 _backupsListPage = null!;
-                _migrationsListPage = null!;
                 _superAdminForm = null!;
                 _connectionTestPage = null!;
                 _navigationList = null!;
@@ -1219,7 +1194,6 @@ namespace MMNextPOS.WinForms
                 _printerSettingsListPage = null!;
                 _serialNumbersListPage = null!;
                 _salePriceHistoryListPage = null!;
-                _menuRolesListPage = null!;
                 _remoteWarehousesListPage = null!;
                 _starStockTransfersReceivedListPage = null!;
                 _starSalePriceTransfersListPage = null!;
