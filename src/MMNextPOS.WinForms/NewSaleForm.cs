@@ -420,7 +420,7 @@ namespace MMNextPOS.WinForms
                 Location = new Point(85, 8),
                 Width = 170,
                 Height = 52,
-                Properties = { MinValue = 0, MaxValue = 999999, Increment = 0.01m }
+                Properties = { MinValue = 0, MaxValue = 99999999, Increment = 0.01m }
             };
             var methodLabel = new NativeLabel
             {
@@ -603,7 +603,7 @@ namespace MMNextPOS.WinForms
                 ToolTip = "Tender the exact total"
             };
             BrandTheme.StylePrimaryButton(exactButton);
-            exactButton.Click += (s, e) => { _tenderedEdit.Value = _currentDraft?.NetAmount ?? 0m; UpdateChangeDue(); };
+            exactButton.Click += (s, e) => { _tenderedEdit.Value = Math.Min(NetDueAmount(), _tenderedEdit.Properties.MaxValue); UpdateChangeDue(); };
             paymentPanel.Controls.Add(exactButton);
 
             paymentPanel.Controls.Add(discountLabel);
@@ -1092,7 +1092,7 @@ namespace MMNextPOS.WinForms
             else if (fieldName == "UnitPrice")
             {
                 if (line.UnitPrice < 0) line.UnitPrice = 0;
-                if (line.UnitPrice > 999999) line.UnitPrice = 999999;
+                if (line.UnitPrice > 99999999) line.UnitPrice = 99999999;
                 // LineTotal is computed from Quantity * UnitPrice; just refresh row + total.
                 _detailsGrid.InvalidateRow(e.RowIndex);
                 UpdateTotal();

@@ -399,6 +399,31 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        private bool _loadInFlight;
+
+        private async Task LoadGuardedAsync()
+        {
+            if (_loadInFlight) return;
+            _loadInFlight = true;
+            try { await LoadAsync(); }
+            finally { _loadInFlight = false; }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _ = LoadGuardedAsync();
+        }
+
+        // Embedded pages (TopLevel = false) never fire OnShown, so the list
+        // stayed empty until Refresh was pressed. Load whenever navigation
+        // makes the page visible.
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (Visible) _ = LoadGuardedAsync();
+        }
+
         private async Task OpenAgeingReportAsync()
         {
             await RunAsync(async ct =>

@@ -37,14 +37,16 @@ namespace MMNextPOS.WinForms
             _okButton = new Button
             {
                 Text = "✓ Save",
-                DialogResult = DialogResult.OK,
+                // No preset DialogResult: a preset OK closed the modal on
+                // click, before async-save forms (stock entry/issue/
+                // adjustment/movement) had finished saving.
                 Width = 170,
                 Height = 52,
                 Margin = new Padding(8, 2, 2, 2),
                 Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_okButton);
-            _okButton.Click += (s, e) => { if (ValidateForm()) DialogResult = DialogResult.OK; };
+            _okButton.Click += (s, e) => { if (ValidateForm() && CloseOnSaveClick) DialogResult = DialogResult.OK; };
 
             _cancelButton = new Button
             {
@@ -133,6 +135,15 @@ namespace MMNextPOS.WinForms
                 _errorProvider.SetError(control, string.Empty);
             _controlsWithErrors.Clear();
         }
+
+        /// <summary>
+        /// True (default): clicking Save closes with DialogResult.OK once
+        /// validation passes and the caller persists the entity. Forms that
+        /// save asynchronously themselves override this to false and set
+        /// DialogResult.OK only after the save succeeds, so a failed save
+        /// keeps the form open with the user's input intact.
+        /// </summary>
+        protected virtual bool CloseOnSaveClick => true;
 
         /// <summary>
         /// Validates the form. Override in derived classes.

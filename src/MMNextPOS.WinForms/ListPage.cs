@@ -121,7 +121,7 @@ namespace MMNextPOS.WinForms
             };
             BrandTheme.StylePrimaryButton(_newButton);
             _newButton.Margin = new Padding(4, 2, 4, 2);
-            _newButton.Click += async (s, e) => await OnNewAsync();
+            _newButton.Click += async (s, e) => await RunNewEditAsync(OnNewAsync);
 
             _editButton = new NativeButton
             {
@@ -132,7 +132,7 @@ namespace MMNextPOS.WinForms
             };
             BrandTheme.StyleSecondaryButton(_editButton);
             _editButton.Margin = new Padding(4, 2, 4, 2);
-            _editButton.Click += async (s, e) => await OnEditAsync();
+            _editButton.Click += async (s, e) => await RunNewEditAsync(OnEditAsync);
 
             _deleteButton = new NativeButton
             {
@@ -189,6 +189,11 @@ namespace MMNextPOS.WinForms
             });
             toolbarFlow.Controls.Add(_searchBox);
             toolbarFlow.Controls.Add(_refreshButton);
+            // Pages whose New/Edit/Delete are not real operations (e.g. Sales,
+            // where New Sale / Void Sale are the real actions) hide them.
+            _newButton.Visible = ShowNewButton;
+            _editButton.Visible = ShowEditButton;
+            _deleteButton.Visible = ShowDeleteButton;
             toolbarFlow.Controls.Add(_newButton);
             toolbarFlow.Controls.Add(_editButton);
             toolbarFlow.Controls.Add(_deleteButton);
@@ -291,7 +296,7 @@ namespace MMNextPOS.WinForms
             _grid.SelectionChanged += OnSelectionChanged;
             _grid.CellDoubleClick += async (s, e) =>
             {
-                if (e.RowIndex >= 0) await OnEditAsync();
+                if (e.RowIndex >= 0 && ShowEditButton) await RunNewEditAsync(OnEditAsync);
             };
 
             // Empty state overlay, shown when a load returns no rows.
@@ -461,10 +466,35 @@ namespace MMNextPOS.WinForms
             return filtered.ToList();
         }
 
+        // String properties searched by the generic filter, cached per entity
+        // type. Credential-like fields are excluded so search cannot be used
+        // to probe password hashes / tokens that the grid never shows.
+        private static readonly PropertyInfo[] SearchableProperties = typeof(T)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.PropertyType == typeof(string) && p.CanRead
+                && p.GetIndexParameters().Length == 0
+                && !p.Name.Contains("Password", StringComparison.OrdinalIgnoreCase)
+                && !p.Name.Contains("Hash", StringComparison.OrdinalIgnoreCase)
+                && !p.Name.Contains("Token", StringComparison.OrdinalIgnoreCase)
+                && !p.Name.Contains("Secret", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
         protected virtual IQueryable<T> ApplySearchFilter(IQueryable<T> query, string searchText)
         {
-            // Override in derived class for entity-specific search
-            return query;
+            // Generic search so the search box works on every list page, not
+            // only the pages that override this (previously just Products):
+            // case-insensitive substring match on Id and every string field
+            // (name, code, invoice no, status, notes, ...). Pages may still
+            // override for entity-specific search.
+            if (string.IsNullOrWhiteSpace(searchText)) return query;
+            var keyword = searchText.Trim();
+            // Items are already materialized by GetItemsAsync; filter in
+            // memory so reflection over the entity's string fields works.
+            return query.AsEnumerable().Where(item =>
+                item.Id.ToString().Contains(keyword)
+                || SearchableProperties.Any(p =>
+                    p.GetValue(item) is string value
+                    && value.Contains(keyword, StringComparison.OrdinalIgnoreCase))).AsQueryable();
         }
 
         protected virtual IQueryable<T> ApplyDateFromFilter(IQueryable<T> query, DateTime dateFrom)
@@ -488,6 +518,38 @@ namespace MMNextPOS.WinForms
         protected virtual async Task FilterAsync()
         {
             await LoadAsync();
+        }
+
+        /// <summary>Set false on pages where New is not a real operation.</summary>
+        protected virtual bool ShowNewButton => true;
+
+        /// <summary>Set false on pages where Edit is not a real operation.</summary>
+        protected virtual bool ShowEditButton => true;
+
+        /// <summary>Set false on pages where Delete is not a real operation.</summary>
+        protected virtual bool ShowDeleteButton => true;
+
+        /// <summary>
+        /// Runs a New/Edit action with the standard error handling. A save
+        /// failure used to escape the async-void click handler as an
+        /// unhandled exception on most list pages; now RunAsync shows the
+        /// error and the list reloads, discarding any in-memory edits the
+        /// failed save had already applied to the grid's entity.
+        /// </summary>
+        private async Task RunNewEditAsync(Func<Task> action)
+        {
+            await RunAsync(async ct =>
+            {
+                try
+                {
+                    await action();
+                }
+                catch
+                {
+                    await LoadAsync();
+                    throw;
+                }
+            });
         }
 
         protected virtual Task OnNewAsync()

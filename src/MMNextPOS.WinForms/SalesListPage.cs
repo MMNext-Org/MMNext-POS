@@ -35,6 +35,12 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Sales";
 
+        // Base New/Edit/Delete were no-ops here; the real actions are the
+        // New Sale / Hold Sale / Void Sale / Print Receipt toolbar buttons.
+        protected override bool ShowNewButton => false;
+        protected override bool ShowEditButton => false;
+        protected override bool ShowDeleteButton => false;
+
         protected override void InitializeComponent()
         {
             base.InitializeComponent();

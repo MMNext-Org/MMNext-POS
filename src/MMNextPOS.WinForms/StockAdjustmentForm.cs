@@ -13,6 +13,9 @@ namespace MMNextPOS.WinForms
 {
     public partial class StockAdjustmentForm : EditFormBase
     {
+        // Async save sets DialogResult.OK itself on success (see EditFormBase).
+        protected override bool CloseOnSaveClick => false;
+
         private readonly IInventoryService _inventoryService;
         private readonly IProductService _productService;
         private readonly ILocationService _locationService;

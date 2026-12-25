@@ -22,6 +22,9 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Sale Price History";
 
+        // Audit register: history rows must not be deletable from the UI.
+        protected override bool ShowDeleteButton => false;
+
         protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
@@ -54,9 +57,12 @@ namespace MMNextPOS.WinForms
             return Task.CompletedTask;
         }
 
-        protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)
+        protected override Task DeleteAsync(int id, CancellationToken cancellationToken)
         {
-            await _service.DeleteAsync(id, cancellationToken);
+            // Unreachable (Delete button hidden); keep the register intact
+            // even if a future caller wires delete up again.
+            ShowInfo("Price history is an audit register and cannot be deleted.");
+            return Task.CompletedTask;
         }
     }
 }

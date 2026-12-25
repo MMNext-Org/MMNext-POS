@@ -1,12 +1,19 @@
 using System;
 using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
 {
     public partial class PurchaseEditForm : EditFormBase
     {
+        private readonly ISupplierService? _supplierService;
+        private readonly ILocationService? _locationService;
+
         private Purchase _purchase = null!;
         private bool _isNew = true;
 
@@ -22,15 +29,53 @@ namespace MMNextPOS.WinForms
         private NativeLookUpEdit _locationLookup = null!;
         private NativeMemoEdit _notesEdit = null!;
 
-        public PurchaseEditForm() : this(new Purchase()) { }
+        // Single public constructor (multiple service constructors are
+        // ambiguous for DI ValidateOnBuild). Resolved from DI by
+        // PurchasesListPage; services populate the
+        // Supplier / Location lookups (previously left empty, so the
+        // required Supplier could never be selected).
+        public PurchaseEditForm(ISupplierService supplierService, ILocationService locationService)
+            : this(new Purchase(), supplierService, locationService) { }
 
-        public PurchaseEditForm(Purchase purchase)
+        private PurchaseEditForm(
+            Purchase purchase,
+            ISupplierService? supplierService,
+            ILocationService? locationService)
         {
             _purchase = purchase ?? new Purchase();
+            _supplierService = supplierService;
+            _locationService = locationService;
             _isNew = _purchase.Id == 0;
 
             InitializeComponent();
             LoadEntityData(_purchase);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _ = RunAsync(PopulateLookupsAsync);
+        }
+
+        private async Task PopulateLookupsAsync(CancellationToken cancellationToken)
+        {
+            if (_supplierService != null)
+            {
+                var selected = _supplierLookup.EditValue;
+                var suppliers = await _supplierService.GetAllAsync(cancellationToken);
+                _supplierLookup.Properties.DataSource = suppliers.OrderBy(s => s.Name).ToList();
+                if (selected != null) _supplierLookup.EditValue = selected;
+            }
+
+            if (_locationService != null)
+            {
+                var selected = _locationLookup.EditValue;
+                var locations = await _locationService.GetAllAsync(cancellationToken);
+                _locationLookup.Properties.DataSource = locations.OrderBy(l => l.Name).ToList();
+                if (selected != null) _locationLookup.EditValue = selected;
+            }
+
+            ValidateForm();
         }
 
         private void InitializeComponent()
@@ -78,6 +123,7 @@ namespace MMNextPOS.WinForms
                     SearchMode = NativeSearchMode.AutoFilter
                 }
             };
+            _supplierLookup.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_supplierLookup, 1, 1);
 
             // Purchase Date
@@ -92,6 +138,7 @@ namespace MMNextPOS.WinForms
                     CalendarView = NativeCalendarView.Classic
                 }
             };
+            _purchaseDateEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_purchaseDateEdit, 1, 2);
 
             // Total Amount
@@ -174,7 +221,7 @@ namespace MMNextPOS.WinForms
 
             // Notes
             mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 10);
-            var _notesEdit = new NativeMemoEdit
+            _notesEdit = new NativeMemoEdit
             {
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, MaxLength = 500 }
@@ -195,10 +242,10 @@ namespace MMNextPOS.WinForms
             if (string.IsNullOrWhiteSpace(_invoiceNoEdit.Text))
                 isValid = false;
 
-            if (_supplierLookup.EditValue == null)
+            if (_supplierLookup?.EditValue == null)
                 isValid = false;
 
-            if (_purchaseDateEdit.EditValue == null)
+            if (_purchaseDateEdit?.EditValue == null)
                 isValid = false;
 
             _okButton.Enabled = isValid;
@@ -208,6 +255,7 @@ namespace MMNextPOS.WinForms
         public override void LoadEntityData(object entity)
         {
             var purchase = (Purchase)entity;
+            _purchase = purchase;
             _invoiceNoEdit.Text = purchase.InvoiceNo;
 
             if (purchase.SupplierId > 0)
@@ -241,7 +289,7 @@ namespace MMNextPOS.WinForms
             purchase.NetAmount = _netAmountEdit.Value;
             purchase.PaidAmount = _paidAmountEdit.Value;
             purchase.Status = _statusCombo.Text;
-            purchase.LocationId = _locationLookup.EditValue == null ? null : (int?)_locationLookup.EditValue;
+            purchase.LocationId = _locationLookup.EditValue == null ? null : Convert.ToInt32(_locationLookup.EditValue);
             purchase.Notes = string.IsNullOrWhiteSpace(_notesEdit.Text) ? null : _notesEdit.Text.Trim();
         }
 

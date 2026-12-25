@@ -696,7 +696,9 @@ namespace MMNextPOS.WinForms
             {
                 _salesListPage.AppendToolbarButton("New Sale", (s, e) => OpenNewSaleDialog());
                 _salesListPage.AppendToolbarButton("Hold Sale", (s, e) => OpenHoldSaleDialog());
-                _salesListPage.AppendToolbarButton("Live Sale", (s, e) => OpenLiveSaleDialog());
+                // Live Sale removed from the toolbar: LiveSaleForm does not
+                // complete a sale; New Sale is the working checkout. The form
+                // code stays for now, only the entry point is gone.
             }
 
             // Starman multi-site workflow buttons
@@ -792,12 +794,10 @@ namespace MMNextPOS.WinForms
             if (isAdminOrManager)
             {
                 AddNavigationPage("Reports", _reportsViewerForm);
-                AddNavigationPage("Data View", _dataViewDashboardPage);
-            }
-            if (isAdmin)
-            {
-                AddNavigationPage("Dashboard Widgets", _dashboardWidgetsListPage);
-                AddNavigationPage("Report Menus", _reportMenusListPage);
+                // Data View / Dashboard Widgets / Report Menus removed from
+                // the menu: duplicate/placeholder pages next to Dashboard,
+                // Financial View and Reports. Page code is kept, only the
+                // navigation entries are gone.
             }
 
             // ============ SETTINGS ============

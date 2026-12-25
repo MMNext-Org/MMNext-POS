@@ -432,10 +432,29 @@ namespace MMNextPOS.WinForms
             NativeGridHelper.BindAutoColumns(grid, data, "Total", "Value", "Price");
         }
 
+        private bool _loadInFlight;
+
+        private async Task LoadGuardedAsync()
+        {
+            if (_loadInFlight) return;
+            _loadInFlight = true;
+            try { await LoadAsync(); }
+            finally { _loadInFlight = false; }
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            _ = LoadAsync();
+            _ = LoadGuardedAsync();
+        }
+
+        // Embedded pages (TopLevel = false) never fire OnShown, so the
+        // dashboard stayed blank until Refresh was pressed. Load whenever
+        // navigation makes the page visible (also refreshes stale figures).
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (Visible) _ = LoadGuardedAsync();
         }
     }
 }
