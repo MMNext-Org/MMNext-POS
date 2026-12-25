@@ -604,6 +604,20 @@ namespace MMNextPOS.Application.Services
             return await _saleDetailRepo.GetBySaleIdAsync(saleId, cancellationToken);
         }
 
+        public async Task<IReadOnlyDictionary<int, int>> GetSaleItemCountsAsync(
+            IReadOnlyCollection<int> saleIds, CancellationToken cancellationToken = default)
+        {
+            if (saleIds == null || saleIds.Count == 0)
+                return new Dictionary<int, int>();
+
+            var wanted = new HashSet<int>(saleIds);
+            var details = await _saleDetailRepo.GetAllAsync(cancellationToken);
+            return details
+                .Where(d => wanted.Contains(d.SaleId))
+                .GroupBy(d => d.SaleId)
+                .ToDictionary(g => g.Key, g => g.Sum(d => d.Quantity));
+        }
+
         /// <summary>
         /// Combines repeated lines for the same product at the same unit
         /// price into one line; quantities, discounts, and taxes are summed.

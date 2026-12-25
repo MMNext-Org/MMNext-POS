@@ -1298,6 +1298,9 @@ namespace MMNextPOS.WinForms
                     DiscountAmount = DiscountAmount(),
                     TerminalId = PosUiGuard.TerminalId(_serviceProvider),
                     CashShiftId = cashShiftId,
+                    // Stamp the cashier so the sales list can show/filter by
+                    // cashier and cashiers see only their own sales.
+                    CreatedBy = _userSession?.CurrentUser?.Id,
                     LocationId = _userSession?.CurrentUser?.LocationId
                 };
 

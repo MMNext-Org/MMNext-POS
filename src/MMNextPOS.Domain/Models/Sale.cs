@@ -19,6 +19,18 @@ namespace MMNextPOS.Domain.Models
         [NotMapped]
         public string? CustomerName { get; set; }
 
+        /// <summary>Customer phone for display/search on the sales list. Not mapped.</summary>
+        [NotMapped]
+        public string? CustomerPhone { get; set; }
+
+        /// <summary>Cashier (CreatedBy user) display name for the sales list. Not mapped.</summary>
+        [NotMapped]
+        public string? CashierName { get; set; }
+
+        /// <summary>Total item quantity across all lines, for the sales list. Not mapped.</summary>
+        [NotMapped]
+        public int ItemCount { get; set; }
+
         public DateTime SaleDate { get; set; } = DateTime.UtcNow;
 
         /// <summary>

@@ -43,16 +43,23 @@ namespace MMNextPOS.WinForms.Tests
             thread.Join();
         }
 
-        private static IServiceProvider CreateServiceProvider()
+        private static IServiceProvider CreateServiceProvider(IUserSession? session = null)
         {
             var services = new ServiceCollection();
 
             // Core session / navigation
-            var userSessionMock = new Mock<IUserSession>();
-            userSessionMock.SetupGet(s => s.IsAuthenticated).Returns(true);
-            userSessionMock.SetupGet(s => s.CurrentUser).Returns(new User { Username = "admin", FullName = "Admin User" });
-            userSessionMock.SetupGet(s => s.Roles).Returns(new List<Role> { new Role { Name = "Admin" } });
-            services.AddSingleton(userSessionMock.Object);
+            if (session != null)
+            {
+                services.AddSingleton(session);
+            }
+            else
+            {
+                var userSessionMock = new Mock<IUserSession>();
+                userSessionMock.SetupGet(s => s.IsAuthenticated).Returns(true);
+                userSessionMock.SetupGet(s => s.CurrentUser).Returns(new User { Username = "admin", FullName = "Admin User" });
+                userSessionMock.SetupGet(s => s.Roles).Returns(new List<Role> { new Role { Name = "Admin" } });
+                services.AddSingleton(userSessionMock.Object);
+            }
             services.AddSingleton(Mock.Of<IMainNavigationService>());
 
             // Application services (mocked)
@@ -358,6 +365,57 @@ namespace MMNextPOS.WinForms.Tests
                     // With status == "All" (the default), no status filtering is applied → all rows returned.
                     Assert.Equal(3, result.Count());
                     Assert.All(result, s => Assert.Contains(s.Status, new[] { "Completed", "Voided", "Draft" }));
+                }
+                finally
+                {
+                    form.Dispose();
+                }
+            });
+        }
+
+        [Fact]
+        public void SalesListPage_CashierSeesOnlyOwnSales()
+        {
+            RunSta(() =>
+            {
+                var sessionMock = new Mock<IUserSession>();
+                sessionMock.SetupGet(s => s.IsAuthenticated).Returns(true);
+                sessionMock.SetupGet(s => s.CurrentUser)
+                    .Returns(new User { Id = 7, Username = "cashier1", FullName = "Cashier One" });
+                sessionMock.SetupGet(s => s.Roles)
+                    .Returns(new List<Role> { new Role { Code = "Cashier", Name = "Cashier" } });
+                var sp = CreateServiceProvider(sessionMock.Object);
+                var salesService = sp.GetRequiredService<ISalesService>();
+                var saleTempService = sp.GetRequiredService<ISaleTempService>();
+
+                var allSales = new List<Sale>
+                {
+                    new Sale { Id = 1, Status = "Completed", CreatedBy = 7 },
+                    new Sale { Id = 2, Status = "Completed", CreatedBy = 8 },
+                    new Sale { Id = 3, Status = "Completed", CreatedBy = null },
+                };
+                Mock.Get(salesService)
+                    .Setup(s => s.GetAllAsync(
+                        It.IsAny<DateTime?>(),
+                        It.IsAny<DateTime?>(),
+                        It.IsAny<int?>(),
+                        It.IsAny<string?>(),
+                        It.IsAny<int?>(),
+                        It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(allSales);
+
+                var form = new SalesListPage(salesService, saleTempService, sp);
+                try
+                {
+                    var method = form.GetType().GetMethod("GetItemsAsync",
+                        BindingFlags.NonPublic | BindingFlags.Instance,
+                        null, new[] { typeof(CancellationToken) }, null);
+                    Assert.NotNull(method);
+                    var task = (Task<IEnumerable<Sale>>)method!.Invoke(form, new object[] { CancellationToken.None })!;
+                    var result = task.GetAwaiter().GetResult().ToList();
+
+                    Assert.Single(result);
+                    Assert.Equal(1, result[0].Id);
                 }
                 finally
                 {

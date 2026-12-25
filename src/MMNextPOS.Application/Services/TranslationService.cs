@@ -115,6 +115,33 @@ namespace MMNextPOS.Application.Services
             AddTranslation("Get Server Info", "Get Server Info", "ဆာဗာအချက်အလက်ရယူမည်");
             AddTranslation("AR Ageing", "AR Ageing", "ရရန်ကျန်ငွေ Ageing");
 
+            // Sales list (commercial POS sales page)
+            AddTranslation("Today", "Today", "ဒီနေ့");
+            AddTranslation("This Week", "This Week", "ဒီအပတ်");
+            AddTranslation("This Month", "This Month", "ဒီလ");
+            AddTranslation("Custom", "Custom", "ရက်ရွေးမည်");
+            AddTranslation("Cashier", "Cashier", "ငွေကိုင်");
+            AddTranslation("Payment Method", "Payment Method", "ပေးချေမှုနည်း");
+            AddTranslation("Invoice No", "Invoice No", "ပြေစာနံပါတ်");
+            AddTranslation("Items", "Items", "ပစ္စည်းအရေအတွက်");
+            AddTranslation("Subtotal", "Subtotal", "ပေါင်းလဒ်");
+            AddTranslation("Total Sales", "Total Sales", "စုစုပေါင်းအရောင်း");
+            AddTranslation("Invoices", "Invoices", "ပြေစာအရေအတွက်");
+            AddTranslation("Average Bill", "Average Bill", "ပျမ်းမျှ ပြေစာ");
+            AddTranslation("Total Discount", "Total Discount", "စုစုပေါင်း လျှော့စျေး");
+            AddTranslation("Return", "Return", "ပြန်အမ်းမည်");
+            AddTranslation("Resume Draft", "Resume Draft", "မူကြမ်းဆက်လုပ်မည်");
+            AddTranslation("View Details", "View Details", "အသေးစိတ်ကြည့်မည်");
+            AddTranslation("Sale Details", "Sale Details", "အရောင်းအသေးစိတ်");
+            AddTranslation("Walk-in", "Walk-in", "လမ်းလျှောက်ဖောက်သည်");
+            AddTranslation("Completed", "Completed", "ပြီးစီးသည်");
+            AddTranslation("Voided", "Voided", "ဖျက်သိမ်းပြီး");
+            AddTranslation("Returned", "Returned", "ပြန်အမ်းပြီး");
+            AddTranslation("PartiallyReturned", "Partially Returned", "တစ်စိတ်တစ်ပိုင်း ပြန်အမ်းပြီး");
+            AddTranslation("Refund Method", "Refund Method", "ပြန်အမ်းနည်းလမ်း");
+            AddTranslation("Process Return", "Process Return", "ပြန်အမ်းဆောင်ရွက်မည်");
+            AddTranslation("Return Qty", "Return Qty", "ပြန်အမ်းအရေအတွက်");
+
             // Field labels
             AddTranslation("Name", "Name", "အမည်");
             AddTranslation("Code", "Code", "ကုဒ်");

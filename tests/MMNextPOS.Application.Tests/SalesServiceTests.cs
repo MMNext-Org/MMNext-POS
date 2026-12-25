@@ -1490,5 +1490,35 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal(110m, aggregated.Sum(d => d.Quantity * d.UnitPrice));
         }
 
+        [Fact]
+        public async Task GetSaleItemCountsAsync_SumsQuantitiesPerSale()
+        {
+            _saleDetailRepoMock.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<SaleDetail>
+                {
+                    new SaleDetail { SaleId = 1, ProductId = 1, Quantity = 2 },
+                    new SaleDetail { SaleId = 1, ProductId = 2, Quantity = 3 },
+                    new SaleDetail { SaleId = 2, ProductId = 1, Quantity = 1 },
+                    new SaleDetail { SaleId = 3, ProductId = 1, Quantity = 9 }
+                });
+            var service = CreateService();
+
+            var counts = await service.GetSaleItemCountsAsync(new List<int> { 1, 2 });
+
+            Assert.Equal(5, counts[1]);
+            Assert.Equal(1, counts[2]);
+            Assert.False(counts.ContainsKey(3));
+        }
+
+        [Fact]
+        public async Task GetSaleItemCountsAsync_EmptyIds_ReturnsEmpty()
+        {
+            var service = CreateService();
+
+            var counts = await service.GetSaleItemCountsAsync(new List<int>());
+
+            Assert.Empty(counts);
+        }
+
     }
 }

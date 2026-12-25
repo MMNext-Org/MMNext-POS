@@ -683,15 +683,10 @@ namespace MMNextPOS.WinForms
                 _customersListPage.SetDeleteExportAllowed(false);
             }
 
-            // Sales toolbar actions (New/Hold/Live Sale dialogs)
-            if (isAdmin || isManager || isCashier)
-            {
-                _salesListPage.AppendToolbarButton("New Sale", (s, e) => OpenNewSaleDialog());
-                _salesListPage.AppendToolbarButton("Hold Sale", (s, e) => OpenHoldSaleDialog());
-                // Live Sale removed from the toolbar: LiveSaleForm does not
-                // complete a sale; New Sale is the working checkout. The form
-                // code stays for now, only the entry point is gone.
-            }
+            // Sales toolbar actions (New Sale / Hold / Resume / Return /
+            // Void / Print) are built into SalesListPage itself, role-gated
+            // there. Live Sale stays out: LiveSaleForm does not complete a
+            // sale; New Sale is the working checkout.
 
             // Starman multi-site workflow buttons
             if (isAdmin || isWarehouse)
@@ -1014,26 +1009,6 @@ namespace MMNextPOS.WinForms
             {
                 // Log but don't crash
                 System.Diagnostics.Debug.WriteLine($"Failed to apply user preferences: {ex.Message}");
-            }
-        }
-
-        private void OpenNewSaleDialog()
-        {
-            using var dialog = _serviceProvider.GetService<NewSaleForm>();
-            if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                // Refresh sales list if needed
-                _salesListPage.LoadAsync().ConfigureAwait(false);
-            }
-        }
-
-        private void OpenHoldSaleDialog()
-        {
-            using var dialog = _serviceProvider.GetService<SalesHoldForm>();
-            if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                // Refresh sales list if needed
-                _salesListPage.LoadAsync().ConfigureAwait(false);
             }
         }
 

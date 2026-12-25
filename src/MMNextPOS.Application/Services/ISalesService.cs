@@ -50,6 +50,14 @@ namespace MMNextPOS.Application.Services
         Task<IReadOnlyList<SaleDetail>> GetSaleDetailsAsync(int saleId, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Total item quantity per sale for the given sale ids (sales-list
+        /// "Items" column), in one pass instead of a query per row.
+        /// Sales with no lines are absent from the result.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, int>> GetSaleItemCountsAsync(
+            IReadOnlyCollection<int> saleIds, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Processes a sales return/refund.
         /// </summary>
         /// <param name="returnRequest">The return request containing sale ID, items to return, and reason.</param>
