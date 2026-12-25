@@ -138,6 +138,11 @@ namespace MMNextPOS.Application.Services
             AddTranslation("Product", "Product", "ပစ္စည်း");
             AddTranslation("Supplier", "Supplier", "ပေးသွင်းသူ");
             AddTranslation("Category", "Category", "အမျိုးအစား");
+            AddTranslation("All", "All", "အားလုံး");
+            AddTranslation("Uncategorized", "Uncategorized", "အမျိုးအစားမရှိ");
+            AddTranslation("No products match. Pick another category or clear the search.", "No products match. Pick another category or clear the search.", "ကိုက်ညီတဲ့ ပစ္စည်း မရှိပါ။ အမျိုးအစား ပြောင်းပါ သို့မဟုတ် ရှာဖွေမှု ရှင်းပါ။");
+            AddTranslation("Showing {0} of {1} — search or pick a category to narrow down.", "Showing {0} of {1} — search or pick a category to narrow down.", "{1} ခုထဲက {0} ခု ပြထားတယ် — ရှာပါ သို့မဟုတ် အမျိုးအစား ရွေးပါ။");
+            AddTranslation("{0} products — tap a tile to add it to the sale.", "{0} products — tap a tile to add it to the sale.", "ပစ္စည်း {0} ခု — tile ကို နှိပ်ရင် အရောင်းထဲ ဝင်မယ်။");
             AddTranslation("Unit", "Unit", "ယူနစ်");
             AddTranslation("From", "From", "မှ");
             AddTranslation("To", "To", "သို့");

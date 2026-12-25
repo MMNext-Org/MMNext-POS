@@ -35,6 +35,7 @@ namespace MMNextPOS.WinForms
         private readonly IUserSession? _userSession;
         private readonly IServiceProvider? _serviceProvider;
         private readonly ICashShiftRepository? _cashShiftRepo;
+        private readonly ICategoryService? _categoryService;
 
         // UI Controls
         private NativeLookUpEdit _customerLookup = null!;
@@ -64,6 +65,14 @@ namespace MMNextPOS.WinForms
         // Cache for products (for lookup)
         private List<Product> _allProducts = new();
 
+        // Commercial POS product tiles + category tabs (right of the cart).
+        // _selectedCategoryId: null = All, -1 = Uncategorized, else Categories.Id.
+        private FlowLayoutPanel _categoryTabsPanel = null!;
+        private FlowLayoutPanel _productTilesPanel = null!;
+        private NativeLabel _tileCountLabel = null!;
+        private List<Category> _categories = new();
+        private int? _selectedCategoryId;
+
         // Debounce timer for in-memory product search filter
         private System.Windows.Forms.Timer _searchDebounceTimer = null!;
         private string _lastSearchText = string.Empty;
@@ -88,7 +97,8 @@ namespace MMNextPOS.WinForms
             IPosSecurityService? posSecurityService = null,
             IUserSession? userSession = null,
             IServiceProvider? serviceProvider = null,
-            ICashShiftRepository? cashShiftRepo = null)
+            ICashShiftRepository? cashShiftRepo = null,
+            ICategoryService? categoryService = null)
         {
             _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
             _saleTempService = saleTempService ?? throw new ArgumentNullException(nameof(saleTempService));
@@ -103,6 +113,7 @@ namespace MMNextPOS.WinForms
             _userSession = userSession;
             _serviceProvider = serviceProvider;
             _cashShiftRepo = cashShiftRepo;
+            _categoryService = categoryService;
 
             InitializeComponent();
             this.Load += async (s, e) => await LoadReferenceDataAsync();
@@ -263,6 +274,80 @@ namespace MMNextPOS.WinForms
             });
             _detailsGrid.CellValueChanged += DetailsView_CellValueChanged;
             _detailsGrid.DataSource = _lineItems;
+
+            // Product tiles + category tabs (commercial POS): tap a tile to
+            // add it to the cart; tabs filter by category, the search box
+            // above filters tiles too. Cart stays on the left.
+            var tilePanel = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(8, 0, 0, 0)
+            };
+            var tileLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 4,
+                Padding = new Padding(10, 8, 10, 6),
+                BackColor = BrandTheme.Surface
+            };
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));  // Header
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));  // Category tabs
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Tiles
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));  // Count
+            var tileHeader = new NativeLabel
+            {
+                Text = _translationService.GetText("Products"),
+                Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.Surface,
+                Dock = DockStyle.Fill,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            _categoryTabsPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoScroll = true,
+                BackColor = BrandTheme.Surface,
+                Padding = new Padding(0, 2, 0, 2)
+            };
+            _productTilesPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                AutoScroll = true,
+                BackColor = BrandTheme.Surface,
+                Padding = new Padding(0, 4, 0, 4)
+            };
+            _tileCountLabel = new NativeLabel
+            {
+                Text = string.Empty,
+                Font = new Font(BrandTheme.FontFamily, 9),
+                ForeColor = BrandTheme.MutedText,
+                BackColor = BrandTheme.Surface,
+                Dock = DockStyle.Fill,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            tileLayout.Controls.Add(tileHeader, 0, 0);
+            tileLayout.Controls.Add(_categoryTabsPanel, 0, 1);
+            tileLayout.Controls.Add(_productTilesPanel, 0, 2);
+            tileLayout.Controls.Add(_tileCountLabel, 0, 3);
+            tilePanel.Controls.Add(tileLayout);
+
+            var cartTilesSplit = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0)
+            };
+            cartTilesSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
+            cartTilesSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
+            cartTilesSplit.Controls.Add(_detailsGrid, 0, 0);
+            cartTilesSplit.Controls.Add(tilePanel, 1, 0);
 
             // Buttons for adding/removing lines (placed in mainLayout row 2)
             var lineButtonsPanel = new Panel
@@ -601,7 +686,7 @@ namespace MMNextPOS.WinForms
 
             // Assemble
             mainLayout.Controls.Add(headerPanel, 0, 0);
-            mainLayout.Controls.Add(_detailsGrid, 0, 1);
+            mainLayout.Controls.Add(cartTilesSplit, 0, 1);
             mainLayout.Controls.Add(lineButtonsPanel, 0, 2);
             mainLayout.Controls.Add(totalPanel, 0, 3);
             mainLayout.Controls.Add(paymentPanel, 0, 4);
@@ -629,6 +714,26 @@ namespace MMNextPOS.WinForms
                     .Where(p => p.IsActive)
                     .ToList();
                 BindProductLookup();
+
+                // Categories for the tile tabs. Optional: without the
+                // service (or if it fails) tiles still work under "All".
+                if (_categoryService != null)
+                {
+                    try
+                    {
+                        _categories = (await _categoryService.GetAllAsync(CancellationToken))
+                            .Where(c => c.IsActive)
+                            .OrderBy(c => c.DisplayOrder)
+                            .ThenBy(c => c.Name)
+                            .ToList();
+                    }
+                    catch
+                    {
+                        _categories = new List<Category>();
+                    }
+                }
+                BuildCategoryTabs();
+                RefreshProductTiles();
 
                 // Load company search method preference
                 var company = await _companyService.GetAllAsync(CancellationToken);
@@ -702,6 +807,7 @@ namespace MMNextPOS.WinForms
             {
                 // Reset to full list
                 _productLookup.Properties.DataSource = _allProducts;
+                RefreshProductTiles();
                 return;
             }
 
@@ -725,6 +831,126 @@ namespace MMNextPOS.WinForms
             }).ToList();
 
             _productLookup.Properties.DataSource = matches;
+            RefreshProductTiles();
+        }
+
+        /// <summary>
+        /// Category tabs above the product tiles: All, one per active
+        /// category that has products, plus Uncategorized when needed.
+        /// </summary>
+        private void BuildCategoryTabs()
+        {
+            _categoryTabsPanel.SuspendLayout();
+            foreach (Control old in _categoryTabsPanel.Controls.Cast<Control>().ToList())
+                old.Dispose();
+            _categoryTabsPanel.Controls.Clear();
+
+            AddCategoryTab(_translationService.GetText("All"), null);
+            foreach (var category in _categories)
+            {
+                if (_allProducts.Any(p => p.CategoryId == category.Id))
+                    AddCategoryTab(category.Name, category.Id);
+            }
+            if (_allProducts.Any(p => p.CategoryId == null))
+                AddCategoryTab(_translationService.GetText("Uncategorized"), -1);
+
+            _categoryTabsPanel.ResumeLayout();
+        }
+
+        private void AddCategoryTab(string text, int? categoryId)
+        {
+            var tab = new NativeButton
+            {
+                Text = text,
+                Height = 44,
+                AutoSize = true,
+                MinimumSize = new Size(84, 44),
+                Margin = new Padding(0, 0, 6, 0),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ToolTip = text
+            };
+            if (_selectedCategoryId == categoryId)
+                BrandTheme.StylePrimaryButton(tab);
+            else
+                BrandTheme.StyleSecondaryButton(tab);
+            tab.Click += (s, e) =>
+            {
+                _selectedCategoryId = categoryId;
+                BuildCategoryTabs();
+                RefreshProductTiles();
+            };
+            _categoryTabsPanel.Controls.Add(tab);
+        }
+
+        /// <summary>
+        /// Rebuilds the product tiles for the selected category and the
+        /// current search text. Capped so a huge catalogue stays fast;
+        /// tapping a tile adds the product to the cart (same path as
+        /// search + Add Product).
+        /// </summary>
+        private void RefreshProductTiles()
+        {
+            if (_productTilesPanel == null || _tileCountLabel == null)
+                return;
+
+            var text = _productLookup?.Text?.Trim() ?? string.Empty;
+            var useStartsWith = string.Equals(_searchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase);
+            var filtered = _allProducts.Where(p =>
+            {
+                if (_selectedCategoryId == -1 && p.CategoryId != null)
+                    return false;
+                if (_selectedCategoryId is int categoryId && categoryId != -1 && p.CategoryId != categoryId)
+                    return false;
+                if (string.IsNullOrWhiteSpace(text))
+                    return true;
+                var name = p.Name ?? string.Empty;
+                var sku = p.Sku ?? string.Empty;
+                var barcode = p.Barcode ?? string.Empty;
+                return useStartsWith
+                    ? name.StartsWith(text, StringComparison.OrdinalIgnoreCase) ||
+                      sku.StartsWith(text, StringComparison.OrdinalIgnoreCase) ||
+                      barcode.StartsWith(text, StringComparison.OrdinalIgnoreCase)
+                    : name.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                      sku.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                      barcode.Contains(text, StringComparison.OrdinalIgnoreCase);
+            }).OrderBy(p => p.Name).ToList();
+
+            const int maxTiles = 200;
+            _productTilesPanel.SuspendLayout();
+            foreach (Control old in _productTilesPanel.Controls.Cast<Control>().ToList())
+                old.Dispose();
+            _productTilesPanel.Controls.Clear();
+
+            foreach (var product in filtered.Take(maxTiles))
+            {
+                var captured = product;
+                var productName = captured.Name ?? string.Empty;
+                var displayName = productName.Length > 34
+                    ? productName.Substring(0, 34) + "…"
+                    : productName;
+                var tile = new NativeButton
+                {
+                    Text = $"{displayName}\n{captured.Price:N0}  ·  {_translationService.GetText("Stock")} {captured.StockQuantity}",
+                    Width = 158,
+                    Height = 86,
+                    Margin = new Padding(0, 0, 8, 8),
+                    Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                    ToolTip = $"{captured.Name} ({captured.Sku})"
+                };
+                if (captured.StockQuantity <= 0)
+                    BrandTheme.StyleGhostButton(tile);
+                else
+                    BrandTheme.StyleSecondaryButton(tile);
+                tile.Click += (s, e) => AddProductToLine(captured);
+                _productTilesPanel.Controls.Add(tile);
+            }
+            _productTilesPanel.ResumeLayout();
+
+            _tileCountLabel.Text = filtered.Count == 0
+                ? _translationService.GetText("No products match. Pick another category or clear the search.")
+                : filtered.Count > maxTiles
+                    ? string.Format(_translationService.GetText("Showing {0} of {1} — search or pick a category to narrow down."), maxTiles, filtered.Count)
+                    : string.Format(_translationService.GetText("{0} products — tap a tile to add it to the sale."), filtered.Count);
         }
 
         private async Task AddProductLineAsync()
@@ -802,6 +1028,7 @@ namespace MMNextPOS.WinForms
             _suppressSearch = false;
             _lastSearchText = string.Empty;
             _productLookup.Properties.DataSource = _allProducts;
+            RefreshProductTiles();
         }
 
         private void AddProductToLine(Product product)
