@@ -25,6 +25,7 @@ namespace MMNextPOS.Application
 
             // Register infrastructure repositories as scoped services
             services.AddScoped<MMNextPOS.Infrastructure.Repositories.IProductRepository, MMNextPOS.Infrastructure.Repositories.ProductRepository>();
+            services.AddScoped<MMNextPOS.Infrastructure.Repositories.IProductLocationStockRepository, MMNextPOS.Infrastructure.Repositories.ProductLocationStockRepository>();
             services.AddScoped<ISaleRepository, SaleRepository>();
             services.AddScoped<ISaleDetailRepository, SaleDetailRepository>();
             services.AddScoped<ICustomerRepository, CustomerRepository>();
@@ -124,6 +125,27 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.ICompanyService, Services.CompanyService>();
             services.AddScoped<Services.IUserService, Services.UserService>();
             services.AddScoped<Services.IUserSession, Services.UserSession>();
+            services.AddScoped<MMNextPOS.Domain.Models.ITenantContext, MMNextPOS.Domain.Models.TenantContext>();
+            services.AddScoped<Services.IAiProvider, Services.NullAiProvider>();
+            services.AddScoped<Services.IDemandForecastService, Services.DemandForecastService>();
+            services.AddScoped<Services.ISalePlanService, Services.SalePlanService>();
+            services.AddScoped<Services.IAnomalyDetectionService, Services.AnomalyDetectionService>();
+            services.AddScoped<Services.ICustomerSegmentationService, Services.CustomerSegmentationService>();
+            services.AddScoped<Services.IAssistantReportTool, Services.TopProductsAssistantTool>();
+            services.AddScoped<Services.IAssistantReportTool, Services.SalesSummaryAssistantTool>();
+            services.AddScoped<Services.IAssistantReportTool, Services.LowStockAssistantTool>();
+            services.AddScoped<Services.IAssistantReportTool, Services.SlowMovingAssistantTool>();
+            services.AddScoped<Services.IAssistantReportTool, Services.OutstandingAssistantTool>();
+            services.AddScoped<Services.IAssistantReportTool, Services.CustomerSegmentsAssistantTool>();
+            services.AddScoped<Services.IBurmeseAssistantService, Services.BurmeseAssistantService>();
+            services.AddScoped<ITenantActivationCodeRepository, TenantActivationCodeRepository>();
+            services.AddScoped<ISyncOutboxRepository, SyncOutboxRepository>();
+            services.AddScoped<Services.ITenantProvisioningService, Services.TenantProvisioningService>();
+            services.AddScoped<Services.IFirstRunSetupService, Services.FirstRunSetupService>();
+            services.AddScoped<Services.ISyncOutboxService, Services.SyncOutboxService>();
+            services.Configure<Services.SyncOptions>(configuration.GetSection(Services.SyncOptions.SectionName));
+            services.AddScoped<Services.ISyncTransport, Services.HttpSyncTransport>();
+            services.AddScoped<Services.ISyncWorkerService, Services.SyncWorkerService>();
             services.AddScoped<Services.IRoleService, Services.RoleService>();
             services.AddScoped<Services.IUserRoleService, Services.UserRoleService>();
             services.AddScoped<Services.IMenuRoleService, Services.MenuRoleService>();
@@ -150,6 +172,12 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IThemeService, Services.ThemeService>();
             services.AddScoped<Services.ILanguageService, Services.LanguageService>();
             services.AddScoped<Services.IPrinterSettingService, Services.PrinterSettingService>();
+            // Device integration: ESC/POS receipt routing + scanner settings.
+            // The file transport is the dry-run default; the WinForms host
+            // overrides it with the Windows spooler RAW transport.
+            services.AddScoped<Services.IRawPrinterTransport, Services.FileRawPrinterTransport>();
+            services.AddScoped<Services.IReceiptPrintRouter, Services.ReceiptPrintRouter>();
+            services.AddScoped<Services.IScannerSettingsService, Services.ScannerSettingsService>();
             services.AddScoped<Services.ISalePriceHistoryService, Services.SalePriceHistoryService>();
             services.AddScoped<Services.IRemoteWarehouseService, Services.RemoteWarehouseService>();
             services.AddSingleton<Services.ITranslationService, Services.TranslationService>();
@@ -184,7 +212,14 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IStarStockTransferReceivedService, Services.StarStockTransferReceivedService>();
             services.AddScoped<Services.ExpiryManagementService>(); // Phase 3c: Expiry management
 
-            // Phase 5: Dashboard service
+            // Phase 5: Dashboard service. DashboardService consumes
+            // IRepository<DashboardWidget> directly; GenericRepository<T>
+            // needs a table name, so an open-generic registration cannot
+            // construct it - register the concrete repository for both
+            // the specific interface and IRepository<DashboardWidget>.
+            services.AddScoped<IDashboardWidgetRepository, DashboardWidgetRepository>();
+            services.AddScoped<MMNextPOS.Infrastructure.Repositories.IRepository<MMNextPOS.Domain.Models.DashboardWidget>>(
+                sp => sp.GetRequiredService<IDashboardWidgetRepository>());
             services.AddScoped<Services.IDashboardService, Services.DashboardService>();
 
             // Phase 6: Database utilities
@@ -202,6 +237,55 @@ namespace MMNextPOS.Application
             services.AddScoped<Services.IMigrationService, Services.MigrationService>();
             services.AddScoped<Services.ISuperAdminService, Services.SuperAdminService>();
             services.AddScoped<Services.ITurnstileVerificationService, Services.CloudflareTurnstileVerificationService>();
+
+            // DI audit fix: services/repositories with implementations that were
+            // consumed (constructor injection / GetRequiredService) but never
+            // registered, causing startup "No service for type ..." crashes
+            // (first hit: IReportMenusService in ReportMenuInitializer).
+            services.AddScoped<IDeviceInfoRepository, DeviceInfoRepository>();
+            services.AddScoped<IExpenseRepository, ExpenseRepository>();
+            services.AddScoped<IExpenseTypeRepository, ExpenseTypeRepository>();
+            services.AddScoped<ILinkedStockRepository, LinkedStockRepository>();
+            services.AddScoped<IRegistrationRepository, RegistrationRepository>();
+            services.AddScoped<ISalePriceHistoryRepository, SalePriceHistoryRepository>();
+            services.AddScoped<Services.IReportMenusService, Services.ReportMenusService>();
+            services.AddScoped<Services.IMainNavigationService, Services.MainNavigationService>();
+            services.AddScoped<Services.IExpenseService, Services.ExpenseService>();
+            services.AddScoped<Services.IExpenseTypeService, Services.ExpenseTypeService>();
+            services.AddScoped<Services.IExpenseSummaryService, Services.ExpenseSummaryService>();
+            services.AddScoped<Services.IAppInfoService, Services.AppInfoService>();
+            services.AddScoped<Services.IDeviceRequestService, Services.DeviceRequestService>();
+            services.AddScoped<Services.IMobileClientService, Services.MobileClientService>();
+            services.AddScoped<Services.IPcClientService, Services.PcClientService>();
+            services.AddScoped<Services.IPCUpdateService, Services.PCUpdateService>();
+            services.AddScoped<Services.IIssueHeaderService, Services.IssueHeaderService>();
+            services.AddScoped<Services.IPurchaseReportService, Services.PurchaseReportService>();
+            services.AddScoped<Services.ISalesReportService, Services.SalesReportService>();
+
+            // Phase C: payment QR (manual confirm), e-receipt share, auto-update check
+            services.Configure<Services.PaymentQrOptions>(configuration.GetSection(Services.PaymentQrOptions.SectionName));
+            services.AddScoped<Services.IPaymentQrService, Services.PaymentQrService>();
+            services.AddScoped<Services.IEReceiptShareService, Services.EReceiptShareService>();
+            services.Configure<Services.UpdateOptions>(configuration.GetSection(Services.UpdateOptions.SectionName));
+            services.AddScoped<Services.IAutoUpdateService, Services.AutoUpdateService>();
+
+            // POS standards: split tender, cash shift X/Z, stocktake, loyalty,
+            // unit conversion, granular permissions/PIN, customer display.
+            services.AddScoped<ICashShiftRepository, CashShiftRepository>();
+            services.AddScoped<ICashMovementRepository, CashMovementRepository>();
+            services.AddScoped<IStocktakeRepository, StocktakeRepository>();
+            services.AddScoped<IStocktakeLineRepository, StocktakeLineRepository>();
+            services.AddScoped<ILoyaltyTransactionRepository, LoyaltyTransactionRepository>();
+            services.AddScoped<Services.ISplitPaymentService, Services.SplitPaymentService>();
+            services.AddScoped<Services.ICashShiftService, Services.CashShiftService>();
+            services.AddScoped<Services.IStocktakeService, Services.StocktakeService>();
+            services.AddScoped<Services.ILoyaltyService, Services.LoyaltyService>();
+            services.AddScoped<Services.IUnitConversionService, Services.UnitConversionService>();
+            services.AddScoped<Services.IPosSecurityService, Services.PosSecurityService>();
+            services.AddScoped<Services.ICustomerDisplayService, Services.CustomerDisplayService>();
+            // POS standards UI wiring: PIN login / manager approval, payment breakdown report.
+            services.AddScoped<Services.IPosAuthService, Services.PosAuthService>();
+            services.AddScoped<Services.IPaymentBreakdownService, Services.PaymentBreakdownService>();
 
             return services;
         }

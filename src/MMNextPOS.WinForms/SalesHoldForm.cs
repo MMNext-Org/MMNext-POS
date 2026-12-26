@@ -169,7 +169,7 @@ namespace MMNextPOS.WinForms
                 Text = "Add Product",
                 Location = new Point(10, 5),
                 Width = 120,
-                Height = 30
+                Height = 48
             };
             _addLineButton.Click += async (s, e) => await AddProductLineAsync();
 
@@ -178,7 +178,7 @@ namespace MMNextPOS.WinForms
                 Text = "Remove Line",
                 Location = new Point(140, 5),
                 Width = 120,
-                Height = 30
+                Height = 48
             };
             _removeLineButton.Click += (s, e) => RemoveSelectedLine();
 
@@ -195,7 +195,7 @@ namespace MMNextPOS.WinForms
             _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
+                Appearance = { Font = new Font(BrandTheme.FontFamily, 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
                 Location = new Point(10, 10),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(300, 30)
@@ -214,7 +214,7 @@ namespace MMNextPOS.WinForms
                 Text = "Resume Sale",
                 Location = new Point(10, 15),
                 Width = 120,
-                Height = 35
+                Height = 48
             };
             _resumeButton.Click += async (s, e) => await ResumeSaleAsync();
 
@@ -223,7 +223,7 @@ namespace MMNextPOS.WinForms
                 Text = "Cancel",
                 Location = new Point(140, 15),
                 Width = 100,
-                Height = 35
+                Height = 48
             };
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
@@ -232,7 +232,7 @@ namespace MMNextPOS.WinForms
                 Text = "Print Receipt",
                 Location = new Point(250, 15),
                 Width = 100,
-                Height = 35,
+                Height = 48,
                 Enabled = false
             };
             _printButton.Click += async (s, e) => await PrintReceiptAsync();
@@ -667,13 +667,13 @@ namespace MMNextPOS.WinForms
             _okButton.Text = "Select";
             _okButton.Location = new Point(10, 10);
             _okButton.Width = 100;
-            _okButton.Height = 30;
+            _okButton.Height = 48;
             _okButton.Click += (s, e) => AcceptSelection();
 
             _cancelButton.Text = "Cancel";
             _cancelButton.Location = new Point(120, 10);
             _cancelButton.Width = 100;
-            _cancelButton.Height = 30;
+            _cancelButton.Height = 48;
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
             buttonPanel.Controls.Add(_okButton);

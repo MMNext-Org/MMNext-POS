@@ -36,20 +36,28 @@ namespace MMNextPOS.WinForms
         {
             _okButton = new Button
             {
-                Text = "OK",
-                DialogResult = DialogResult.OK,
-                Width = 100,
-                Height = 35
+                Text = "✓ Save",
+                // No preset DialogResult: a preset OK closed the modal on
+                // click, before async-save forms (stock entry/issue/
+                // adjustment/movement) had finished saving.
+                Width = 170,
+                Height = 52,
+                Margin = new Padding(8, 2, 2, 2),
+                Font = BrandTheme.TouchButtonFont
             };
-            _okButton.Click += (s, e) => { if (ValidateForm()) DialogResult = DialogResult.OK; };
+            BrandTheme.StylePrimaryButton(_okButton);
+            _okButton.Click += (s, e) => { if (ValidateForm() && CloseOnSaveClick) DialogResult = DialogResult.OK; };
 
             _cancelButton = new Button
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
-                Width = 100,
-                Height = 35
+                Width = 150,
+                Height = 52,
+                Margin = new Padding(8, 2, 2, 2)
             };
+            _cancelButton.Font = BrandTheme.TouchButtonFont;
+            BrandTheme.StyleGhostButton(_cancelButton);
 
             // Scrollable content panel – docked Fill so derived content fills the
             // area above the button panel.
@@ -57,6 +65,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
+                BackColor = BrandTheme.Surface,
                 AutoScroll = true
             };
 
@@ -65,9 +74,17 @@ namespace MMNextPOS.WinForms
             _buttonPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 60,
-                BorderStyle = BorderStyle.None
+                Height = 76,
+                BorderStyle = BorderStyle.None,
+                BackColor = BrandTheme.Cream
             };
+            // Hairline above the button bar.
+            _buttonPanel.Controls.Add(new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 1,
+                BackColor = BrandTheme.Border
+            });
 
             // Right-aligned flow layout for OK/Cancel buttons (DPI/localization resilient).
             var buttonFlow = new FlowLayoutPanel
@@ -82,6 +99,8 @@ namespace MMNextPOS.WinForms
             buttonFlow.Controls.Add(_okButton);
             _buttonPanel.Controls.Add(buttonFlow);
 
+            // Cream frame around the surface content area.
+            Padding = new Padding(12, 12, 12, 0);
             Controls.Add(ContentPanel);
             Controls.Add(_buttonPanel);
 
@@ -116,6 +135,15 @@ namespace MMNextPOS.WinForms
                 _errorProvider.SetError(control, string.Empty);
             _controlsWithErrors.Clear();
         }
+
+        /// <summary>
+        /// True (default): clicking Save closes with DialogResult.OK once
+        /// validation passes and the caller persists the entity. Forms that
+        /// save asynchronously themselves override this to false and set
+        /// DialogResult.OK only after the save succeeds, so a failed save
+        /// keeps the form open with the user's input intact.
+        /// </summary>
+        protected virtual bool CloseOnSaveClick => true;
 
         /// <summary>
         /// Validates the form. Override in derived classes.

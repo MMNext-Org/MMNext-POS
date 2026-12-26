@@ -253,7 +253,17 @@ LIMIT @Limit";
                 new { Version = "018", FileName = "018_AddCompanySearchMethod.sql", Description = "Add SearchMethod column to Companies table for product search matching behavior" },
                 new { Version = "019", FileName = "019_SalesMoneyColumns.sql", Description = "Persist sale money breakdown (subtotal, discount, tax, net, paid, change, method) and sale detail discount/tax/line total" },
                 new { Version = "020", FileName = "020_PrinterSettings.sql", Description = "Add PrinterSettings table for per-document print routing (printer, paper size, characters per line, cash drawer, auto cut)" },
-                new { Version = "021", FileName = "018_AddVerificationCodesTable.sql", Description = "Add VerificationCodes table for storing password reset verification codes" }
+                new { Version = "021", FileName = "018_AddVerificationCodesTable.sql", Description = "Add VerificationCodes table for storing password reset verification codes" },
+                new { Version = "022", FileName = "022_AddTenantId.sql", Description = "Tenant isolation Phase 1: add TenantId (default tenant 1) to all business tables" },
+                new { Version = "023", FileName = "023_TenantCompositeUnique.sql", Description = "Tenant isolation Phase 2: composite UNIQUE(TenantId, code/name/number), per-tenant sequences" },
+                new { Version = "024", FileName = "024_TenantActivationCodes.sql", Description = "Tenant provisioning: one-time activation codes (SHA-256 hash only)" },
+                new { Version = "025", FileName = "025_SyncOutboxEvents.sql", Description = "Offline sync: append-only outbox event table with sync state tracking" },
+                new { Version = "026", FileName = "026_ProductCategoryCost.sql", Description = "Product CategoryId + CostPrice for sale-plan bundle pairing and margin cap" },
+                new { Version = "027", FileName = "027_TenantBackfillRepair.sql", Description = "Tenant backfill repair: Companies.TenantId = Id, NULL/0 cleanup, empty barcode to NULL" },
+                new { Version = "028", FileName = "028_DeviceMotherboardSerial.sql", Description = "Device binding: motherboard serial hash column for keyless business registration" },
+                new { Version = "029", FileName = "029_ProductLocationStocks.sql", Description = "Per-location stock balances (ProductLocationStocks) alongside the global product total" },
+                new { Version = "030", FileName = "030_PosStandards.sql", Description = "POS standards: cash shifts/Z-report, cash movements, stocktake, loyalty ledger, customer points/credit limit, cashier PIN" },
+                new { Version = "031", FileName = "031_SaleTerminalShiftLoyalty.sql", Description = "POS standards UI: sale TerminalId + CashShiftId + loyalty points earned/redeemed columns" }
             };
 
             foreach (var known in knownMigrations)

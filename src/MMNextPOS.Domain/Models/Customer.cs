@@ -35,5 +35,11 @@ namespace MMNextPOS.Domain.Models
         public string? CustomerType { get; set; }
 
         public bool IsActive { get; set; } = true;
+
+        /// <summary>Loyalty points balance (ledger in LoyaltyTransactions).</summary>
+        public int LoyaltyPoints { get; set; }
+
+        /// <summary>Credit limit for debt sales; null/0 = no credit allowed.</summary>
+        public decimal? CreditLimit { get; set; }
     }
 }

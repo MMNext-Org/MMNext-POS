@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.Infrastructure.Repositories;
 using MMNextPOS.WinForms.Reports;
 
 namespace MMNextPOS.WinForms
@@ -24,6 +25,17 @@ namespace MMNextPOS.WinForms
         private readonly ICustomerService _customerService;
         private readonly ICompanyService _companyService;
         private readonly ITranslationService _translationService;
+        private readonly IReceiptPrintRouter? _printRouter;
+        // POS-standards checkout wiring (split tender, loyalty, manager
+        // approval, cash shift). Optional so existing constructions/tests
+        // keep working; DI supplies them in the app.
+        private readonly ISplitPaymentService? _splitPaymentService;
+        private readonly ILoyaltyService? _loyaltyService;
+        private readonly IPosSecurityService? _posSecurityService;
+        private readonly IUserSession? _userSession;
+        private readonly IServiceProvider? _serviceProvider;
+        private readonly ICashShiftRepository? _cashShiftRepo;
+        private readonly ICategoryService? _categoryService;
 
         // UI Controls
         private NativeLookUpEdit _customerLookup = null!;
@@ -38,6 +50,13 @@ namespace MMNextPOS.WinForms
         private NativeSpinEdit _tenderedEdit = null!;
         private NativeComboBoxEdit _paymentMethodCombo = null!;
         private NativeLabel _changeDueLabel = null!;
+        private NativeSpinEdit _discountPercentEdit = null!;
+        private NativeLabel _loyaltyLabel = null!;
+        private NativeSpinEdit _loyaltyRedeemEdit = null!;
+        private NativeButton _splitTenderButton = null!;
+        private NativeLabel _splitSummaryLabel = null!;
+        private IReadOnlyList<Tender>? _splitTenders;
+        private List<Customer> _customers = new();
         private int _lastCompletedSaleId = 0;
         private NativeLookUpEdit _productLookup = null!;
         private NativeProgressBar _progressBar = null!;
@@ -45,6 +64,14 @@ namespace MMNextPOS.WinForms
 
         // Cache for products (for lookup)
         private List<Product> _allProducts = new();
+
+        // Commercial POS product tiles + category tabs (right of the cart).
+        // _selectedCategoryId: null = All, -1 = Uncategorized, else Categories.Id.
+        private FlowLayoutPanel _categoryTabsPanel = null!;
+        private FlowLayoutPanel _productTilesPanel = null!;
+        private NativeLabel _tileCountLabel = null!;
+        private List<Category> _categories = new();
+        private int? _selectedCategoryId;
 
         // Debounce timer for in-memory product search filter
         private System.Windows.Forms.Timer _searchDebounceTimer = null!;
@@ -63,7 +90,15 @@ namespace MMNextPOS.WinForms
             IProductService productService,
             ICustomerService customerService,
             ICompanyService companyService,
-            ITranslationService translationService)
+            ITranslationService translationService,
+            IReceiptPrintRouter? printRouter = null,
+            ISplitPaymentService? splitPaymentService = null,
+            ILoyaltyService? loyaltyService = null,
+            IPosSecurityService? posSecurityService = null,
+            IUserSession? userSession = null,
+            IServiceProvider? serviceProvider = null,
+            ICashShiftRepository? cashShiftRepo = null,
+            ICategoryService? categoryService = null)
         {
             _salesService = salesService ?? throw new ArgumentNullException(nameof(salesService));
             _saleTempService = saleTempService ?? throw new ArgumentNullException(nameof(saleTempService));
@@ -71,6 +106,14 @@ namespace MMNextPOS.WinForms
             _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
             _companyService = companyService ?? throw new ArgumentNullException(nameof(companyService));
             _translationService = translationService ?? throw new ArgumentNullException(nameof(translationService));
+            _printRouter = printRouter;
+            _splitPaymentService = splitPaymentService;
+            _loyaltyService = loyaltyService;
+            _posSecurityService = posSecurityService;
+            _userSession = userSession;
+            _serviceProvider = serviceProvider;
+            _cashShiftRepo = cashShiftRepo;
+            _categoryService = categoryService;
 
             InitializeComponent();
             this.Load += async (s, e) => await LoadReferenceDataAsync();
@@ -116,11 +159,13 @@ namespace MMNextPOS.WinForms
         private void InitializeComponent()
         {
             this.Text = "New Sale";
-            this.Size = new Size(900, 650);
-            this.MinimumSize = new Size(800, 550);
+            this.Size = new Size(1280, 820);
+            this.MinimumSize = new Size(1024, 680);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.KeyPreview = true;
+            this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
 
             // Main layout
             var mainLayout = new TableLayoutPanel
@@ -128,27 +173,30 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 7,
-                Padding = new Padding(10)
+                Padding = new Padding(16, 14, 16, 10)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Header
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 84));   // Header (touch search)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // Grid
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Line buttons (Add/Remove)
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // Total
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));   // Payment
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));   // Buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));   // Line buttons (Add/Remove)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));   // Total
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));  // Payment (+ discount/loyalty/split/quick cash)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));   // Buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // Progress bar
 
             // Header panel (Customer + Product search)
-            var headerPanel = new NativePanel
+            var headerPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(0, 0, 0, 8)
             };
 
             var customerLabel = new NativeLabel
             {
                 Text = "Customer:",
-                Location = new Point(10, 15),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(16, 18),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(80, 25)
             };
@@ -168,12 +216,16 @@ namespace MMNextPOS.WinForms
             };
             _customerLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Name", "Name"));
             _customerLookup.ToolTip = "Select a customer for this sale";
+            _customerLookup.EditValueChanged += (s, e) => RefreshLoyaltyLabel();
             _customerLookup.Properties.Columns.Add(new NativeLookUpColumnInfo("Phone", "Phone"));
 
             var productSearchLabel = new NativeLabel
             {
                 Text = "Product:",
-                Location = new Point(420, 15),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(426, 18),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(80, 25)
             };
@@ -201,6 +253,8 @@ namespace MMNextPOS.WinForms
                 // Debounced in-memory filter on text change
                 RestartSearchDebounce();
             };
+            BrandTheme.StyleInput(_customerLookup);
+            BrandTheme.StyleInput(_productLookup);
             headerPanel.Controls.Add(customerLabel);
             headerPanel.Controls.Add(_customerLookup);
             headerPanel.Controls.Add(productSearchLabel);
@@ -221,6 +275,80 @@ namespace MMNextPOS.WinForms
             _detailsGrid.CellValueChanged += DetailsView_CellValueChanged;
             _detailsGrid.DataSource = _lineItems;
 
+            // Product tiles + category tabs (commercial POS): tap a tile to
+            // add it to the cart; tabs filter by category, the search box
+            // above filters tiles too. Cart stays on the left.
+            var tilePanel = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(8, 0, 0, 0)
+            };
+            var tileLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 4,
+                Padding = new Padding(10, 8, 10, 6),
+                BackColor = BrandTheme.Surface
+            };
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));  // Header
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));  // Category tabs
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Tiles
+            tileLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));  // Count
+            var tileHeader = new NativeLabel
+            {
+                Text = _translationService.GetText("Products"),
+                Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.Surface,
+                Dock = DockStyle.Fill,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            _categoryTabsPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoScroll = true,
+                BackColor = BrandTheme.Surface,
+                Padding = new Padding(0, 2, 0, 2)
+            };
+            _productTilesPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                AutoScroll = true,
+                BackColor = BrandTheme.Surface,
+                Padding = new Padding(0, 4, 0, 4)
+            };
+            _tileCountLabel = new NativeLabel
+            {
+                Text = string.Empty,
+                Font = new Font(BrandTheme.FontFamily, 9),
+                ForeColor = BrandTheme.MutedText,
+                BackColor = BrandTheme.Surface,
+                Dock = DockStyle.Fill,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            tileLayout.Controls.Add(tileHeader, 0, 0);
+            tileLayout.Controls.Add(_categoryTabsPanel, 0, 1);
+            tileLayout.Controls.Add(_productTilesPanel, 0, 2);
+            tileLayout.Controls.Add(_tileCountLabel, 0, 3);
+            tilePanel.Controls.Add(tileLayout);
+
+            var cartTilesSplit = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0)
+            };
+            cartTilesSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
+            cartTilesSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
+            cartTilesSplit.Controls.Add(_detailsGrid, 0, 0);
+            cartTilesSplit.Controls.Add(tilePanel, 1, 0);
+
             // Buttons for adding/removing lines (placed in mainLayout row 2)
             var lineButtonsPanel = new Panel
             {
@@ -231,19 +359,21 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Add Product",
                 Location = new Point(10, 10),
-                Width = 120,
-                Height = 30
+                Width = 170,
+                Height = 52
             };
+            BrandTheme.StyleSecondaryButton(_addLineButton);
             _addLineButton.ToolTip = "Add a product line to the sale";
             _addLineButton.Click += async (s, e) => await AddProductLineAsync();
 
             _removeLineButton = new NativeButton
             {
                 Text = "Remove Line",
-                Location = new Point(140, 10),
-                Width = 120,
-                Height = 30
+                Location = new Point(190, 6),
+                Width = 170,
+                Height = 52
             };
+            BrandTheme.StyleDangerOutlineButton(_removeLineButton);
             _removeLineButton.ToolTip = "Remove the selected product line";
             _removeLineButton.Click += (s, e) => RemoveSelectedLine();
 
@@ -251,31 +381,36 @@ namespace MMNextPOS.WinForms
             lineButtonsPanel.Controls.Add(_removeLineButton);
 
             // Total label panel
-            var totalPanel = new NativePanel
+            var totalPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(0, 4, 0, 4),
+                Padding = new Padding(16, 6, 16, 6)
             };
 
             _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
-                Location = new Point(10, 10),
-                AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(300, 30)
+                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.Primary },
+                BackColor = BrandTheme.Surface,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleRight,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             };
             totalPanel.Controls.Add(_totalLabel);
 
             // Payment panel
-            var paymentPanel = new NativePanel
+            var paymentPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(0, 4, 0, 4)
             };
             var tenderedLabel = new NativeLabel
             {
                 Text = "Tendered:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 Location = new Point(10, 12),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(70, 22)
@@ -283,13 +418,16 @@ namespace MMNextPOS.WinForms
             _tenderedEdit = new NativeSpinEdit
             {
                 Location = new Point(85, 8),
-                Width = 120,
-                Height = 30,
-                Properties = { MinValue = 0, MaxValue = 999999, Increment = 0.01m }
+                Width = 170,
+                Height = 52,
+                Properties = { MinValue = 0, MaxValue = 99999999, Increment = 0.01m }
             };
             var methodLabel = new NativeLabel
             {
                 Text = "Method:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 Location = new Point(215, 12),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(55, 22)
@@ -306,6 +444,9 @@ namespace MMNextPOS.WinForms
             var changeLabel = new NativeLabel
             {
                 Text = "Change due:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 Location = new Point(415, 12),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(75, 22)
@@ -316,17 +457,163 @@ namespace MMNextPOS.WinForms
                 Location = new Point(495, 8),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(100, 22),
-                Appearance = { Font = new Font("Segoe UI", 10, FontStyle.Bold) }
+                Appearance = { Font = new Font(BrandTheme.FontFamily, 13, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                BackColor = BrandTheme.Surface
             };
             _tenderedEdit.EditValueChanged += (s, e) => UpdateChangeDue();
             _paymentMethodCombo.SelectedIndexChanged += (s, e) => UpdateChangeDue();
 
+            BrandTheme.StyleInput(_tenderedEdit);
+            BrandTheme.StyleInput(_paymentMethodCombo);
             paymentPanel.Controls.Add(tenderedLabel);
             paymentPanel.Controls.Add(_tenderedEdit);
             paymentPanel.Controls.Add(methodLabel);
             paymentPanel.Controls.Add(_paymentMethodCombo);
             paymentPanel.Controls.Add(changeLabel);
             paymentPanel.Controls.Add(_changeDueLabel);
+
+            // Second payment row: bill discount %, loyalty redeem, split tender.
+            var discountLabel = new NativeLabel
+            {
+                Text = "Discount %:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(10, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(85, 22)
+            };
+            _discountPercentEdit = new NativeSpinEdit
+            {
+                Location = new Point(100, 56),
+                Width = 80,
+                Height = 30,
+                Properties = { MinValue = 0, MaxValue = 100, Increment = 1, IsFloatValue = true },
+                ToolTip = "Bill discount percent. Over 10% needs manager approval."
+            };
+            _discountPercentEdit.EditValueChanged += (s, e) => UpdateTotal();
+            BrandTheme.StyleInput(_discountPercentEdit);
+
+            _loyaltyLabel = new NativeLabel
+            {
+                Text = "Loyalty: -",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(190, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(150, 22)
+            };
+            var redeemLabel = new NativeLabel
+            {
+                Text = "Redeem pts:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(345, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(85, 22)
+            };
+            _loyaltyRedeemEdit = new NativeSpinEdit
+            {
+                Location = new Point(435, 56),
+                Width = 90,
+                Height = 30,
+                Properties = { MinValue = 0, MaxValue = 1000000, Increment = 100 },
+                ToolTip = "Loyalty points to redeem (min 100, max 20% of bill)"
+            };
+            _loyaltyRedeemEdit.EditValueChanged += (s, e) => UpdateTotal();
+            BrandTheme.StyleInput(_loyaltyRedeemEdit);
+
+            _splitTenderButton = new NativeButton
+            {
+                Text = "Split Payment",
+                Location = new Point(535, 48),
+                Width = 170,
+                Height = 52,
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ToolTip = "Pay with several methods (e.g. KBZPay + Cash)"
+            };
+            BrandTheme.StyleSecondaryButton(_splitTenderButton);
+            _splitTenderButton.Click += (s, e) => OpenSplitTenderDialog();
+
+            var clearSplitButton = new NativeButton
+            {
+                Text = "✕",
+                Location = new Point(715, 48),
+                Width = 52,
+                Height = 52,
+                ToolTip = "Clear split payment (back to single tender)"
+            };
+            BrandTheme.StyleGhostButton(clearSplitButton);
+            clearSplitButton.Click += (s, e) =>
+            {
+                _splitTenders = null;
+                RefreshSplitSummary();
+                UpdateChangeDue();
+            };
+
+            _splitSummaryLabel = new NativeLabel
+            {
+                Text = string.Empty,
+                Font = new Font(BrandTheme.FontFamily, 9, FontStyle.Bold),
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(710, 60),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(170, 22)
+            };
+
+            // Quick cash keys (commercial POS): one tap sets tendered.
+            var quickCashLabel = new NativeLabel
+            {
+                Text = "Quick Cash:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                Location = new Point(10, 112),
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Size = new Size(85, 22)
+            };
+            paymentPanel.Controls.Add(quickCashLabel);
+            var quickAmounts = new[] { 1000m, 5000m, 10000m, 20000m, 50000m, 100000m };
+            for (var qi = 0; qi < quickAmounts.Length; qi++)
+            {
+                var amount = quickAmounts[qi];
+                var quickButton = new NativeButton
+                {
+                    Text = amount.ToString("N0"),
+                    Location = new Point(100 + qi * 112, 104),
+                    Width = 104,
+                    Height = 48,
+                    Font = BrandTheme.TouchButtonFont,
+                    ToolTip = "Set tendered amount"
+                };
+                BrandTheme.StyleSecondaryButton(quickButton);
+                quickButton.Click += (s, e) => { _tenderedEdit.Value = amount; UpdateChangeDue(); };
+                paymentPanel.Controls.Add(quickButton);
+            }
+            var exactButton = new NativeButton
+            {
+                Text = "Exact",
+                Location = new Point(772, 104),
+                Width = 104,
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont,
+                ToolTip = "Tender the exact total"
+            };
+            BrandTheme.StylePrimaryButton(exactButton);
+            exactButton.Click += (s, e) => { _tenderedEdit.Value = Math.Min(NetDueAmount(), _tenderedEdit.Properties.MaxValue); UpdateChangeDue(); };
+            paymentPanel.Controls.Add(exactButton);
+
+            paymentPanel.Controls.Add(discountLabel);
+            paymentPanel.Controls.Add(_discountPercentEdit);
+            paymentPanel.Controls.Add(_loyaltyLabel);
+            paymentPanel.Controls.Add(redeemLabel);
+            paymentPanel.Controls.Add(_loyaltyRedeemEdit);
+            paymentPanel.Controls.Add(_splitTenderButton);
+            paymentPanel.Controls.Add(clearSplitButton);
+            paymentPanel.Controls.Add(_splitSummaryLabel);
 
             // Bottom buttons
             var buttonPanel = new NativePanel
@@ -337,42 +624,49 @@ namespace MMNextPOS.WinForms
 
             _saveButton = new NativeButton
             {
-                Text = "Save Sale",
-                Location = new Point(10, 15),
-                Width = 120,
-                Height = 35
+                Text = "💰 PAY / Save Sale",
+                Location = new Point(10, 10),
+                Width = 240,
+                Height = 56
             };
+            BrandTheme.StylePayButton(_saveButton);
             _saveButton.ToolTip = "Save the current sale";
             _saveButton.Click += async (s, e) => await SaveSaleAsync();
 
             _holdButton = new NativeButton
             {
-                Text = "Hold Draft",
-                Location = new Point(140, 15),
-                Width = 100,
-                Height = 35
+                Text = "⏸ Hold Draft",
+                Location = new Point(262, 10),
+                Width = 170,
+                Height = 56
             };
+            _holdButton.Font = BrandTheme.TouchButtonFont;
+            BrandTheme.StyleWarningButton(_holdButton);
             _holdButton.ToolTip = "Hold the current draft for later resumption";
             _holdButton.Click += async (s, e) => await HoldDraftAsync();
 
             _printButton = new NativeButton
             {
-                Text = "Print Receipt",
-                Location = new Point(250, 15),
-                Width = 100,
-                Height = 35,
+                Text = "🖨 Print Receipt",
+                Location = new Point(444, 10),
+                Width = 190,
+                Height = 56,
                 Enabled = false
             };
+            _printButton.Font = BrandTheme.TouchButtonFont;
+            BrandTheme.StyleSecondaryButton(_printButton);
             _printButton.ToolTip = "Print a receipt for the current sale";
             _printButton.Click += async (s, e) => await PrintReceiptAsync();
 
             _cancelButton = new NativeButton
             {
-                Text = "Cancel",
-                Location = new Point(360, 15),
-                Width = 100,
-                Height = 35
+                Text = "✕ Cancel / Void",
+                Location = new Point(646, 10),
+                Width = 190,
+                Height = 56
             };
+            _cancelButton.Font = BrandTheme.TouchButtonFont;
+            BrandTheme.StyleDangerButton(_cancelButton);
             _cancelButton.ToolTip = "Cancel the current sale and close the form";
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
@@ -385,12 +679,14 @@ namespace MMNextPOS.WinForms
             _progressBar = new NativeProgressBar
             {
                 Dock = DockStyle.Bottom,
-                Height = 24
+                Height = 18,
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.CreamAlt
             };
 
             // Assemble
             mainLayout.Controls.Add(headerPanel, 0, 0);
-            mainLayout.Controls.Add(_detailsGrid, 0, 1);
+            mainLayout.Controls.Add(cartTilesSplit, 0, 1);
             mainLayout.Controls.Add(lineButtonsPanel, 0, 2);
             mainLayout.Controls.Add(totalPanel, 0, 3);
             mainLayout.Controls.Add(paymentPanel, 0, 4);
@@ -409,13 +705,35 @@ namespace MMNextPOS.WinForms
 
                 // Load customers
                 var customers = await _customerService.GetAllAsync(CancellationToken);
+                _customers = customers.ToList();
                 _customerLookup.Properties.DataSource = customers;
+                RefreshLoyaltyLabel();
 
                 // Load products for lookup (active only, so memory filter matches DB search)
                 _allProducts = (await _productService.GetAllAsync(CancellationToken))
                     .Where(p => p.IsActive)
                     .ToList();
                 BindProductLookup();
+
+                // Categories for the tile tabs. Optional: without the
+                // service (or if it fails) tiles still work under "All".
+                if (_categoryService != null)
+                {
+                    try
+                    {
+                        _categories = (await _categoryService.GetAllAsync(CancellationToken))
+                            .Where(c => c.IsActive)
+                            .OrderBy(c => c.DisplayOrder)
+                            .ThenBy(c => c.Name)
+                            .ToList();
+                    }
+                    catch
+                    {
+                        _categories = new List<Category>();
+                    }
+                }
+                BuildCategoryTabs();
+                RefreshProductTiles();
 
                 // Load company search method preference
                 var company = await _companyService.GetAllAsync(CancellationToken);
@@ -489,6 +807,7 @@ namespace MMNextPOS.WinForms
             {
                 // Reset to full list
                 _productLookup.Properties.DataSource = _allProducts;
+                RefreshProductTiles();
                 return;
             }
 
@@ -512,6 +831,126 @@ namespace MMNextPOS.WinForms
             }).ToList();
 
             _productLookup.Properties.DataSource = matches;
+            RefreshProductTiles();
+        }
+
+        /// <summary>
+        /// Category tabs above the product tiles: All, one per active
+        /// category that has products, plus Uncategorized when needed.
+        /// </summary>
+        private void BuildCategoryTabs()
+        {
+            _categoryTabsPanel.SuspendLayout();
+            foreach (Control old in _categoryTabsPanel.Controls.Cast<Control>().ToList())
+                old.Dispose();
+            _categoryTabsPanel.Controls.Clear();
+
+            AddCategoryTab(_translationService.GetText("All"), null);
+            foreach (var category in _categories)
+            {
+                if (_allProducts.Any(p => p.CategoryId == category.Id))
+                    AddCategoryTab(category.Name, category.Id);
+            }
+            if (_allProducts.Any(p => p.CategoryId == null))
+                AddCategoryTab(_translationService.GetText("Uncategorized"), -1);
+
+            _categoryTabsPanel.ResumeLayout();
+        }
+
+        private void AddCategoryTab(string text, int? categoryId)
+        {
+            var tab = new NativeButton
+            {
+                Text = text,
+                Height = 48,
+                AutoSize = true,
+                MinimumSize = new Size(84, 44),
+                Margin = new Padding(0, 0, 6, 0),
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ToolTip = text
+            };
+            if (_selectedCategoryId == categoryId)
+                BrandTheme.StylePrimaryButton(tab);
+            else
+                BrandTheme.StyleSecondaryButton(tab);
+            tab.Click += (s, e) =>
+            {
+                _selectedCategoryId = categoryId;
+                BuildCategoryTabs();
+                RefreshProductTiles();
+            };
+            _categoryTabsPanel.Controls.Add(tab);
+        }
+
+        /// <summary>
+        /// Rebuilds the product tiles for the selected category and the
+        /// current search text. Capped so a huge catalogue stays fast;
+        /// tapping a tile adds the product to the cart (same path as
+        /// search + Add Product).
+        /// </summary>
+        private void RefreshProductTiles()
+        {
+            if (_productTilesPanel == null || _tileCountLabel == null)
+                return;
+
+            var text = _productLookup?.Text?.Trim() ?? string.Empty;
+            var useStartsWith = string.Equals(_searchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase);
+            var filtered = _allProducts.Where(p =>
+            {
+                if (_selectedCategoryId == -1 && p.CategoryId != null)
+                    return false;
+                if (_selectedCategoryId is int categoryId && categoryId != -1 && p.CategoryId != categoryId)
+                    return false;
+                if (string.IsNullOrWhiteSpace(text))
+                    return true;
+                var name = p.Name ?? string.Empty;
+                var sku = p.Sku ?? string.Empty;
+                var barcode = p.Barcode ?? string.Empty;
+                return useStartsWith
+                    ? name.StartsWith(text, StringComparison.OrdinalIgnoreCase) ||
+                      sku.StartsWith(text, StringComparison.OrdinalIgnoreCase) ||
+                      barcode.StartsWith(text, StringComparison.OrdinalIgnoreCase)
+                    : name.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                      sku.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                      barcode.Contains(text, StringComparison.OrdinalIgnoreCase);
+            }).OrderBy(p => p.Name).ToList();
+
+            const int maxTiles = 200;
+            _productTilesPanel.SuspendLayout();
+            foreach (Control old in _productTilesPanel.Controls.Cast<Control>().ToList())
+                old.Dispose();
+            _productTilesPanel.Controls.Clear();
+
+            foreach (var product in filtered.Take(maxTiles))
+            {
+                var captured = product;
+                var productName = captured.Name ?? string.Empty;
+                var displayName = productName.Length > 34
+                    ? productName.Substring(0, 34) + "…"
+                    : productName;
+                var tile = new NativeButton
+                {
+                    Text = $"{displayName}\n{captured.Price:N0}  ·  {_translationService.GetText("Stock")} {captured.StockQuantity}",
+                    Width = 158,
+                    Height = 86,
+                    Margin = new Padding(0, 0, 8, 8),
+                    Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                    ToolTip = $"{captured.Name} ({captured.Sku})"
+                };
+                if (captured.StockQuantity <= 0)
+                    BrandTheme.StyleGhostButton(tile);
+                else
+                    BrandTheme.StyleSecondaryButton(tile);
+                tile.Click += (s, e) => AddProductToLine(captured);
+                _productTilesPanel.Controls.Add(tile);
+            }
+            _productTilesPanel.ResumeLayout();
+
+            _tileCountLabel.Text = filtered.Count == 0
+                ? _translationService.GetText("No products match. Pick another category or clear the search.")
+                : filtered.Count > maxTiles
+                    ? string.Format(_translationService.GetText("Showing {0} of {1} — search or pick a category to narrow down."), maxTiles, filtered.Count)
+                    : string.Format(_translationService.GetText("{0} products — tap a tile to add it to the sale."), filtered.Count);
         }
 
         private async Task AddProductLineAsync()
@@ -589,6 +1028,7 @@ namespace MMNextPOS.WinForms
             _suppressSearch = false;
             _lastSearchText = string.Empty;
             _productLookup.Properties.DataSource = _allProducts;
+            RefreshProductTiles();
         }
 
         private void AddProductToLine(Product product)
@@ -611,6 +1051,7 @@ namespace MMNextPOS.WinForms
                 Sku = product.Sku,
                 Quantity = 1,
                 UnitPrice = product.Price,
+                OriginalUnitPrice = product.Price,
                 AvailableStock = product.StockQuantity
             };
 
@@ -651,27 +1092,115 @@ namespace MMNextPOS.WinForms
             else if (fieldName == "UnitPrice")
             {
                 if (line.UnitPrice < 0) line.UnitPrice = 0;
-                if (line.UnitPrice > 999999) line.UnitPrice = 999999;
+                if (line.UnitPrice > 99999999) line.UnitPrice = 99999999;
                 // LineTotal is computed from Quantity * UnitPrice; just refresh row + total.
                 _detailsGrid.InvalidateRow(e.RowIndex);
                 UpdateTotal();
             }
         }
 
+        private decimal SubTotalAmount() => _lineItems.Sum(l => l.LineTotal);
+
+        private decimal DiscountPercent() => _discountPercentEdit?.Value ?? 0m;
+
+        private decimal DiscountAmount()
+            => Math.Round(SubTotalAmount() * DiscountPercent() / 100m, 2, MidpointRounding.ToEven);
+
+        private Customer? SelectedCustomer()
+        {
+            if (_customerLookup.EditValue == null) return null;
+            var id = Convert.ToInt32(_customerLookup.EditValue);
+            return _customers.FirstOrDefault(c => c.Id == id);
+        }
+
+        private int LoyaltyPointsToRedeem() => (int)(_loyaltyRedeemEdit?.Value ?? 0m);
+
+        /// <summary>
+        /// Estimated loyalty redemption value for display/total. The service
+        /// re-validates authoritatively at save; an invalid request shows 0
+        /// here and is rejected with the service's message on save.
+        /// </summary>
+        private decimal LoyaltyRedeemValueEstimate()
+        {
+            var points = LoyaltyPointsToRedeem();
+            var customer = SelectedCustomer();
+            if (points <= 0 || customer == null || _loyaltyService == null) return 0m;
+            var bill = SubTotalAmount() - DiscountAmount();
+            var redemption = _loyaltyService.Redeem(customer.LoyaltyPoints, points, bill);
+            return redemption.IsValid ? redemption.ValueAmount : 0m;
+        }
+
+        private decimal NetDueAmount()
+            => Math.Max(0m, SubTotalAmount() - DiscountAmount() - LoyaltyRedeemValueEstimate());
+
+        private void RefreshLoyaltyLabel()
+        {
+            if (_loyaltyLabel == null) return;
+            var customer = SelectedCustomer();
+            _loyaltyLabel.Text = customer == null
+                ? "Loyalty: -"
+                : $"Loyalty: {customer.LoyaltyPoints:N0} pts";
+            UpdateTotal();
+        }
+
+        private void RefreshSplitSummary()
+        {
+            if (_splitSummaryLabel == null) return;
+            _splitSummaryLabel.Text = _splitTenders == null || _splitTenders.Count == 0
+                ? string.Empty
+                : string.Join(" + ", _splitTenders.Select(t => $"{t.Method} {t.Amount:N0}"));
+        }
+
+        private void OpenSplitTenderDialog()
+        {
+            if (!_lineItems.Any())
+            {
+                ShowInfo("Please add at least one product line first.");
+                return;
+            }
+            var splitService = _splitPaymentService ?? new SplitPaymentService();
+            using var dialog = new SplitTenderDialog(
+                splitService,
+                NetDueAmount(),
+                allowCredit: _customerLookup.EditValue != null,
+                existing: _splitTenders);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                _splitTenders = dialog.Tenders;
+                RefreshSplitSummary();
+                UpdateChangeDue();
+            }
+        }
+
         private void UpdateTotal()
         {
-            decimal total = _lineItems.Sum(l => l.LineTotal);
-            _totalLabel.Text = $"Total: {total:C2}";
+            if (_totalLabel == null) return;
+            var subTotal = SubTotalAmount();
+            var netDue = NetDueAmount();
+            _totalLabel.Text = netDue == subTotal
+                ? $"Total: {netDue:C2}"
+                : $"Total: {netDue:C2}  (subtotal {subTotal:C2})";
             UpdateChangeDue();
         }
 
         private void UpdateChangeDue()
         {
             if (_tenderedEdit == null || _changeDueLabel == null) return;
-            var total = _lineItems.Sum(l => l.LineTotal);
+            var total = NetDueAmount();
+            if (_splitTenders != null && _splitTenders.Count > 0)
+            {
+                var splitService = _splitPaymentService ?? new SplitPaymentService();
+                var result = splitService.Evaluate(total, _splitTenders, allowCredit: true);
+                _changeDueLabel.Text = result.ChangeAmount.ToString("C2");
+                _changeDueLabel.Appearance.ForeColor =
+                    result.RemainingAmount > 0 ? BrandTheme.Danger : BrandTheme.Primary;
+                return;
+            }
             var tendered = (decimal)_tenderedEdit.Value;
             var change = Math.Max(0m, tendered - total);
             _changeDueLabel.Text = change.ToString("C2");
+            _changeDueLabel.Appearance.ForeColor =
+                tendered > 0m && tendered < total ? BrandTheme.Danger : BrandTheme.Primary;
         }
 
         private async Task SaveSaleAsync()
@@ -699,6 +1228,39 @@ namespace MMNextPOS.WinForms
                 }
             }
 
+            // POS-standard manager approvals: discount over 10% and any
+            // unit-price override below the product price. A signed-in
+            // manager/admin holding the permission proceeds without a prompt.
+            int? approvedByUserId = null;
+            if (_serviceProvider != null && _posSecurityService != null)
+            {
+                if (_posSecurityService.RequiresManagerApproval("discount", DiscountPercent()))
+                {
+                    var (allowed, approver) = await PosUiGuard.EnsurePermissionAsync(
+                        this, _serviceProvider, PosPermissions.DiscountOverride,
+                        $"Discount {DiscountPercent():0.#}% on sale of {SubTotalAmount():N0} Ks");
+                    if (!allowed)
+                    {
+                        ShowInfo("Sale cancelled — manager approval is required for discount over 10%.");
+                        return;
+                    }
+                    approvedByUserId = approver?.Id;
+                }
+                var overridden = _lineItems.FirstOrDefault(l => l.UnitPrice < l.OriginalUnitPrice);
+                if (overridden != null && _posSecurityService.RequiresManagerApproval("priceoverride"))
+                {
+                    var (allowed, approver) = await PosUiGuard.EnsurePermissionAsync(
+                        this, _serviceProvider, PosPermissions.PriceOverride,
+                        $"Price override: {overridden.ProductName} {overridden.OriginalUnitPrice:N0} -> {overridden.UnitPrice:N0} Ks");
+                    if (!allowed)
+                    {
+                        ShowInfo("Sale cancelled — manager approval is required for price override.");
+                        return;
+                    }
+                    approvedByUserId ??= approver?.Id;
+                }
+            }
+
             try
             {
                 ShowProgress("Saving sale...");
@@ -710,12 +1272,36 @@ namespace MMNextPOS.WinForms
 
                 var customerId = Convert.ToInt32(_customerLookup.EditValue);
 
+                // Open cash shift for this cashier (cash tenders land in
+                // its drawer totals). No open shift never blocks a sale.
+                int? cashShiftId = null;
+                if (_cashShiftRepo != null && _userSession?.CurrentUser != null)
+                {
+                    try
+                    {
+                        var openShift = await _cashShiftRepo.GetOpenShiftAsync(
+                            _userSession.CurrentUser.Id, _userSession.CurrentUser.LocationId, CancellationToken);
+                        cashShiftId = openShift?.Id;
+                    }
+                    catch
+                    {
+                        // Shift lookup is best-effort at checkout.
+                    }
+                }
+
                 // Build sale
                 var sale = new Sale
                 {
                     CustomerId = customerId,
                     SaleDate = DateTime.UtcNow,
-                    TotalAmount = _lineItems.Sum(l => l.LineTotal)
+                    TotalAmount = NetDueAmount(),
+                    DiscountAmount = DiscountAmount(),
+                    TerminalId = PosUiGuard.TerminalId(_serviceProvider),
+                    CashShiftId = cashShiftId,
+                    // Stamp the cashier so the sales list can show/filter by
+                    // cashier and cashiers see only their own sales.
+                    CreatedBy = _userSession?.CurrentUser?.Id,
+                    LocationId = _userSession?.CurrentUser?.LocationId
                 };
 
                 var details = _lineItems.Select(l => new SaleDetail
@@ -725,15 +1311,18 @@ namespace MMNextPOS.WinForms
                     UnitPrice = l.UnitPrice
                 }).ToList();
 
-                // Build payment instruction from the payment panel.
-                var netAmount = _lineItems.Sum(l => l.LineTotal);
+                // Build payment instruction from the payment panel: split
+                // tenders when chosen, otherwise the single tender as before.
                 var tendered = (decimal)_tenderedEdit.Value;
                 var payment = new SalePaymentRequest
                 {
                     AmountTendered = tendered,
                     Method = _paymentMethodCombo.Text,
                     ReferenceNo = null,
-                    Notes = null
+                    Notes = null,
+                    Tenders = _splitTenders is { Count: > 0 } ? _splitTenders : null,
+                    LoyaltyPointsToRedeem = LoyaltyPointsToRedeem(),
+                    ApprovedByUserId = approvedByUserId
                 };
 
                 // Create sale via service
@@ -748,8 +1337,13 @@ namespace MMNextPOS.WinForms
                 }
 
                 ShowInfo($"Sale #{createdSale.Id} created successfully!\n" +
-                         $"Paid: {createdSale.PaidAmount:C2} | Change: {createdSale.ChangeAmount:C2} | " +
-                         $"Outstanding: {createdSale.NetAmount - createdSale.PaidAmount:C2}");
+                         $"Paid: {createdSale.PaidAmount:C2} ({createdSale.PaymentMethod}) | Change: {createdSale.ChangeAmount:C2} | " +
+                         $"Outstanding: {createdSale.NetAmount - createdSale.PaidAmount:C2}" +
+                         (createdSale.LoyaltyPointsEarned > 0 || createdSale.LoyaltyPointsRedeemed > 0
+                             ? $"\nLoyalty: earned {createdSale.LoyaltyPointsEarned} pts" +
+                               (createdSale.LoyaltyPointsRedeemed > 0
+                                   ? $", redeemed {createdSale.LoyaltyPointsRedeemed} pts" : string.Empty)
+                             : string.Empty));
                 _printButton.Enabled = true;
                 this.DialogResult = DialogResult.OK;
             }
@@ -852,6 +1446,79 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        /// <summary>
+        /// Routes the completed sale to the configured thermal printer.
+        /// Returns true when printed; false means "use the PDF fallback"
+        /// (no printer configured, or sending failed and was reported).
+        /// </summary>
+        private async Task<bool> TryPrintThermalReceiptAsync(int saleId)
+        {
+            try
+            {
+                var sale = await _salesService.GetByIdAsync(saleId, CancellationToken);
+                if (sale == null)
+                    return false;
+                var details = await _salesService.GetSaleDetailsAsync(saleId, CancellationToken);
+                var companies = await _companyService.GetAllAsync(CancellationToken);
+                var company = companies.FirstOrDefault(co => co.IsActive) ?? companies.FirstOrDefault();
+
+                var items = new List<ReceiptLineItem>();
+                foreach (var detail in details)
+                {
+                    var product = _allProducts.FirstOrDefault(pr => pr.Id == detail.ProductId)
+                        ?? await _productService.GetByIdAsync(detail.ProductId, CancellationToken);
+                    items.Add(new ReceiptLineItem(
+                        product?.Name ?? $"Product #{detail.ProductId}",
+                        detail.Quantity,
+                        detail.UnitPrice,
+                        detail.LineTotal));
+                }
+
+                var document = new ReceiptDocument
+                {
+                    ShopName = company?.Name ?? "MMNext POS",
+                    ShopAddress = company?.Address,
+                    ShopPhone = company?.Phone,
+                    Title = "Receipt",
+                    InvoiceNo = sale.InvoiceNo ?? sale.Id.ToString(),
+                    IssuedAt = sale.SaleDate.ToLocalTime(),
+                    CustomerName = sale.CustomerName ?? _customerLookup.Text,
+                    Items = items,
+                    SubTotal = sale.SubTotal,
+                    DiscountAmount = sale.DiscountAmount,
+                    TaxAmount = sale.TaxAmount,
+                    TotalAmount = sale.TotalAmount,
+                    PaidAmount = sale.PaidAmount,
+                    ChangeAmount = sale.ChangeAmount,
+                    PaymentMethod = sale.PaymentMethod
+                };
+
+                var isCash = string.Equals(
+                    sale.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase);
+                var result = await _printRouter!.PrintReceiptAsync(
+                    document, "Receipt", openCashDrawer: isCash ? null : false,
+                    CancellationToken).ConfigureAwait(true);
+
+                if (result.Sent)
+                {
+                    ShowInfo($"Receipt printed to {result.PrinterName}.");
+                    return true;
+                }
+                if (result.Status == PrintRouteStatus.Failed)
+                    ShowError($"Thermal print failed: {result.Error}\nSaving PDF receipt instead.");
+                return false;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Thermal print failed: {ex.Message}\nSaving PDF receipt instead.");
+                return false;
+            }
+        }
+
         private async Task PrintReceiptAsync()
         {
             int saleIdToPrint = 0;
@@ -899,6 +1566,16 @@ namespace MMNextPOS.WinForms
                 ShowProgress("Printing receipt...");
                 SetWaitCursor(true);
                 _printButton.Enabled = false;
+
+                // Thermal routing first: when a Receipt printer is
+                // configured, print ESC/POS (with cash-drawer kick for
+                // cash sales) and skip the PDF. No printer configured
+                // or a send failure falls back to the PDF receipt below.
+                if (_printRouter != null && _lastCompletedSaleId > 0 &&
+                    await TryPrintThermalReceiptAsync(saleIdToPrint).ConfigureAwait(true))
+                {
+                    return;
+                }
 
                 // Generate receipt PDF using report service with Myanmar Unicode support
                 var report = new SaleReceiptReport(_salesService, _productService, _customerService, _translationService);
@@ -1058,6 +1735,7 @@ namespace MMNextPOS.WinForms
             public string Sku { get; set; } = string.Empty;
             public int Quantity { get; set; }
             public decimal UnitPrice { get; set; }
+            public decimal OriginalUnitPrice { get; set; }
             public int AvailableStock { get; set; }
             public decimal LineTotal => Quantity * UnitPrice;
         }

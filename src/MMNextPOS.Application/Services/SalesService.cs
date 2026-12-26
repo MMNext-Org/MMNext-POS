@@ -30,6 +30,16 @@ namespace MMNextPOS.Application.Services
         private readonly IPaymentService _paymentService;
         private readonly ITaxRateService _taxRateService;
         private readonly ISalePrintService _salePrintService;
+        private readonly ISyncOutboxService? _outbox;
+        private readonly IProductLocationStockRepository? _locationStockRepo;
+        // POS-standards wiring (split tender, loyalty, cash shift, credit
+        // limit). Optional so existing constructions/tests keep working;
+        // DI supplies them and the checkout features activate.
+        private readonly ISplitPaymentService? _splitPaymentService;
+        private readonly ILoyaltyService? _loyaltyService;
+        private readonly ILoyaltyTransactionRepository? _loyaltyRepo;
+        private readonly ICustomerRepository? _customerRepo;
+        private readonly ICashShiftRepository? _cashShiftRepo;
 
         public SalesService(
             ISaleRepository saleRepo,
@@ -45,7 +55,14 @@ namespace MMNextPOS.Application.Services
             ISalesReturnDetailRepository salesReturnDetailRepo,
             IReturnNumberGenerator returnNumberGenerator,
             IPaymentService paymentService,
-            ITaxRateService taxRateService, ISalePrintService salePrintService)
+            ITaxRateService taxRateService, ISalePrintService salePrintService,
+            ISyncOutboxService? outbox = null,
+            IProductLocationStockRepository? locationStockRepo = null,
+            ISplitPaymentService? splitPaymentService = null,
+            ILoyaltyService? loyaltyService = null,
+            ILoyaltyTransactionRepository? loyaltyRepo = null,
+            ICustomerRepository? customerRepo = null,
+            ICashShiftRepository? cashShiftRepo = null)
         {
             _saleRepo = saleRepo ?? throw new ArgumentNullException(nameof(saleRepo));
             _saleDetailRepo = saleDetailRepo ?? throw new ArgumentNullException(nameof(saleDetailRepo));
@@ -62,6 +79,17 @@ namespace MMNextPOS.Application.Services
             _paymentService = paymentService ?? throw new ArgumentNullException(nameof(paymentService));
             _taxRateService = taxRateService ?? throw new ArgumentNullException(nameof(taxRateService));
             _salePrintService = salePrintService ?? throw new ArgumentNullException(nameof(salePrintService));
+            // Optional so existing constructions/tests keep working; DI supplies it.
+            // When present, sync events enqueue in the SAME transaction as the
+            // business write (shared UnitOfWork connection), so an event can
+            // never be lost or orphaned. See docs/OFFLINE-SYNC-DESIGN.md.
+            _outbox = outbox;
+            _locationStockRepo = locationStockRepo;
+            _splitPaymentService = splitPaymentService;
+            _loyaltyService = loyaltyService;
+            _loyaltyRepo = loyaltyRepo;
+            _customerRepo = customerRepo;
+            _cashShiftRepo = cashShiftRepo;
         }
 
         /// <inheritdoc />
@@ -155,20 +183,112 @@ namespace MMNextPOS.Application.Services
                     throw new ValidationException("Sale net amount cannot be negative.");
                 }
 
-                // 4) Payment allocation. Only the amount actually applied to this sale is
-                //    revenue; any excess is change. The unpaid remainder is the receivable.
-                var tendered = payment?.AmountTendered ?? sale.PaidAmount;
-                if (tendered < 0m)
+                // Customer row drives loyalty + credit-limit checks. Loaded
+                // only when the POS-standards repositories are wired (DI);
+                // legacy constructions keep the exact old behaviour.
+                Customer? customer = null;
+                if (_customerRepo != null && sale.CustomerId > 0)
                 {
-                    throw new ValidationException("Tendered amount must be non-negative.");
+                    customer = await _customerRepo.GetByIdAsync(sale.CustomerId, cancellationToken).ConfigureAwait(false);
                 }
 
-                var appliedAmount = Math.Min(tendered, netAmount);
-                var changeAmount = Math.Max(0m, tendered - netAmount);
-                var unpaidAmount = Math.Round(netAmount - appliedAmount, 2, MidpointRounding.ToEven);
+                // 4a) Loyalty redemption: points value becomes an extra
+                // header discount, capped by LoyaltyService (bill-% cap,
+                // minimum, balance). Earn is computed after payment below.
+                var loyaltyPointsRedeemed = 0;
+                var loyaltyRedeemValue = 0m;
+                if (payment != null && payment.LoyaltyPointsToRedeem > 0)
+                {
+                    if (customer == null || _loyaltyService == null)
+                        throw new ValidationException("Loyalty redemption needs a registered customer.");
+                    var redemption = _loyaltyService.Redeem(
+                        customer.LoyaltyPoints, payment.LoyaltyPointsToRedeem, netAmount);
+                    if (!redemption.IsValid)
+                        throw new ValidationException(redemption.Error ?? "Loyalty redemption is not valid.");
+                    loyaltyPointsRedeemed = redemption.PointsUsed;
+                    loyaltyRedeemValue = redemption.ValueAmount;
+                    netAmount = Math.Round(netAmount - loyaltyRedeemValue, 2, MidpointRounding.ToEven);
+                }
+
+                // 4) Payment allocation. Only the amount actually applied to this sale is
+                //    revenue; any excess is change. The unpaid remainder is the receivable.
+                //    Split tender (several methods on one bill) is evaluated by
+                //    SplitPaymentService: change only from cash, non-cash may
+                //    never overpay, shortfall is credit/outstanding.
+                decimal appliedAmount;
+                decimal changeAmount;
+                decimal unpaidAmount;
+                decimal cashAppliedAmount;
+                string paymentMethodLabel;
+                var tenderRows = new List<(string Method, decimal Amount, string? ReferenceNo)>();
+                if (payment?.Tenders != null && payment.Tenders.Count > 0)
+                {
+                    var splitService = _splitPaymentService ?? new SplitPaymentService();
+                    var split = splitService.Evaluate(netAmount, payment.Tenders, allowCredit: sale.CustomerId > 0);
+                    if (!split.IsValid)
+                        throw new ValidationException(string.Join(" ", split.Errors));
+                    appliedAmount = split.AppliedTotal;
+                    changeAmount = split.ChangeAmount;
+                    unpaidAmount = split.RemainingAmount;
+                    foreach (var group in payment.Tenders
+                        .Where(t => !string.Equals(t.Method?.Trim(), "Credit", StringComparison.OrdinalIgnoreCase))
+                        .GroupBy(t => t.Method.Trim(), StringComparer.OrdinalIgnoreCase))
+                    {
+                        var amount = group.Sum(t => t.Amount);
+                        if (string.Equals(group.Key, "Cash", StringComparison.OrdinalIgnoreCase))
+                            amount = Math.Max(0m, amount - changeAmount);
+                        if (amount > 0m)
+                            tenderRows.Add((group.Key, Math.Round(amount, 2, MidpointRounding.ToEven),
+                                group.Select(t => t.ReferenceNo).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r))));
+                    }
+                    cashAppliedAmount = tenderRows
+                        .Where(r => string.Equals(r.Method, "Cash", StringComparison.OrdinalIgnoreCase))
+                        .Sum(r => r.Amount);
+                    paymentMethodLabel = tenderRows.Count == 1 ? tenderRows[0].Method
+                        : tenderRows.Count > 1 ? "Split" : "Credit";
+                }
+                else
+                {
+                    var tendered = payment?.AmountTendered ?? sale.PaidAmount;
+                    if (tendered < 0m)
+                    {
+                        throw new ValidationException("Tendered amount must be non-negative.");
+                    }
+                    appliedAmount = Math.Min(tendered, netAmount);
+                    changeAmount = Math.Max(0m, tendered - netAmount);
+                    unpaidAmount = Math.Round(netAmount - appliedAmount, 2, MidpointRounding.ToEven);
+                    paymentMethodLabel = payment?.Method
+                        ?? sale.PaymentMethod
+                        ?? (appliedAmount > 0m ? "Cash" : "Credit");
+                    cashAppliedAmount = string.Equals(paymentMethodLabel, "Cash", StringComparison.OrdinalIgnoreCase)
+                        ? appliedAmount : 0m;
+                    if (appliedAmount > 0m)
+                        tenderRows.Add((paymentMethodLabel, appliedAmount, payment?.ReferenceNo));
+                }
+
+                // Credit limit: only enforced when the shop set one on the
+                // customer (null/0 = no limit configured, legacy behaviour).
+                // Existing open outstanding counts against the limit.
+                if (unpaidAmount > 0m && customer?.CreditLimit is > 0m)
+                {
+                    var openRows = await _outstandingService.GetCustomerOutstandingAsync(
+                        customer.Id, cancellationToken).ConfigureAwait(false);
+                    var existingExposure = openRows
+                        .Where(o => string.Equals(o.Status, "Open", StringComparison.OrdinalIgnoreCase))
+                        .Sum(o => o.DebitAmount - o.CreditAmount);
+                    if (existingExposure + unpaidAmount > customer.CreditLimit.Value)
+                        throw new ValidationException(
+                            $"Credit limit exceeded for {customer.Name}: limit {customer.CreditLimit.Value:C2}, " +
+                            $"already outstanding {Math.Max(0m, existingExposure):C2}, this sale unpaid {unpaidAmount:C2}.");
+                }
+
+                // Loyalty earn on the amount actually paid at the till.
+                var loyaltyPointsEarned = customer != null && _loyaltyService != null
+                    ? _loyaltyService.EarnPoints(appliedAmount)
+                    : 0;
 
                 sale.SubTotal = Math.Round(lineSubTotal, 2, MidpointRounding.ToEven);
-                sale.DiscountAmount = Math.Round(lineDiscount + headerDiscount, 2, MidpointRounding.ToEven);
+                sale.DiscountAmount = Math.Round(lineDiscount + headerDiscount + loyaltyRedeemValue, 2, MidpointRounding.ToEven);
                 sale.TaxAmount = Math.Round(lineTax + headerTax, 2, MidpointRounding.ToEven);
                 sale.NetAmount = netAmount;
                 // TotalAmount is the legacy column name and is kept as an exact alias of NetAmount
@@ -176,9 +296,9 @@ namespace MMNextPOS.Application.Services
                 sale.TotalAmount = netAmount;
                 sale.PaidAmount = appliedAmount;
                 sale.ChangeAmount = changeAmount;
-                sale.PaymentMethod = payment?.Method
-                    ?? sale.PaymentMethod
-                    ?? (appliedAmount > 0m ? "Cash" : "Credit");
+                sale.PaymentMethod = paymentMethodLabel;
+                sale.LoyaltyPointsEarned = loyaltyPointsEarned;
+                sale.LoyaltyPointsRedeemed = loyaltyPointsRedeemed;
 
                 // 5) Atomic stock reservation per line. InsufficientStockException
                 //    on any line rolls the whole transaction back; no later lines run.
@@ -191,7 +311,20 @@ namespace MMNextPOS.Application.Services
                 }
                 foreach (var d in aggregated)
                 {
-                    var ok = await _productRepo.TryDecrementStockAsync(d.ProductId, d.Quantity, stockLocationId, "Sale", cancellationToken).ConfigureAwait(false);
+                    // Per-location balance first when tracked there; a
+                    // shortfall at this branch blocks the sale even if
+                    // another branch holds stock. Untracked locations
+                    // fall through to the global total as before.
+                    var locationOk = await LocationStockHelper.TryAdjustOutboundAsync(
+                        _locationStockRepo, d.ProductId, stockLocationId, d.Quantity, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!locationOk)
+                    {
+                        var p = await _productRepo.GetByIdAsync(d.ProductId, cancellationToken).ConfigureAwait(false);
+                        throw new InsufficientStockException(
+                            $"Insufficient stock at location {stockLocationId} for product {p?.Name ?? d.ProductId.ToString()}.");
+                    }
+                    var ok = await _productRepo.TryDecrementStockAsync(d.ProductId, d.Quantity, 0, "Sale", cancellationToken).ConfigureAwait(false);
                     if (!ok)
                     {
                         var p = await _productRepo.GetByIdAsync(d.ProductId, cancellationToken).ConfigureAwait(false);
@@ -216,7 +349,7 @@ namespace MMNextPOS.Application.Services
                 var createdSale = await _saleRepo.CreateSaleWithDetailsAsync(sale, rounded, cancellationToken).ConfigureAwait(false);
 
                 // 7) Stock movement header + one detail per sale line.
-                await _stockMovementService.AddSaleMovementAsync(createdSale, (IReadOnlyList<SaleDetail>)rounded, createdByUserId: null, cancellationToken).ConfigureAwait(false);
+                var saleMovement = await _stockMovementService.AddSaleMovementAsync(createdSale, (IReadOnlyList<SaleDetail>)rounded, createdByUserId: null, cancellationToken).ConfigureAwait(false);
 
                 // 8) Auto-generated invoice number + Invoice row, linked back to the sale.
                 //    AmountDue is only the unpaid portion; a paid cash sale has zero due.
@@ -273,6 +406,12 @@ namespace MMNextPOS.Application.Services
                         ChangeAmount = createdSale.ChangeAmount,
                         PaymentMethod = createdSale.PaymentMethod,
                         UnpaidAmount = unpaidAmount,
+                        TerminalId = createdSale.TerminalId,
+                        CashShiftId = createdSale.CashShiftId,
+                        LoyaltyPointsEarned = loyaltyPointsEarned,
+                        LoyaltyPointsRedeemed = loyaltyPointsRedeemed,
+                        ApprovedByUserId = payment?.ApprovedByUserId,
+                        Tenders = tenderRows.Select(r => new { r.Method, r.Amount }).ToList(),
                         LineCount = rounded.Count
                     },
                     userId: null,
@@ -284,24 +423,96 @@ namespace MMNextPOS.Application.Services
                 var printOutput = await _salePrintService.GenerateSalePrintAsync(createdSale).ConfigureAwait(false);
                 // Optionally log or store print output here if needed for later retrieval
 
-                // 11) Payment record for the applied amount only (never the tendered excess).
-                if (appliedAmount > 0m && createdSale.CustomerId > 0)
+                // 11) Payment record(s) for the applied amount only (never the
+                // tendered excess). Split tender = one row per tender, which
+                // is exactly what the payment-method breakdown report sums.
+                if (createdSale.CustomerId > 0)
                 {
-                    var paymentRecord = new Payment
+                    var tenderIndex = 0;
+                    foreach (var tender in tenderRows)
                     {
-                        PaymentNo = $"PAY-{invoiceNo}",
-                        PaymentType = "Customer",
-                        SaleId = createdSale.Id,
-                        CustomerId = createdSale.CustomerId,
-                        Amount = appliedAmount,
-                        Method = createdSale.PaymentMethod ?? "Cash",
-                        ReferenceNo = payment?.ReferenceNo,
-                        PaymentDate = createdSale.SaleDate,
-                        Status = "Completed",
-                        Notes = payment?.Notes,
-                        Description = $"Payment for sale {invoiceNo}"
-                    };
-                    await _paymentService.AddAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
+                        tenderIndex++;
+                        var paymentRecord = new Payment
+                        {
+                            PaymentNo = tenderIndex == 1 ? $"PAY-{invoiceNo}" : $"PAY-{invoiceNo}-{tenderIndex}",
+                            PaymentType = "Customer",
+                            SaleId = createdSale.Id,
+                            CustomerId = createdSale.CustomerId,
+                            Amount = tender.Amount,
+                            Method = tender.Method,
+                            ReferenceNo = tender.ReferenceNo,
+                            PaymentDate = createdSale.SaleDate,
+                            Status = "Completed",
+                            Notes = payment?.Notes,
+                            Description = $"Payment for sale {invoiceNo}"
+                        };
+                        await _paymentService.AddAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                // 12) Loyalty ledger + customer balance, same transaction as
+                // the sale so points can never be earned/redeemed twice.
+                if (customer != null && _customerRepo != null
+                    && (loyaltyPointsRedeemed > 0 || loyaltyPointsEarned > 0))
+                {
+                    var balance = customer.LoyaltyPoints;
+                    if (loyaltyPointsRedeemed > 0)
+                    {
+                        balance -= loyaltyPointsRedeemed;
+                        if (_loyaltyRepo != null)
+                        {
+                            await _loyaltyRepo.AddAsync(new LoyaltyTransaction
+                            {
+                                CustomerId = customer.Id,
+                                SaleId = createdSale.Id,
+                                TransactionType = "Redeem",
+                                Points = -loyaltyPointsRedeemed,
+                                BalanceAfter = balance,
+                                Notes = $"Redeemed on sale {invoiceNo} ({loyaltyRedeemValue:C2})"
+                            }, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    if (loyaltyPointsEarned > 0)
+                    {
+                        balance += loyaltyPointsEarned;
+                        if (_loyaltyRepo != null && _loyaltyService != null)
+                        {
+                            await _loyaltyRepo.AddAsync(new LoyaltyTransaction
+                            {
+                                CustomerId = customer.Id,
+                                SaleId = createdSale.Id,
+                                TransactionType = "Earn",
+                                Points = loyaltyPointsEarned,
+                                BalanceAfter = balance,
+                                ExpiresAt = _loyaltyService.ExpiryFor(DateTime.UtcNow),
+                                Notes = $"Earned on sale {invoiceNo}"
+                            }, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    customer.LoyaltyPoints = balance;
+                    await _customerRepo.UpdateAsync(customer, cancellationToken).ConfigureAwait(false);
+                }
+
+                // 13) Cash drawer: cash tenders land in the open shift so the
+                // X/Z expected-cash figure is derived, never typed. A stale
+                // (closed/missing) shift never blocks the sale itself.
+                if (createdSale.CashShiftId.HasValue && _cashShiftRepo != null && cashAppliedAmount > 0m)
+                {
+                    var shift = await _cashShiftRepo.GetByIdAsync(createdSale.CashShiftId.Value, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (shift != null && string.Equals(shift.Status, "Open", StringComparison.OrdinalIgnoreCase))
+                    {
+                        shift.CashSales = Math.Round(shift.CashSales + cashAppliedAmount, 2, MidpointRounding.ToEven);
+                        await _cashShiftRepo.UpdateAsync(shift, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                // Offline-sync outbox, INSIDE the transaction: sale + stock
+                // movement events commit or roll back with the sale itself.
+                if (_outbox != null)
+                {
+                    await _outbox.EnqueueSaleAsync(createdSale, cancellationToken).ConfigureAwait(false);
+                    await _outbox.EnqueueStockMovementAsync(saleMovement, cancellationToken).ConfigureAwait(false);
                 }
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -393,15 +604,31 @@ namespace MMNextPOS.Application.Services
             return await _saleDetailRepo.GetBySaleIdAsync(saleId, cancellationToken);
         }
 
+        public async Task<IReadOnlyDictionary<int, int>> GetSaleItemCountsAsync(
+            IReadOnlyCollection<int> saleIds, CancellationToken cancellationToken = default)
+        {
+            if (saleIds == null || saleIds.Count == 0)
+                return new Dictionary<int, int>();
+
+            var wanted = new HashSet<int>(saleIds);
+            var details = await _saleDetailRepo.GetAllAsync(cancellationToken);
+            return details
+                .Where(d => wanted.Contains(d.SaleId))
+                .GroupBy(d => d.SaleId)
+                .ToDictionary(g => g.Key, g => g.Sum(d => d.Quantity));
+        }
+
         /// <summary>
-        /// Combines repeated lines for the same product into one line. The
-        /// last-seen UnitPrice wins, and quantities, discounts, and taxes are summed.
+        /// Combines repeated lines for the same product at the same unit
+        /// price into one line; quantities, discounts, and taxes are summed.
+        /// Lines at different prices stay separate so aggregation can never
+        /// change the money total (QA 2026-12, finding C4).
         /// Throws if any line has a non-positive quantity.
         /// </summary>
         public static IList<SaleDetail> AggregateDuplicateLines(IList<SaleDetail> input)
         {
-            var byProduct = new Dictionary<int, SaleDetail>();
-            var order = new List<int>();
+            var byProduct = new Dictionary<(int ProductId, decimal UnitPrice), SaleDetail>();
+            var order = new List<(int ProductId, decimal UnitPrice)>();
             foreach (var d in input)
             {
                 if (d.Quantity <= 0)
@@ -426,16 +653,16 @@ namespace MMNextPOS.Application.Services
                 {
                     throw new ValidationException($"Line discount amount ({d.DiscountAmount:C2}) cannot exceed line subtotal ({lineSubtotal:C2}).");
                 }
-                if (byProduct.TryGetValue(d.ProductId, out var existing))
+                var key = (d.ProductId, d.UnitPrice);
+                if (byProduct.TryGetValue(key, out var existing))
                 {
                     existing.Quantity += d.Quantity;
-                    existing.UnitPrice = d.UnitPrice;
                     existing.DiscountAmount += d.DiscountAmount;
                     existing.TaxAmount += d.TaxAmount;
                 }
                 else
                 {
-                    byProduct[d.ProductId] = new SaleDetail
+                    byProduct[key] = new SaleDetail
                     {
                         ProductId = d.ProductId,
                         Quantity = d.Quantity,
@@ -443,10 +670,10 @@ namespace MMNextPOS.Application.Services
                         DiscountAmount = d.DiscountAmount,
                         TaxAmount = d.TaxAmount
                     };
-                    order.Add(d.ProductId);
+                    order.Add(key);
                 }
             }
-            return order.Select(pid => byProduct[pid]).ToList();
+            return order.Select(key => byProduct[key]).ToList();
         }
 
         /// <summary>
@@ -492,6 +719,15 @@ namespace MMNextPOS.Application.Services
                     throw new ValidationException($"Cannot return a {sale.Status?.ToLower() ?? "unknown"} sale.");
                 }
 
+                // The refund/credit must go to the customer who bought, never
+                // to a caller-supplied different customer (QA C3).
+                if (returnRequest.CustomerId > 0 && sale.CustomerId > 0
+                    && returnRequest.CustomerId != sale.CustomerId)
+                {
+                    throw new ValidationException(
+                        "Return customer does not match the original sale customer.");
+                }
+
                 // 2) Get the original sale details for validation
                 var saleDetails = await _saleDetailRepo.GetBySaleIdAsync(returnRequest.SaleId, cancellationToken).ConfigureAwait(false);
 
@@ -513,6 +749,12 @@ namespace MMNextPOS.Application.Services
                 // 4) Validate each aggregated line against the original sale.
                 //    The refund price always comes from the original sale line;
                 //    any caller-supplied UnitPrice is ignored.
+                var lineTotalsSum = saleDetails.Sum(d => d.CalculateLineTotal());
+                var effectiveNet = sale.NetAmount > 0m ? sale.NetAmount : sale.TotalAmount;
+                var headerFactor = lineTotalsSum > 0m && effectiveNet > 0m
+                    ? effectiveNet / lineTotalsSum
+                    : 1m;
+
                 var validatedLines = new List<(SaleDetail Original, int Quantity, decimal RefundAmount, string? Reason)>();
                 foreach (var returnLine in aggregatedLines)
                 {
@@ -544,11 +786,13 @@ namespace MMNextPOS.Application.Services
                     }
 
                     // Prorate the original line total (which already includes the
-                    // line discount and tax) by the returned fraction, so a partial
-                    // return refunds exactly its share of what was paid.
+                    // line discount and tax) by the returned fraction, then apply
+                    // the header-level factor (net / sum of line totals) so a
+                    // header discount/tax is shared too: a full return can never
+                    // refund more than the sale net (QA C3).
                     var originalLineTotal = originalDetail.CalculateLineTotal();
                     var refundAmount = Math.Round(
-                        originalLineTotal * returnLine.Quantity / originalDetail.Quantity,
+                        originalLineTotal * returnLine.Quantity / originalDetail.Quantity * headerFactor,
                         2, MidpointRounding.ToEven);
 
                     validatedLines.Add((originalDetail, returnLine.Quantity, refundAmount, returnLine.Reason));
@@ -606,27 +850,46 @@ namespace MMNextPOS.Application.Services
                     }
 
                     // Create stock movement for the return
-                    await _stockMovementService.AddReturnMovementAsync(
+                    var returnMovement = await _stockMovementService.AddReturnMovementAsync(
                         returnId: createdReturn.Id,
                         productId: originalDetail.ProductId,
                         quantity: quantity,
                         unitCost: originalDetail.UnitPrice,
-                        locationId: null,
+                        locationId: sale.LocationId,
                         createdByUserId: returnRequest.CreatedByUserId,
                         reason: reason ?? returnRequest.Reason ?? "Customer return",
                         cancellationToken: cancellationToken).ConfigureAwait(false);
+
+                    if (_outbox != null)
+                        await _outbox.EnqueueStockMovementAsync(returnMovement, cancellationToken).ConfigureAwait(false);
                 }
 
                 // 7) Update the return header with total amount
                 salesReturn.TotalAmount = totalReturnAmount;
                 await _salesReturnRepo.UpdateAsync(salesReturn, cancellationToken).ConfigureAwait(false);
 
+                // 7b) Mark the sale Returned / PartiallyReturned so it can no
+                // longer be voided (double stock restore) and reports stop
+                // counting it as a plain completed sale (QA C1).
+                var returnedByDetail = new Dictionary<int, int>();
+                foreach (var detail in saleDetails)
+                {
+                    var prior = await _salesReturnDetailRepo
+                        .GetBySaleDetailIdAsync(detail.Id, cancellationToken).ConfigureAwait(false);
+                    returnedByDetail[detail.Id] = prior.Sum(r => r.Quantity);
+                }
+                var allReturned = saleDetails.All(d =>
+                    returnedByDetail.TryGetValue(d.Id, out var q) && q >= d.Quantity);
+                sale.Status = allReturned ? "Returned" : "PartiallyReturned";
+                await _saleRepo.UpdateAsync(sale, cancellationToken).ConfigureAwait(false);
+
                 // 8) Update customer outstanding (credit the customer)
-                if (returnRequest.CustomerId > 0 && totalReturnAmount > 0m)
+                var creditCustomerId = sale.CustomerId > 0 ? sale.CustomerId : returnRequest.CustomerId;
+                if (creditCustomerId > 0 && totalReturnAmount > 0m)
                 {
                     var credit = new CustomerOutstanding
                     {
-                        CustomerId = returnRequest.CustomerId,
+                        CustomerId = creditCustomerId,
                         SaleId = returnRequest.SaleId,
                         TransactionDate = DateTime.UtcNow,
                         DebitAmount = 0m,
@@ -657,6 +920,13 @@ namespace MMNextPOS.Application.Services
                     userName: null,
                     description: $"Return {createdReturn.ReturnNo} processed: {validatedLines.Count} lines, total {totalReturnAmount:C2}",
                     cancellationToken: cancellationToken).ConfigureAwait(false);
+
+                // Offline-sync outbox, INSIDE the transaction (see CreateSale).
+                if (_outbox != null)
+                {
+                    createdReturn.TotalAmount = totalReturnAmount;
+                    await _outbox.EnqueueSaleReturnAsync(createdReturn, cancellationToken).ConfigureAwait(false);
+                }
 
                 await _unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return createdReturn;
@@ -774,6 +1044,31 @@ namespace MMNextPOS.Application.Services
                     createdByUserId: 0,
                     reason: $"Void sale #{saleId}: {reason}",
                     cancellationToken: cancellationToken).ConfigureAwait(false);
+
+                // 5b) Cash refund leaves the drawer: if the sale was rung
+                // into a still-open shift, record the cash portion as a
+                // shift refund so expected cash stays correct for Z-report.
+                if (sale.CashShiftId.HasValue && _cashShiftRepo != null)
+                {
+                    var salePayments = await _paymentService.GetBySaleAsync(sale.Id, cancellationToken)
+                        .ConfigureAwait(false);
+                    var cashPaid = salePayments
+                        .Where(p => string.Equals(p.Method, "Cash", StringComparison.OrdinalIgnoreCase))
+                        .Sum(p => p.Amount);
+                    if (cashPaid <= 0m
+                        && string.Equals(sale.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase))
+                        cashPaid = sale.PaidAmount;
+                    if (cashPaid > 0m)
+                    {
+                        var shift = await _cashShiftRepo.GetByIdAsync(sale.CashShiftId.Value, cancellationToken)
+                            .ConfigureAwait(false);
+                        if (shift != null && string.Equals(shift.Status, "Open", StringComparison.OrdinalIgnoreCase))
+                        {
+                            shift.CashRefunds = Math.Round(shift.CashRefunds + cashPaid, 2, MidpointRounding.ToEven);
+                            await _cashShiftRepo.UpdateAsync(shift, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                }
 
                 // 6) Audit log
                 await _auditService.LogAsync(

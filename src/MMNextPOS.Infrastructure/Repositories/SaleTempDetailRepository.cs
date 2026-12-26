@@ -20,8 +20,8 @@ namespace MMNextPOS.Infrastructure.Repositories
         /// <inheritdoc />
         public async Task<IReadOnlyList<SaleTempDetail>> GetBySaleTempIdAsync(int saleTempId, CancellationToken cancellationToken = default)
         {
-            const string sql = @"SELECT * FROM SaleTempDetails WHERE SaleTempId = @SaleTempId AND IsDeleted = 0";
-            var result = await Connection.QueryAsync<SaleTempDetail>(sql, new { SaleTempId = saleTempId }, Transaction).ConfigureAwait(false);
+            const string sql = @"SELECT * FROM SaleTempDetails WHERE SaleTempId = @SaleTempId AND IsDeleted = 0 AND TenantId = @TenantId";
+            var result = await Connection.QueryAsync<SaleTempDetail>(sql, new { SaleTempId = saleTempId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 
@@ -29,8 +29,8 @@ namespace MMNextPOS.Infrastructure.Repositories
         public async Task DeleteBySaleTempIdAsync(int saleTempId, CancellationToken cancellationToken = default)
         {
             // Soft delete all details for a SaleTemp
-            var sql = @"UPDATE SaleTempDetails SET IsDeleted = 1 WHERE SaleTempId = @SaleTempId";
-            await Connection.ExecuteAsync(sql, new { SaleTempId = saleTempId }, Transaction).ConfigureAwait(false);
+            var sql = @"UPDATE SaleTempDetails SET IsDeleted = 1 WHERE SaleTempId = @SaleTempId AND TenantId = @TenantId";
+            await Connection.ExecuteAsync(sql, new { SaleTempId = saleTempId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
         }
     }
 }

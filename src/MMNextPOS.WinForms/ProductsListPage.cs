@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -9,15 +8,21 @@ using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
-
-
+using MMNextPOS.Infrastructure.Repositories;
+using MMNextPOS.WinForms.Reports;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// List page for Products entity using the generic ListPage base class.
-    /// Implements create/edit/delete via ProductEditForm and in-memory search
-    /// over SKU, Name, and Barcode.
+    /// Commercial POS products page: KPI header (total products, low
+    /// stock, out of stock, stock value at cost), category / stock-status
+    /// filters, SKU + barcode, cost / price / margin %, coloured stock
+    /// badge (in / low / out), nearest batch expiry warning, barcode
+    /// label print for the selected product, plus the existing stock
+    /// entry / issue / adjustment / movements actions. Delete is a soft
+    /// deactivate; Delete/Export stay role-gated by MainForm
+    /// (Cashier/Warehouse blocked).
     /// </summary>
     public partial class ProductsListPage : ListPage<Product, IProductService>
     {
@@ -25,39 +30,291 @@ namespace MMNextPOS.WinForms
         private NativeButton _stockIssueButton = null!;
         private NativeButton _stockAdjustmentButton = null!;
         private NativeButton _stockMovementsButton = null!;
+        private NativeButton _labelButton = null!;
+        private NativeComboBoxEdit _categoryFilter = null!;
+        private NativeComboBoxEdit _stockFilter = null!;
+        private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
+        private Dictionary<int, string> _categoryNames = new();
+        private Dictionary<int, DateTime> _nearestExpiry = new();
+        private bool _suppressFilterEvents;
 
         public ProductsListPage(IProductService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
         {
-            // Stock operation toolbar buttons (appended after the standard toolbar
-            // buttons created by ListPage.InitializeComponent).
-            _stockEntryButton = AppendToolbarButton("Stock Entry", async (s, e) => await OnStockEntryAsync(), 100);
-            _stockIssueButton = AppendToolbarButton("Stock Issue", async (s, e) => await OnStockIssueAsync(), 100);
-            _stockAdjustmentButton = AppendToolbarButton("Adjust", async (s, e) => await OnStockAdjustmentAsync(), 80);
-            _stockMovementsButton = AppendToolbarButton("Movements", async (s, e) => await OnStockMovementsAsync(), 100);
         }
 
         protected override string GetPageTitle() => "Products";
 
+        protected override void InitializeComponent()
+        {
+            base.InitializeComponent();
+
+            _stockEntryButton = AppendToolbarButton("Stock Entry", async (s, e) => await OnStockEntryAsync(), 130);
+            _stockIssueButton = AppendToolbarButton("Stock Issue", async (s, e) => await OnStockIssueAsync(), 130);
+            _stockAdjustmentButton = AppendToolbarButton("Adjust", async (s, e) => await OnStockAdjustmentAsync(), 110);
+            _stockMovementsButton = AppendToolbarButton("Movements", async (s, e) => await OnStockMovementsAsync(), 140);
+            _labelButton = AppendToolbarButton("🏷 Barcode Label", async (s, e) => await OnPrintLabelAsync(), 190);
+            _labelButton.ToolTip = "Print barcode label for the selected product";
+            _labelButton.Enabled = false;
+
+            var bar = CommercialListUi.AttachFilterBar(_toolbar);
+            _categoryFilter = CommercialListUi.AddFilterCombo(bar, "Category", 230, "All");
+            _stockFilter = CommercialListUi.AddFilterCombo(bar, "Stock Status", 210,
+                "All", "In Stock", "Low Stock", "Out of Stock", "Inactive");
+            _categoryFilter.EditValueChanged += (s, e) => { if (!_suppressFilterEvents) _ = LoadAsync(); };
+            _stockFilter.EditValueChanged += (s, e) => { if (!_suppressFilterEvents) _ = LoadAsync(); };
+
+            _kpiValues = CommercialListUi.AttachKpiStrip(_toolbar,
+                ("Total Products", BrandTheme.Primary),
+                ("Low Stock", BrandTheme.Warning),
+                ("Out of Stock", BrandTheme.Danger),
+                ("Stock Value", BrandTheme.Accent));
+
+            _searchBox.Properties.NullValuePrompt = "🔍 SKU / Product Name / Barcode...";
+            _grid.SelectionChanged += (s, e) => _labelButton.Enabled = SelectedEntity != null;
+            _grid.CellFormatting += Grid_CellFormatting;
+        }
+
+        protected override void ClearFilters()
+        {
+            _suppressFilterEvents = true;
+            try
+            {
+                _categoryFilter.SelectedIndex = 0;
+                _stockFilter.SelectedIndex = 0;
+            }
+            finally
+            {
+                _suppressFilterEvents = false;
+            }
+            base.ClearFilters();
+        }
+
         protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
-            view.Columns.AddRange(new[]
+            view.Columns.AddRange(new DataGridViewColumn[]
             {
-                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Sku", HeaderText = "SKU", Width = 150, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Product Name", Width = 250, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Barcode", HeaderText = "Barcode", Width = 140, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Price", HeaderText = "Price", Width = 100, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "StockQuantity", HeaderText = "Stock", Width = 80, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "MinStockAlertLevel", HeaderText = "Min Stock", Width = 80, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true }
+                CommercialListUi.TextColumn("Sku", "SKU", 130),
+                CommercialListUi.TextColumn("Name", "Product Name", 240),
+                CommercialListUi.TextColumn("CategoryId", "Category", 140),
+                CommercialListUi.TextColumn("Barcode", "Barcode", 150),
+                CommercialListUi.MoneyColumn("CostPrice", "Cost Price", 110),
+                CommercialListUi.MoneyColumn("Price", "Selling Price", 120),
+                CommercialListUi.TextColumn("Margin", "Margin %", 100),
+                CommercialListUi.TextColumn("StockQuantity", "Stock", 90),
+                CommercialListUi.TextColumn("StockStatus", "Stock Status", 140),
+                CommercialListUi.TextColumn("Expiry", "Nearest Expiry", 150),
+                CommercialListUi.TextColumn("IsActive", "Status", 110)
             });
+        }
+
+        private static string StockState(Product p)
+        {
+            if (!p.IsActive) return "Inactive";
+            if (p.StockQuantity <= 0) return "Out of Stock";
+            if (p.MinStockAlertLevel is > 0 && p.StockQuantity <= p.MinStockAlertLevel.Value)
+                return "Low Stock";
+            return "In Stock";
+        }
+
+        private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not Product product) return;
+            switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
+            {
+                case "CategoryId":
+                    e.Value = product.CategoryId is int cid
+                        && _categoryNames.TryGetValue(cid, out var name)
+                        ? name
+                        : FormLocalizer.Translate("Uncategorized");
+                    e.FormattingApplied = true;
+                    break;
+                case "CostPrice":
+                    e.Value = product.CostPrice is > 0
+                        ? product.CostPrice.Value.ToString("#,##0")
+                        : "—";
+                    e.FormattingApplied = true;
+                    break;
+                case "Margin":
+                    if (product.CostPrice is > 0 && product.Price > 0)
+                    {
+                        var margin = (product.Price - product.CostPrice.Value) / product.Price * 100m;
+                        e.Value = margin.ToString("0.0") + "%";
+                        if (margin < 0 && e.CellStyle != null)
+                        {
+                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        }
+                    }
+                    else
+                    {
+                        e.Value = "—";
+                    }
+                    e.FormattingApplied = true;
+                    if (e.CellStyle != null)
+                        e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    break;
+                case "StockQuantity":
+                    e.Value = product.StockQuantity.ToString("#,##0");
+                    e.FormattingApplied = true;
+                    if (e.CellStyle != null)
+                    {
+                        e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                    }
+                    break;
+                case "StockStatus":
+                    var state = StockState(product);
+                    e.Value = FormLocalizer.Translate(state);
+                    e.FormattingApplied = true;
+                    switch (state)
+                    {
+                        case "In Stock":
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            break;
+                        case "Low Stock":
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            break;
+                        case "Out of Stock":
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            break;
+                        default:
+                            CommercialListUi.StatusBadge(e.CellStyle, "Inactive");
+                            break;
+                    }
+                    break;
+                case "Expiry":
+                    if (_nearestExpiry.TryGetValue(product.Id, out var expiry))
+                    {
+                        var days = (expiry.Date - DateTime.Today).Days;
+                        e.Value = expiry.ToString("yyyy-MM-dd")
+                            + (days < 0 ? " ⚠" : days <= 30 ? $" ({days}d) ⚠" : string.Empty);
+                        if (days <= 30 && e.CellStyle != null)
+                        {
+                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        }
+                    }
+                    else
+                    {
+                        e.Value = "—";
+                    }
+                    e.FormattingApplied = true;
+                    if (e.CellStyle != null)
+                        e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    break;
+                case "IsActive":
+                    e.Value = FormLocalizer.Translate(product.IsActive ? "Active" : "Inactive");
+                    e.FormattingApplied = true;
+                    CommercialListUi.StatusBadge(e.CellStyle, product.IsActive ? "Active" : "Inactive");
+                    break;
+            }
         }
 
         protected override async Task<IEnumerable<Product>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            return await _service.GetAllAsync(cancellationToken);
+            var all = (await _service.GetAllAsync(cancellationToken)).ToList();
+            await LoadLookupsAsync(cancellationToken);
+            UpdateKpis(all);
+
+            IEnumerable<Product> filtered = all;
+            if (_categoryFilter.Text != "All")
+            {
+                filtered = filtered.Where(p =>
+                    p.CategoryId is int cid
+                    && _categoryNames.TryGetValue(cid, out var name)
+                    && name == _categoryFilter.Text);
+            }
+            if (_stockFilter.Text != "All")
+                filtered = filtered.Where(p => StockState(p) == _stockFilter.Text);
+
+            return filtered.OrderBy(p => p.Name).ToList();
+        }
+
+        private async Task LoadLookupsAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                var categoryService = _serviceProvider.GetService<ICategoryService>();
+                if (categoryService != null)
+                {
+                    var categories = await categoryService.GetAllAsync(cancellationToken);
+                    _categoryNames = categories.ToDictionary(c => c.Id, c => c.Name);
+                    RefreshCategoryFilter(categories);
+                }
+            }
+            catch
+            {
+                // Category names are display-only; never block the product list.
+            }
+
+            try
+            {
+                var batchRepo = _serviceProvider.GetService<ISerialBatchRepository>();
+                if (batchRepo != null)
+                {
+                    var batches = await batchRepo.GetAllAsync(cancellationToken);
+                    _nearestExpiry = batches
+                        .Where(b => b.IsActive && b.RemainingQuantity > 0)
+                        .GroupBy(b => b.ProductId)
+                        .ToDictionary(g => g.Key, g => g.Min(b => b.ExpiryDate));
+                }
+            }
+            catch
+            {
+                // Expiry warning is best-effort display data.
+            }
+        }
+
+        private void RefreshCategoryFilter(IReadOnlyList<Category> categories)
+        {
+            var names = categories.Where(c => c.IsActive).Select(c => c.Name)
+                .OrderBy(n => n).ToList();
+            var current = _categoryFilter.Text;
+            var existing = _categoryFilter.Properties.Items.Cast<object>()
+                .Select(i => i?.ToString() ?? string.Empty).ToList();
+            if (existing.SequenceEqual(new[] { "All" }.Concat(names))) return;
+
+            _suppressFilterEvents = true;
+            try
+            {
+                _categoryFilter.Properties.Items.Clear();
+                _categoryFilter.Properties.Items.Add("All");
+                _categoryFilter.Properties.Items.AddRange(names.ToArray());
+                var index = names.IndexOf(current);
+                _categoryFilter.SelectedIndex = index >= 0 ? index + 1 : 0;
+            }
+            finally
+            {
+                _suppressFilterEvents = false;
+            }
+        }
+
+        private void UpdateKpis(IReadOnlyList<Product> all)
+        {
+            if (_kpiValues.Length < 4) return;
+            var active = all.Where(p => p.IsActive).ToList();
+            _kpiValues[0].Text = CommercialListUi.Count(active.Count);
+            _kpiValues[1].Text = CommercialListUi.Count(
+                active.Count(p => StockState(p) == "Low Stock"));
+            _kpiValues[2].Text = CommercialListUi.Count(
+                active.Count(p => StockState(p) == "Out of Stock"));
+            _kpiValues[3].Text = CommercialListUi.Money(active.Sum(
+                p => (p.CostPrice ?? 0m) * Math.Max(p.StockQuantity, 0)));
+        }
+
+        private async Task OnPrintLabelAsync()
+        {
+            var product = SelectedEntity;
+            if (product == null)
+            {
+                ShowInfo("Select a product first.");
+                return;
+            }
+            var report = new BarcodeLabelsReport(_service);
+            await report.PopulateAsync(new List<int> { product.Id }, null, false, CancellationToken);
+            report.ShowPreview(this);
         }
 
         protected override IQueryable<Product> ApplySearchFilter(IQueryable<Product> query, string searchText)

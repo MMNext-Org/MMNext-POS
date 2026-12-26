@@ -27,18 +27,42 @@ namespace MMNextPOS.WinForms
         [STAThread]
         static async Task Main()
         {
-            // Load configuration from appsettings.json (env var MMNEXTPOS_CONNECTION_STRING overrides, per README)
-            var configuration = LoadConfiguration();
-
-            // Configure and initialize Serilog
-            Log.Logger = new LoggerConfiguration()
-                .ReadFrom.Configuration(configuration)
-                .CreateLogger();
+            // Initialise WinForms styles first so a fatal startup error can
+            // always be shown in a MessageBox. A WinForms exe has no console,
+            // so an unhandled exception before the first form is a silent
+            // crash with no GUI and (if logging is not up yet) no log file.
+            System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+            System.Windows.Forms.Application.EnableVisualStyles();
+            System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
+            // Default every control to the Myanmar-capable UI font so labels
+            // that never set a font still render Myanmar text.
+            System.Windows.Forms.Application.SetDefaultFont(
+                new System.Drawing.Font(FontHelper.UiFontFamilyName, 10F));
 
             try
             {
+                // Load configuration from appsettings.json (env var MMNEXTPOS_CONNECTION_STRING overrides, per README)
+                var configuration = LoadConfiguration();
+
+                // Configure and initialize Serilog. Fall back to a plain file
+                // sink if the configured sinks cannot be created, so logging
+                // setup itself never kills startup silently.
+                try
+                {
+                    Log.Logger = new LoggerConfiguration()
+                        .ReadFrom.Configuration(configuration)
+                        .CreateLogger();
+                }
+                catch
+                {
+                    Log.Logger = new LoggerConfiguration()
+                        .MinimumLevel.Information()
+                        .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day)
+                        .CreateLogger();
+                }
                 var healthCheckCts = new CancellationTokenSource();
                 Task? healthCheckTask = null;
+                SyncBackgroundLoop? syncLoop = null;
 
                 try
                 {
@@ -63,9 +87,20 @@ namespace MMNextPOS.WinForms
                     services.AddTransient<LiveSaleForm>();
                     services.AddTransient<OutstandingForm>();
                     services.AddTransient<ReportsViewerForm>(); // Reports viewer
+                    services.AddTransient<AssistantChatPage>(); // Burmese AI assistant chat
+                    services.AddTransient<ThemePickerPage>(); // Theme picker (5 palettes)
+                    services.AddTransient<DeviceSettingsPage>(); // Scanner + thermal printer devices
+                    // POS standards screens: cash shift X/Z, stocktake, payment breakdown
+                    services.AddTransient<CashShiftPage>();
+                    services.AddTransient<StocktakePage>();
+                    services.AddTransient<PaymentBreakdownPage>();
+                    // Real ESC/POS transport (spooler RAW) overrides the
+                    // Application dry-run file transport registered earlier.
+                    services.AddScoped<IRawPrinterTransport, Services.WindowsRawPrinterTransport>();
                     services.AddTransient<ChangePasswordForm>();
                     services.AddTransient<ResetPasswordForm>();
                     services.AddTransient<LicenseRegistrationForm>(); // License activation
+                    services.AddTransient<FirstRunAdminForm>(); // First-run admin setup
 
                     // WinForms Services
                     services.AddTransient<IReportService, Services.WinFormsReportService>(); // WinForms native template-engine ReportService
@@ -177,7 +212,14 @@ namespace MMNextPOS.WinForms
                     services.AddSingleton<IConfiguration>(configuration);
 
                     // Build provider
-                    using var serviceProvider = services.BuildServiceProvider();
+                    // ValidateOnBuild: fail fast at startup if any registration
+                    // cannot be constructed (missing dependency), instead of
+                    // crashing later when a form/service is first resolved
+                    // (e.g. IRepository<DashboardWidget> after login).
+                    // ValidateScopes stays off: scoped services are resolved
+                    // from the root provider in this WinForms host.
+                    using var serviceProvider = services.BuildServiceProvider(
+                        new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = false });
 
                     // Start the health check endpoint in background (after DI is built)
                     healthCheckTask = Task.Run(() => RunHealthCheckEndpoint(configuration, serviceProvider, healthCheckCts.Token));
@@ -194,15 +236,52 @@ namespace MMNextPOS.WinForms
                     var dbInit = serviceProvider.GetRequiredService<DatabaseInitializer>();
                     await dbInit.InitializeAsync();
 
-                    await ReportMenuInitializer.InitializeAsync(serviceProvider);
+                    // Seeding the StarReorder report-menu entry is
+                    // non-critical: never let it block startup.
+                    try
+                    {
+                        await ReportMenuInitializer.InitializeAsync(serviceProvider);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "Report menu seed failed; continuing startup");
+                    }
 
-                    // Initialise WinForms application styles (required before any form is shown).
-                    System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-                    System.Windows.Forms.Application.EnableVisualStyles();
-                    System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
+                    // Background cloud-sync loop: drains the offline outbox
+                    // when a Sync endpoint is configured, idles otherwise.
+                    // Each tick resolves the scoped worker in a fresh scope.
+                    var syncOptions = serviceProvider
+                        .GetRequiredService<Microsoft.Extensions.Options.IOptions<SyncOptions>>().Value;
+                    syncLoop = new SyncBackgroundLoop(
+                        async ct =>
+                        {
+                            using var scope = serviceProvider.CreateScope();
+                            var worker = scope.ServiceProvider
+                                .GetRequiredService<ISyncWorkerService>();
+                            return await worker.RunOnceAsync(ct);
+                        },
+                        TimeSpan.FromSeconds(Math.Max(5, syncOptions.PollIntervalSeconds)),
+                        ex => Log.Warning(ex, "Sync loop tick failed; will retry next interval"));
+                    syncLoop.Start();
+                    Log.Information(syncOptions.IsConfigured
+                        ? "Cloud sync loop started (endpoint configured)."
+                        : "Cloud sync loop idle (no Sync endpoint configured); outbox queues locally.");
+
+                    // Restore the user's theme choice before the login form
+                    // so the whole app (login included) starts themed.
+                    ThemeManager.LoadPersisted();
 
                     // License gate: enforce activation + device binding before login.
                     if (!EnforceLicenseAsync(serviceProvider).GetAwaiter().GetResult())
+                    {
+                        return;
+                    }
+
+                    // First-run gate: a fresh database has no users, so
+                    // nobody could log in. Create the admin account (and
+                    // seed defaults) before the login form. Installs with
+                    // existing users skip this entirely.
+                    if (!EnforceFirstRunSetupAsync(serviceProvider).GetAwaiter().GetResult())
                     {
                         return;
                     }
@@ -235,6 +314,11 @@ namespace MMNextPOS.WinForms
                 }
                 finally
                 {
+                    if (syncLoop != null)
+                    {
+                        try { syncLoop.StopAsync().Wait(TimeSpan.FromSeconds(5)); }
+                        catch { /* shutdown best-effort */ }
+                    }
                     healthCheckCts.Cancel();
                     // Wait() rethrows TaskCanceledException when the listener task is cancelled
                     // mid-flight - that is the normal shutdown path, so swallow it explicitly.
@@ -250,19 +334,65 @@ namespace MMNextPOS.WinForms
                     {
                         // expected on shutdown
                     }
-                    Log.CloseAndFlush();
+                    // Do NOT CloseAndFlush here: this finally runs before
+                    // the outer catch logs the fatal error, and closing
+                    // the logger first silently drops that log entry
+                    // (the stack trace we need to diagnose startup
+                    // failures). The outer finally flushes instead.
                 }
             }
             catch (Exception ex)
             {
-                Log.Fatal(ex, "Application terminated unexpectedly");
-                throw;
+                // Never rethrow: a WinForms exe has no console, so the user
+                // would see the app vanish with no error and no GUI.
+                try { Log.Fatal(ex, "Application terminated unexpectedly"); }
+                catch { /* logging must not mask the real error */ }
+                ShowFatalStartupError(ex);
             }
             finally
             {
                 Log.CloseAndFlush();
             }
         }
+
+        /// <summary>
+        /// Shows a fatal startup error with setup guidance. The most common
+        /// first-run cause is the database: MySQL not running, the
+        /// <c>mmnextpos</c> database not created yet, or the placeholder
+        /// connection string in appsettings.json (root, empty password)
+        /// not matching the local MySQL install.
+        /// </summary>
+        static void ShowFatalStartupError(Exception ex)
+        {
+            var message =
+                "MMNext POS could not start.\n\n" +
+                ex.GetType().Name + ": " + ex.Message + "\n\n" +
+                "Details (also in the log file):\n" +
+                Truncate(ex.ToString(), 1500) + "\n\n" +
+                "Please check:\n" +
+                "1. MySQL server is installed and running (localhost:3306).\n" +
+                "2. The connection string in appsettings.json " +
+                "(ConnectionStrings:Default) matches your MySQL user/password, " +
+                "or set the MMNEXTPOS_CONNECTION_STRING environment variable.\n" +
+                "   Example: Server=localhost;Database=mmnextpos;User ID=root;Password=YOUR_PASSWORD;\n" +
+                "3. See logs\\log-*.txt next to the application for details.";
+
+            try
+            {
+                MessageBox.Show(
+                    message,
+                    "MMNext POS — Startup Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            catch
+            {
+                // Last resort: nothing else we can surface to the user.
+            }
+        }
+
+        static string Truncate(string value, int maxLength) =>
+            value.Length <= maxLength ? value : value[..maxLength] + "\n... (truncated)";
 
         /// <summary>
         /// Verifies the active license + device binding. When invalid, shows
@@ -311,6 +441,45 @@ namespace MMNextPOS.WinForms
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
             return false;
+        }
+
+        /// <summary>
+        /// Shows the create-admin dialog when setup is not completed:
+        /// no users yet, or only the migration-seeded default admin
+        /// (fresh install, right after business registration).
+        /// Returns false if the user cancels — the caller should exit.
+        /// </summary>
+        static async Task<bool> EnforceFirstRunSetupAsync(IServiceProvider rootProvider)
+        {
+            bool needsSetup;
+            using (var scope = rootProvider.CreateScope())
+            {
+                var setup = scope.ServiceProvider.GetRequiredService<IFirstRunSetupService>();
+                needsSetup = await setup.NeedsSetupAsync().ConfigureAwait(false);
+            }
+
+            if (!needsSetup)
+            {
+                return true;
+            }
+
+            Log.Information("First-run setup not completed; showing create-admin dialog.");
+            using var formScope = rootProvider.CreateScope();
+            var form = formScope.ServiceProvider.GetRequiredService<FirstRunAdminForm>();
+            var result = form.ShowDialog();
+
+            if (result != DialogResult.OK)
+            {
+                MessageBox.Show(
+                    "An admin account is required before you can log in. " +
+                    "The application will now exit; run it again to finish setup.",
+                    "MMNext POS — Setup Required",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return false;
+            }
+
+            return true;
         }
 
         static async Task RunHealthCheckEndpoint(IConfiguration configuration, IServiceProvider rootProvider, CancellationToken cancellationToken)
@@ -469,8 +638,17 @@ namespace MMNextPOS.WinForms
         /// </summary>
         static IConfiguration LoadConfiguration()
         {
+            // appsettings.json is copied next to the exe, but `dotnet run`
+            // from the repo root leaves the working directory at the root,
+            // where there is no appsettings.json. Search the working
+            // directory first (allows a local override), then the exe
+            // folder, instead of crashing before logging even starts.
+            var basePath = File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json"))
+                ? Directory.GetCurrentDirectory()
+                : AppContext.BaseDirectory;
+
             var configuration = new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
+                .SetBasePath(basePath)
                 .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
                 .Build();
 

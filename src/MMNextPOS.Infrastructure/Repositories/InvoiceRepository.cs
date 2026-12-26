@@ -17,8 +17,8 @@ namespace MMNextPOS.Infrastructure.Repositories
         /// <inheritdoc />
         public async Task<IReadOnlyList<Invoice>> GetBySaleIdAsync(int saleId, CancellationToken cancellationToken = default)
         {
-            const string sql = @"SELECT * FROM Invoices WHERE SaleId = @SaleId AND IsDeleted = 0 ORDER BY InvoiceDate DESC";
-            var result = await Connection.QueryAsync<Invoice>(sql, new { SaleId = saleId }, Transaction).ConfigureAwait(false);
+            const string sql = @"SELECT * FROM Invoices WHERE SaleId = @SaleId AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY InvoiceDate DESC";
+            var result = await Connection.QueryAsync<Invoice>(sql, new { SaleId = saleId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
     }

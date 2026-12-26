@@ -15,17 +15,17 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<DeviceInfo?> GetByFingerprintAsync(string fingerprint, CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT * FROM DeviceInfos WHERE DeviceFingerprint = @Fingerprint AND IsDeleted = 0 LIMIT 1";
+            const string sql = "SELECT * FROM DeviceInfos WHERE DeviceFingerprint = @Fingerprint AND IsDeleted = 0 AND TenantId = @TenantId LIMIT 1";
             return await Connection.QueryFirstOrDefaultAsync<DeviceInfo>(
-                new CommandDefinition(sql, new { Fingerprint = fingerprint }, Transaction, cancellationToken: cancellationToken))
+                new CommandDefinition(sql, new { Fingerprint = fingerprint, TenantId = TenantContext.CurrentTenantIdValue }, Transaction, cancellationToken: cancellationToken))
                 .ConfigureAwait(false);
         }
 
         public async Task<int> CountActiveAsync(CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT COUNT(*) FROM DeviceInfos WHERE IsActive = 1 AND IsDeleted = 0";
+            const string sql = "SELECT COUNT(*) FROM DeviceInfos WHERE IsActive = 1 AND IsDeleted = 0 AND TenantId = @TenantId";
             return await Connection.ExecuteScalarAsync<int>(
-                new CommandDefinition(sql, null, Transaction, cancellationToken: cancellationToken))
+                new CommandDefinition(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction, cancellationToken: cancellationToken))
                 .ConfigureAwait(false);
         }
     }

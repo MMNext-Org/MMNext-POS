@@ -28,7 +28,7 @@ namespace MMNextPOS.WinForms
         /// <summary>Creates a read-only, single full-row-select list grid.</summary>
         public static DataGridView CreateListGrid()
         {
-            return new DataGridView
+            var grid = new DataGridView
             {
                 Dock = DockStyle.Fill,
                 AutoGenerateColumns = false,
@@ -37,11 +37,55 @@ namespace MMNextPOS.WinForms
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
-                AllowUserToResizeColumns = true,
-                AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
-                {
-                    BackColor = Color.FromArgb(242, 242, 242)
-                }
+                AllowUserToResizeColumns = true
+            };
+            BrandTheme.StyleGrid(grid);
+            EnableDoubleBuffering(grid);
+            EnableRowHover(grid);
+            return grid;
+        }
+
+        // DataGridView.DoubleBuffered is protected; reflection is the
+        // standard way to stop flicker on resize/scroll.
+        private static void EnableDoubleBuffering(DataGridView grid)
+        {
+            typeof(DataGridView)
+                .GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(grid, true);
+        }
+
+        /// <summary>Soft palette tint on the row under the mouse (selection still wins).</summary>
+        private static void EnableRowHover(DataGridView grid)
+        {
+            var hoverRow = -1;
+            grid.MouseMove += (s, e) =>
+            {
+                var hit = grid.HitTest(e.X, e.Y);
+                var row = hit.Type == DataGridViewHitTestType.Cell ? hit.RowIndex : -1;
+                if (row == hoverRow) return;
+                var previous = hoverRow;
+                hoverRow = row;
+                if (previous >= 0 && previous < grid.Rows.Count) grid.InvalidateRow(previous);
+                if (hoverRow >= 0 && hoverRow < grid.Rows.Count) grid.InvalidateRow(hoverRow);
+                grid.Cursor = hit.Type == DataGridViewHitTestType.ColumnHeader
+                    ? Cursors.Hand
+                    : Cursors.Default;
+            };
+            grid.MouseLeave += (s, e) =>
+            {
+                var previous = hoverRow;
+                hoverRow = -1;
+                if (previous >= 0 && previous < grid.Rows.Count) grid.InvalidateRow(previous);
+            };
+            grid.RowPrePaint += (s, e) =>
+            {
+                if (e.RowIndex != hoverRow) return;
+                if ((e.State & DataGridViewElementStates.Selected) != 0) return;
+                using var brush = new SolidBrush(
+                    BrandTheme.Blend(BrandTheme.Surface, BrandTheme.Selection, 0.4));
+                e.Graphics.FillRectangle(brush, e.RowBounds);
+                e.PaintCells(e.RowBounds, DataGridViewPaintParts.All & ~DataGridViewPaintParts.Background);
+                e.Handled = true;
             };
         }
 
@@ -91,7 +135,7 @@ namespace MMNextPOS.WinForms
         /// Equivalent of DevExpress GridView.BestFitColumns(), clamped so long
         /// text columns (notes/descriptions) do not push everything off-screen.
         /// </summary>
-        public static void BestFitColumns(DataGridView grid, int minWidth = 50, int maxWidth = 400)
+        public static void BestFitColumns(DataGridView grid, int minWidth = 56, int maxWidth = 360)
         {
             if (grid.Columns.Count == 0) return;
             grid.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);

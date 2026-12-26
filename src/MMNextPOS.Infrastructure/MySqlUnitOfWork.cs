@@ -44,7 +44,8 @@ namespace MMNextPOS.Infrastructure
 
             // Schema migrations use MySQL user variables (e.g. SET @sql = ...) for idempotent
             // ALTER statements, which require the AllowUserVariables option to be enabled.
-            var builder = new MySqlConnectionStringBuilder(connectionString);
+            var builder = new MySqlConnectionStringBuilder(
+                MySqlConnectionStringNormalizer.Normalize(connectionString));
             if (!builder.AllowUserVariables)
             {
                 builder.AllowUserVariables = true;

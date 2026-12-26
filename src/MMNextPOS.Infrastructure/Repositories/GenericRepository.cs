@@ -18,11 +18,18 @@ namespace MMNextPOS.Infrastructure.Repositories
     {
         private readonly string _tableName;
         private readonly bool _hasIsDeleted;
+        private readonly bool _isTenantEntity;
+
+        private static int CurrentTenantId => TenantContext.CurrentTenantIdValue;
+
+        /// <summary>Tenant filter fragment (with leading AND) for tenant entities, else empty.</summary>
+        private string TenantFilter => _isTenantEntity ? " AND `TenantId` = @TenantId" : string.Empty;
 
         public GenericRepository(IUnitOfWork unitOfWork, string tableName) : base(unitOfWork)
         {
             _tableName = tableName ?? throw new ArgumentNullException(nameof(tableName));
             _hasIsDeleted = typeof(T).GetProperty("IsDeleted") != null;
+            _isTenantEntity = typeof(ITenantEntity).IsAssignableFrom(typeof(T));
         }
 
         /// <summary>
@@ -50,6 +57,12 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public virtual async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
         {
+            // Stamp the current tenant; callers cannot insert into another tenant.
+            if (entity is ITenantEntity tenantEntity)
+            {
+                tenantEntity.TenantId = CurrentTenantId;
+            }
+
             var sql = $"INSERT INTO `{_tableName}` SET ";
             var props = typeof(T).GetProperties();
             var columns = new List<string>();
@@ -77,6 +90,18 @@ namespace MMNextPOS.Infrastructure.Repositories
                 idProp.SetValue(entity, (int)id);
             }
 
+            // A Company is its own tenant: TenantId must equal its own Id,
+            // not the provisioning caller's tenant stamped above.
+            if (entity is Company company && company.TenantId != company.Id)
+            {
+                company.TenantId = company.Id;
+                await Connection.ExecuteAsync(
+                    new CommandDefinition(
+                        $"UPDATE `{_tableName}` SET `TenantId` = @TenantId WHERE `Id` = @Id",
+                        new { TenantId = company.Id, Id = company.Id },
+                        transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+            }
+
             return entity;
         }
 
@@ -102,7 +127,7 @@ namespace MMNextPOS.Infrastructure.Repositories
                 // (ON UPDATE CURRENT_TIMESTAMP); CreatedBy must be preserved as the
                 // original creator. UpdatedBy remains writable so callers can record
                 // the current updater.
-                if (prop.Name is "CreatedAt" or "CreatedBy" or "UpdatedAt")
+                if (prop.Name is "CreatedAt" or "CreatedBy" or "UpdatedAt" or "TenantId")
                 {
                     continue;
                 }
@@ -115,8 +140,9 @@ namespace MMNextPOS.Infrastructure.Repositories
                 throw new InvalidOperationException("Entity must have an Id");
 
             sql += string.Join(", ", updates);
-            sql += " WHERE `Id` = @Id";
+            sql += " WHERE `Id` = @Id" + TenantFilter;
             parameters["Id"] = id.Value;
+            parameters["TenantId"] = CurrentTenantId;
 
             await Connection.ExecuteAsync(
                 new CommandDefinition(sql, parameters, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
@@ -127,42 +153,42 @@ namespace MMNextPOS.Infrastructure.Repositories
             if (_hasIsDeleted)
             {
                 // Soft delete
-                var sql = $"UPDATE `{_tableName}` SET `IsDeleted` = 1 WHERE `Id` = @Id";
+                var sql = $"UPDATE `{_tableName}` SET `IsDeleted` = 1 WHERE `Id` = @Id" + TenantFilter;
                 await Connection.ExecuteAsync(
-                    new CommandDefinition(sql, new { Id = id }, transaction: Transaction,
+                    new CommandDefinition(sql, new { Id = id, TenantId = CurrentTenantId }, transaction: Transaction,
                         commandTimeout: null, cancellationToken: cancellationToken)).ConfigureAwait(false);
             }
             else
             {
                 // Hard delete
-                var sql = $"DELETE FROM `{_tableName}` WHERE `Id` = @Id";
+                var sql = $"DELETE FROM `{_tableName}` WHERE `Id` = @Id" + TenantFilter;
                 await Connection.ExecuteAsync(
-                    new CommandDefinition(sql, new { Id = id }, transaction: Transaction,
+                    new CommandDefinition(sql, new { Id = id, TenantId = CurrentTenantId }, transaction: Transaction,
                         commandTimeout: null, cancellationToken: cancellationToken)).ConfigureAwait(false);
             }
         }
 
         public virtual async Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
-            var sql = $"SELECT * FROM `{_tableName}` WHERE `Id` = @Id";
+            var sql = $"SELECT * FROM `{_tableName}` WHERE `Id` = @Id" + TenantFilter;
             if (_hasIsDeleted)
             {
                 sql += " AND `IsDeleted` = 0";
             }
             return await Connection.QuerySingleOrDefaultAsync<T>(
-                new CommandDefinition(sql, new { Id = id }, transaction: Transaction,
+                new CommandDefinition(sql, new { Id = id, TenantId = CurrentTenantId }, transaction: Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
         public virtual async Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            var sql = $"SELECT * FROM `{_tableName}`";
+            var sql = $"SELECT * FROM `{_tableName}` WHERE 1 = 1" + TenantFilter;
             if (_hasIsDeleted)
             {
-                sql += " WHERE `IsDeleted` = 0";
+                sql += " AND `IsDeleted` = 0";
             }
             var result = await Connection.QueryAsync<T>(
-                new CommandDefinition(sql, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+                new CommandDefinition(sql, new { TenantId = CurrentTenantId }, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
             return result.AsList();
         }
 
@@ -173,23 +199,23 @@ namespace MMNextPOS.Infrastructure.Repositories
 
             var offset = (page - 1) * pageSize;
 
-            var countSql = $"SELECT COUNT(*) FROM `{_tableName}`";
+            var countSql = $"SELECT COUNT(*) FROM `{_tableName}` WHERE 1 = 1" + TenantFilter;
             if (_hasIsDeleted)
             {
-                countSql += " WHERE `IsDeleted` = 0";
+                countSql += " AND `IsDeleted` = 0";
             }
 
             var totalCount = await Connection.ExecuteScalarAsync<int>(
-                new CommandDefinition(countSql, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+                new CommandDefinition(countSql, new { TenantId = CurrentTenantId }, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
 
-            var sql = $"SELECT * FROM `{_tableName}`";
+            var sql = $"SELECT * FROM `{_tableName}` WHERE 1 = 1" + TenantFilter;
             if (_hasIsDeleted)
             {
-                sql += " WHERE `IsDeleted` = 0";
+                sql += " AND `IsDeleted` = 0";
             }
             sql += $" ORDER BY `Id` LIMIT @Limit OFFSET @Offset";
 
-            var parameters = new { Limit = pageSize, Offset = offset };
+            var parameters = new { Limit = pageSize, Offset = offset, TenantId = CurrentTenantId };
             var result = await Connection.QueryAsync<T>(
                 new CommandDefinition(sql, parameters, transaction: Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
 

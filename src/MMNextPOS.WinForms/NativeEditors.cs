@@ -1485,6 +1485,8 @@ namespace MMNextPOS.WinForms
         public NativeButton()
         {
             Appearance = new NativeAppearance(this, ApplyTextAlignment);
+            // Commercial POS touch standard: never below 48px tall.
+            MinimumSize = new System.Drawing.Size(0, 48);
         }
 
         public NativeAppearance Appearance { get; }

@@ -22,11 +22,12 @@ namespace MMNextPOS.Infrastructure.Repositories
             var expiresAt = createdAt.AddMinutes(10);
 
             var sql = $@"
-                INSERT INTO {TableName} (UserId, Code, CreatedAt, ExpiresAt)
-                VALUES (@UserId, @Code, @CreatedAt, @ExpiresAt)";
+                INSERT INTO {TableName} (TenantId, UserId, Code, CreatedAt, ExpiresAt)
+                VALUES (@TenantId, @UserId, @Code, @CreatedAt, @ExpiresAt)";
 
             await _unitOfWork.Connection.ExecuteAsync(sql, new
             {
+                TenantId = TenantContext.CurrentTenantIdValue,
                 UserId = userId,
                 Code = code,
                 CreatedAt = createdAt,
@@ -41,16 +42,18 @@ namespace MMNextPOS.Infrastructure.Repositories
             var sql = $@"
                 SELECT 1
                 FROM {TableName}
-                WHERE UserId = @UserId
+                WHERE TenantId = @TenantId
+                  AND UserId = @UserId
                   AND Code = @Code
                   AND ExpiresAt > @Now";
 
-            var parameters = new { userId, code, Now = DateTime.UtcNow };
+            var parameters = new { TenantId = TenantContext.CurrentTenantIdValue, userId, code, Now = DateTime.UtcNow };
             var result = await _unitOfWork.Connection
                 .ExecuteScalarAsync<int?>(sql, parameters, transaction: _unitOfWork.Transaction);
             return result.HasValue && result.Value > 0;
         }
 
+        // Expired-code cleanup is intentionally cross-tenant (housekeeping only).
         public async Task DeleteExpiredAsync(CancellationToken ct)
         {
             var sql = $@"

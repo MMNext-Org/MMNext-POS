@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
 using MySqlConnector;
+using MMNextPOS.Infrastructure;
 
 namespace MMNextPOS.Application.Services
 {
@@ -26,7 +27,7 @@ namespace MMNextPOS.Application.Services
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                await using var connection = new MySqlConnection(_connectionString);
+                await using var connection = new MySqlConnection(MySqlConnectionStringNormalizer.Normalize(_connectionString));
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
                 stopwatch.Stop();
 
@@ -64,7 +65,7 @@ namespace MMNextPOS.Application.Services
 
         public async Task<ServerInfo> GetServerInfoAsync(CancellationToken cancellationToken = default)
         {
-            await using var connection = new MySqlConnection(_connectionString);
+            await using var connection = new MySqlConnection(MySqlConnectionStringNormalizer.Normalize(_connectionString));
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
             var tableCount = await connection.ExecuteScalarAsync<int>(
@@ -83,7 +84,7 @@ namespace MMNextPOS.Application.Services
 
         public async Task<int> GetTableCountAsync(CancellationToken cancellationToken = default)
         {
-            await using var connection = new MySqlConnection(_connectionString);
+            await using var connection = new MySqlConnection(MySqlConnectionStringNormalizer.Normalize(_connectionString));
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
             var result = await connection.ExecuteScalarAsync<int>(
@@ -95,7 +96,7 @@ namespace MMNextPOS.Application.Services
 
         public async Task<long> GetDatabaseSizeBytesAsync(CancellationToken cancellationToken = default)
         {
-            await using var connection = new MySqlConnection(_connectionString);
+            await using var connection = new MySqlConnection(MySqlConnectionStringNormalizer.Normalize(_connectionString));
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
             var result = await connection.ExecuteScalarAsync<long>(

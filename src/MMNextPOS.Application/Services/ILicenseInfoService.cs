@@ -22,6 +22,29 @@ namespace MMNextPOS.Application.Services
         int MaxDevices,
         int SubscriptionDays);
 
+    /// <summary>
+    /// First-run business registration captured by
+    /// <see cref="LicenseRegistrationForm"/>: the owner only enters their
+    /// business/owner details — no license key. The service generates the
+    /// internal license key, applies the standard-plan defaults below and
+    /// binds this device (motherboard/disk serial hashes recorded
+    /// automatically) in the same transaction.
+    /// </summary>
+    public sealed record BusinessRegistrationRequest(
+        string BusinessName,
+        string OwnerName,
+        string Phone,
+        string Email,
+        string? Address);
+
+    /// <summary>Standard-plan defaults applied to keyless registration.</summary>
+    public static class RegistrationDefaults
+    {
+        public const int MaxUsers = 5;
+        public const int MaxDevices = 2;
+        public const int SubscriptionDays = 365;
+    }
+
     public interface ILicenseInfoService
     {
         Task<LicenseInfo?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
@@ -40,5 +63,13 @@ namespace MMNextPOS.Application.Services
         /// device limit would be exceeded.
         /// </summary>
         Task<LicenseInfo> ActivateAsync(LicenseActivationRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Keyless first-run registration: validates the business details,
+        /// generates an internal license key with standard-plan defaults,
+        /// then activates and binds this device exactly like
+        /// <see cref="ActivateAsync"/>.
+        /// </summary>
+        Task<LicenseInfo> RegisterAsync(BusinessRegistrationRequest request, CancellationToken cancellationToken = default);
     }
 }

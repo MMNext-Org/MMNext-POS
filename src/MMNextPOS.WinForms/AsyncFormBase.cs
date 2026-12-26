@@ -24,6 +24,11 @@ namespace MMNextPOS.WinForms
         {
             // Ensure the form uses the standard wait cursor handling.
             this.UseWaitCursor = false;
+            this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
+            this.Font = BrandTheme.BodyFont;
+            if (BrandAssets.AppIcon != null)
+                this.Icon = BrandAssets.AppIcon;
         }
 
         private bool _hasLocalized = false;
@@ -33,6 +38,10 @@ namespace MMNextPOS.WinForms
             base.OnLoad(e);
             // Localize on Load as well as OnShown: embedded child forms (TopLevel = false)
             // never fire OnShown, so OnLoad guarantees localization runs for them too.
+            // Palette defaults for anything the form left unstyled
+            // (inputs, plain buttons, labels) before localization swaps
+            // fonts for Myanmar, so bold field captions survive it.
+            BrandTheme.ApplyDefaultControlStyles(this);
             if (!_hasLocalized)
             {
                 _hasLocalized = true;
@@ -85,6 +94,8 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        private ProgressBar? _loadingBar;
+
         protected void SetWaitCursor(bool wait)
         {
             if (this.InvokeRequired)
@@ -93,6 +104,29 @@ namespace MMNextPOS.WinForms
                 return;
             }
             this.UseWaitCursor = wait;
+            SetLoadingIndicator(wait);
+        }
+
+        /// <summary>Thin brand-green marquee bar at the top while async work runs.</summary>
+        private void SetLoadingIndicator(bool visible)
+        {
+            if (visible && _loadingBar == null)
+            {
+                _loadingBar = new ProgressBar
+                {
+                    Dock = DockStyle.Top,
+                    Height = 4,
+                    Style = ProgressBarStyle.Marquee,
+                    MarqueeAnimationSpeed = 30,
+                    ForeColor = BrandTheme.Primary
+                };
+                Controls.Add(_loadingBar);
+            }
+            if (_loadingBar != null)
+            {
+                _loadingBar.Visible = visible;
+                if (visible) _loadingBar.BringToFront();
+            }
         }
 
         /// <summary>
@@ -126,7 +160,7 @@ namespace MMNextPOS.WinForms
             {
                 return (bool)Invoke(new Func<string, string, bool>(ShowConfirm), message, caption);
             }
-            var result = MessageBox.Show(this, message, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            var result = MessageBox.Show(this, Services.FormLocalizer.TranslateMessage(message), Services.FormLocalizer.Translate(caption), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             return result == DialogResult.Yes;
         }
 
@@ -150,7 +184,10 @@ namespace MMNextPOS.WinForms
                 MinimizeBox = false,
                 ShowIcon = false,
                 ShowInTaskbar = false,
-                KeyPreview = true
+                KeyPreview = true,
+                BackColor = BrandTheme.Cream,
+                ForeColor = BrandTheme.Text,
+                Font = BrandTheme.BodyFont
             };
 
             var layout = new TableLayoutPanel
@@ -169,6 +206,7 @@ namespace MMNextPOS.WinForms
                 Text = prompt,
                 Dock = DockStyle.Fill,
                 AutoSize = false,
+                ForeColor = BrandTheme.Text,
                 Padding = new Padding(0, 10, 0, 10)
             };
             layout.Controls.Add(label, 0, 0);
@@ -179,6 +217,7 @@ namespace MMNextPOS.WinForms
                 Text = defaultValue,
                 MaxLength = 500
             };
+            BrandTheme.StyleInput(textEdit);
             layout.Controls.Add(textEdit, 0, 1);
 
             var buttonPanel = new FlowLayoutPanel
@@ -192,15 +231,17 @@ namespace MMNextPOS.WinForms
                 Text = "OK",
                 DialogResult = DialogResult.OK,
                 Width = 80,
-                Height = 35
+                Height = 48
             };
             var cancelButton = new Button
             {
                 Text = "Cancel",
                 DialogResult = DialogResult.Cancel,
                 Width = 80,
-                Height = 35
+                Height = 48
             };
+            BrandTheme.StylePrimaryButton(okButton);
+            BrandTheme.StyleGhostButton(cancelButton);
             buttonPanel.Controls.Add(cancelButton);
             buttonPanel.Controls.Add(okButton);
             layout.Controls.Add(buttonPanel, 0, 2);
@@ -226,7 +267,7 @@ namespace MMNextPOS.WinForms
                 this.Invoke(new Action(() => ShowError(message)));
                 return;
             }
-            MessageBox.Show(this, message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Services.FormLocalizer.TranslateMessage(message), Services.FormLocalizer.Translate("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         protected void ShowInfo(string message)
@@ -236,7 +277,7 @@ namespace MMNextPOS.WinForms
                 this.Invoke(new Action(() => ShowInfo(message)));
                 return;
             }
-            MessageBox.Show(this, message, "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Services.FormLocalizer.TranslateMessage(message), Services.FormLocalizer.Translate("Info"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         /// <summary>

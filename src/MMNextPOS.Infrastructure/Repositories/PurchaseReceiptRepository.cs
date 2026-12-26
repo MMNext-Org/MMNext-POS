@@ -18,14 +18,14 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<PurchaseReceipt?> GetByPurchaseIdAsync(int purchaseId, CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT * FROM PurchaseReceipts WHERE PurchaseId = @PurchaseId AND IsDeleted = 0 ORDER BY CreatedAt DESC LIMIT 1";
-            return await Connection.QuerySingleOrDefaultAsync<PurchaseReceipt>(sql, new { PurchaseId = purchaseId }, Transaction).ConfigureAwait(false);
+            const string sql = "SELECT * FROM PurchaseReceipts WHERE PurchaseId = @PurchaseId AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY CreatedAt DESC LIMIT 1";
+            return await Connection.QuerySingleOrDefaultAsync<PurchaseReceipt>(sql, new { PurchaseId = purchaseId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
         }
 
         public async Task<IReadOnlyList<PurchaseReceipt>> GetByDateRangeAsync(DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT * FROM PurchaseReceipts WHERE PurchaseDate >= @FromDate AND PurchaseDate <= @ToDate AND IsDeleted = 0 ORDER BY PurchaseDate DESC";
-            var result = await Connection.QueryAsync<PurchaseReceipt>(sql, new { FromDate = fromDate, ToDate = toDate }, Transaction).ConfigureAwait(false);
+            const string sql = "SELECT * FROM PurchaseReceipts WHERE PurchaseDate >= @FromDate AND PurchaseDate <= @ToDate AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY PurchaseDate DESC";
+            var result = await Connection.QueryAsync<PurchaseReceipt>(sql, new { FromDate = fromDate, ToDate = toDate, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 
@@ -36,11 +36,12 @@ namespace MMNextPOS.Infrastructure.Repositories
             foreach (var detail in details)
             {
                 detail.PurchaseReceiptId = result.Id;
-                const string sql = @"INSERT INTO PurchaseReceiptDetails (PurchaseReceiptId, ProductSku, ProductName, Quantity, ReceivedQuantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal, UnitOfMeasure, BatchNumber, ExpiryDate)
-                                    VALUES (@PurchaseReceiptId, @ProductSku, @ProductName, @Quantity, @ReceivedQuantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal, @UnitOfMeasure, @BatchNumber, @ExpiryDate);
+                const string sql = @"INSERT INTO PurchaseReceiptDetails (TenantId, PurchaseReceiptId, ProductSku, ProductName, Quantity, ReceivedQuantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal, UnitOfMeasure, BatchNumber, ExpiryDate)
+                                    VALUES (@TenantId, @PurchaseReceiptId, @ProductSku, @ProductName, @Quantity, @ReceivedQuantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal, @UnitOfMeasure, @BatchNumber, @ExpiryDate);
                                     SELECT LAST_INSERT_ID();";
                 var id = await Connection.ExecuteScalarAsync<long>(sql, new
                 {
+                    TenantId = TenantContext.CurrentTenantIdValue,
                     PurchaseReceiptId = result.Id,
                     detail.ProductSku,
                     detail.ProductName,
@@ -70,8 +71,8 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<PurchaseReceiptDetail>> GetByReceiptIdAsync(int receiptId, CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT * FROM PurchaseReceiptDetails WHERE PurchaseReceiptId = @ReceiptId";
-            var result = await Connection.QueryAsync<PurchaseReceiptDetail>(sql, new { ReceiptId = receiptId }, Transaction).ConfigureAwait(false);
+            const string sql = "SELECT * FROM PurchaseReceiptDetails WHERE PurchaseReceiptId = @ReceiptId AND TenantId = @TenantId";
+            var result = await Connection.QueryAsync<PurchaseReceiptDetail>(sql, new { ReceiptId = receiptId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
     }

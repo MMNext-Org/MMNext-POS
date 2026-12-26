@@ -85,11 +85,13 @@ namespace MMNextPOS.WinForms
         private void InitializeComponent()
         {
             this.Text = "Live Sale";
-            this.Size = new Size(900, 650);
-            this.MinimumSize = new Size(800, 550);
+            this.Size = new Size(1280, 820);
+            this.MinimumSize = new Size(1024, 680);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.KeyPreview = true;
+            this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
 
             // Main layout
             var mainLayout = new TableLayoutPanel
@@ -97,19 +99,20 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 5,
-                Padding = new Padding(10)
+                Padding = new Padding(16, 14, 16, 10)
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Header
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));  // Header
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // Grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));  // Total
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));  // Progress
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));  // Buttons
 
             // Header panel (Customer + Payment method + Product search)
-            var headerPanel = new NativePanel
+            var headerPanel = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                Margin = new Padding(0, 0, 0, 8),
+                Padding = new Padding(10, 6, 10, 6)
             };
 
             var headerLayout = new TableLayoutPanel
@@ -129,6 +132,9 @@ namespace MMNextPOS.WinForms
             var customerLabel = new NativeLabel
             {
                 Text = "Customer:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near } }
@@ -151,6 +157,9 @@ namespace MMNextPOS.WinForms
             var paymentLabel = new NativeLabel
             {
                 Text = "Payment:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near } }
@@ -165,6 +174,9 @@ namespace MMNextPOS.WinForms
             var productLabel = new NativeLabel
             {
                 Text = "Product:",
+                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near } }
@@ -189,6 +201,9 @@ namespace MMNextPOS.WinForms
                 RestartSearchDebounce();
             };
 
+            BrandTheme.StyleInput(_customerLookup);
+            BrandTheme.StyleInput(_paymentMethodCombo);
+            BrandTheme.StyleInput(_productLookup);
             headerLayout.Controls.Add(customerLabel, 0, 0);
             headerLayout.Controls.Add(_customerLookup, 1, 0);
             headerLayout.Controls.Add(paymentLabel, 2, 0);
@@ -217,7 +232,9 @@ namespace MMNextPOS.WinForms
             // Progress bar row
             _progressBar = new NativeProgressBar
             {
-                Dock = DockStyle.Fill
+                Dock = DockStyle.Fill,
+                ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.CreamAlt
             };
 
             // Buttons panel
@@ -230,18 +247,20 @@ namespace MMNextPOS.WinForms
             _printButton = new NativeButton
             {
                 Text = "Print Receipt",
-                Width = 120,
-                Height = 35,
+                Width = 200,
+                Height = 56,
                 Enabled = false
             };
+            BrandTheme.StylePrimaryButton(_printButton);
             _printButton.Click += async (s, e) => await PrintReceiptAsync();
 
             var closeButton = new NativeButton
             {
                 Text = "Close",
-                Width = 100,
-                Height = 35
+                Width = 170,
+                Height = 56
             };
+            BrandTheme.StyleGhostButton(closeButton);
             closeButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
 
             var buttonLayout = new TableLayoutPanel
@@ -265,11 +284,12 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
+                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.Primary },
+                BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
-                AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Location = new Point(10, 10),
-                Size = new Size(300, 30)
+                TextAlign = ContentAlignment.MiddleRight,
+                Padding = new Padding(0, 0, 16, 0),
+                AutoSizeMode = NativeLabelAutoSizeMode.None
             }, 0, 2);
             mainLayout.Controls.Add(_progressBar, 0, 3);
             mainLayout.Controls.Add(buttonPanel, 0, 4);

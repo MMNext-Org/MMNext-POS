@@ -68,23 +68,16 @@ namespace MMNextPOS.WinForms
         // Master data ListPages
         private CategoriesListPage _categoriesListPage = null!;
         private UnitsListPage _unitsListPage = null!;
-        private GroupsListPage _groupsListPage = null!;
-        private CurrenciesListPage _currenciesListPage = null!;
         private TaxesListPage _taxesListPage = null!;
-        private DiscountsListPage _discountsListPage = null!;
         private LocationsListPage _locationsListPage = null!;
         private CompaniesListPage _companiesListPage = null!;
         private UsersListPage _usersListPage = null!;
         private RolesListPage _rolesListPage = null!;
         private ReportMenusListPage _reportMenusListPage = null!;
-        private EmailSettingsListPage _emailSettingsListPage = null!;
         private SuppliersListPage _suppliersListPage = null!;
-        private ThemesListPage _themesListPage = null!;
-        private LanguagesListPage _languagesListPage = null!;
 
         // System administration screens
         private BackupsListPage _backupsListPage = null!;
-        private MigrationsListPage _migrationsListPage = null!;
         private SuperAdminForm _superAdminForm = null!;
         private ConnectionTestPage _connectionTestPage = null!;
 
@@ -113,7 +106,6 @@ namespace MMNextPOS.WinForms
         // Inventory & menu registers
         private SerialNumbersListPage _serialNumbersListPage = null!;
         private SalePriceHistoryListPage _salePriceHistoryListPage = null!;
-        private MenuRolesListPage _menuRolesListPage = null!;
 
         // Starman multi-site
         private RemoteWarehousesListPage _remoteWarehousesListPage = null!;
@@ -121,6 +113,14 @@ namespace MMNextPOS.WinForms
         private StarSalePriceTransfersListPage _starSalePriceTransfersListPage = null!;
 
         private ReportsViewerForm _reportsViewerForm = null!;
+        private CashShiftPage _cashShiftPage = null!;
+        private StocktakePage _stocktakePage = null!;
+        private PaymentBreakdownPage _paymentBreakdownPage = null!;
+        private AssistantChatPage _assistantChatPage = null!;
+        private ThemePickerPage _themePickerPage = null!;
+        private Panel _accountPage = null!;
+        private DeviceSettingsPage _deviceSettingsPage = null!;
+        private readonly IBurmeseAssistantService _burmeseAssistantService;
 
         // Navigation (native: sidebar list + content panel, was
         // DevExpress FluentDesignFormContainer/NavigationPane)
@@ -128,7 +128,42 @@ namespace MMNextPOS.WinForms
         private ListBox _navigationList = null!;
         private readonly List<(string Caption, Control Content)> _navigationPages = new();
         private NativePanel _sidebarPanel = null!;
-        private NativeLabel _userInfoLabel = null!;
+        private NativeButton _userInfoButton = null!;
+        private int _navHoverIndex = -1;
+
+        // Grouped sidebar menu: collapsible group headers with page items
+        // underneath. _navEntries is the flattened, currently visible rows
+        // (header rows have PageIndex -1); _navigationPages stays the page
+        // registry ShowNavigationPage indexes into.
+        private sealed class NavGroup
+        {
+            public NavGroup(string title) => Title = title;
+            public string Title { get; }
+            public bool Expanded { get; set; } = true;
+            public List<int> PageIndexes { get; } = new();
+        }
+
+        private sealed class NavEntry
+        {
+            public NavEntry(NavGroup group) => Group = group;
+            public NavEntry(NavGroup group, int pageIndex, string caption)
+            {
+                Group = group;
+                PageIndex = pageIndex;
+                Caption = caption;
+            }
+            public NavGroup Group { get; }
+            public int PageIndex { get; } = -1;
+            public string Caption { get; } = string.Empty;
+            public bool IsHeader => PageIndex < 0;
+            public override string ToString() => IsHeader ? Group.Title : Caption;
+        }
+
+        private readonly List<NavGroup> _navGroups = new();
+        private readonly List<NavEntry> _navEntries = new();
+        private NavGroup? _currentNavGroup;
+        private int _selectedPageIndex = -1;
+        private bool _rebuildingNav;
 
         public MainForm(
                     IServiceProvider serviceProvider,
@@ -167,7 +202,8 @@ namespace MMNextPOS.WinForms
                     IThemeService themeService,
                     ILanguageService languageService,
                     ITranslationService translationService,
-                    IReportService reportService)
+                    IReportService reportService,
+                    IBurmeseAssistantService burmeseAssistantService)
         {
             _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
             _userSession = userSession ?? throw new ArgumentNullException(nameof(userSession));
@@ -207,6 +243,7 @@ namespace MMNextPOS.WinForms
             _languageService = languageService ?? throw new ArgumentNullException(nameof(languageService));
             _translationService = translationService ?? throw new ArgumentNullException(nameof(translationService));
             _reportService = reportService ?? throw new ArgumentNullException(nameof(reportService));
+            _burmeseAssistantService = burmeseAssistantService ?? throw new ArgumentNullException(nameof(burmeseAssistantService));
 
             InitializeComponent();
             InitializeListPages();
@@ -229,103 +266,310 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
                 IntegralHeight = false,
-                Font = new System.Drawing.Font("Segoe UI", 10F),
-                ItemHeight = 28
+                Font = BrandTheme.BodyFont,
+                ItemHeight = 40,
+                BackColor = BrandTheme.Sidebar,
+                ForeColor = BrandTheme.SidebarText,
+                DrawMode = DrawMode.OwnerDrawVariable,
+                ScrollAlwaysVisible = true,
+                Cursor = Cursors.Hand
             };
-            _navigationList.SelectedIndexChanged += (s, e) => ShowNavigationPage(_navigationList.SelectedIndex);
+            _navigationList.DrawItem += DrawNavigationItem;
+            _navigationList.MeasureItem += MeasureNavigationItem;
+            _navigationList.MouseClick += OnNavigationMouseClick;
+            _navigationList.KeyDown += OnNavigationKeyDown;
+            ThemeManager.ThemeChanged += _ => _navigationList.Invalidate();
+            FormLocalizer.LanguageChanged += () => _navigationList.Invalidate();
+            _navigationList.MouseMove += (s, e) =>
+            {
+                var index = _navigationList.IndexFromPoint(e.Location);
+                if (index != _navHoverIndex)
+                {
+                    _navHoverIndex = index;
+                    _navigationList.Invalidate();
+                }
+            };
+            _navigationList.MouseLeave += (s, e) =>
+            {
+                _navHoverIndex = -1;
+                _navigationList.Invalidate();
+            };
+            _navigationList.SelectedIndexChanged += (s, e) => OnNavigationSelectionChanged();
 
-            // User info panel at top of navigation
+            // User info is a sidebar button: name + role, opening
+            // Settings > Account (change password, language, logout).
             var userInfoPanel = new NativePanel
             {
                 Dock = DockStyle.Top,
-                Height = 100,
+                Height = 64,
                 BorderStyle = BorderStyle.None,
-                Padding = new Padding(10, 5, 10, 5)
+                Padding = new Padding(12, 4, 12, 10),
+                Appearance = { BackColor = BrandTheme.Sidebar }
             };
 
-            var userInfoLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 3,
-                RowCount = 2,
-                Padding = new Padding(0),
-                Margin = new Padding(0)
-            };
-            userInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            userInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90F));
-            userInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44F));
-            userInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            userInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-
-            _userInfoLabel = new NativeLabel
+            _userInfoButton = new NativeButton
             {
                 Dock = DockStyle.Fill,
                 Text = "Loading...",
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = System.Drawing.Color.FromArgb(80, 80, 80) },
-                AutoSizeMode = NativeLabelAutoSizeMode.None
+                AccessibleName = "Open account settings",
+                AccessibleDescription = "Open Settings > Account",
+                ToolTip = "Account settings",
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Padding = new Padding(12, 4, 12, 4),
+                TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center } }
             };
-            userInfoLayout.Controls.Add(_userInfoLabel, 0, 0);
-            userInfoLayout.SetColumnSpan(_userInfoLabel, 3);
-
-            // Change Password button
-            var changePasswordButton = new NativeButton
-            {
-                Text = "Change Password",
-                Dock = DockStyle.Fill,
-                Height = 30,
-                Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { BackColor = System.Drawing.Color.FromArgb(0, 122, 204), ForeColor = System.Drawing.Color.White },
-                ButtonStyle = NativeBorderStyle.Simple
-            };
-            changePasswordButton.Click += OnChangePasswordClick;
-            userInfoLayout.Controls.Add(changePasswordButton, 0, 1);
-
-            // Logout button
-            var logoutButton = new NativeButton
-            {
-                Text = "Logout",
-                Dock = DockStyle.Fill,
-                Height = 30,
-                Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                Appearance = { BackColor = System.Drawing.Color.FromArgb(200, 80, 80), ForeColor = System.Drawing.Color.White },
-                ButtonStyle = NativeBorderStyle.Simple
-            };
-            logoutButton.Click += OnLogoutClick;
-            userInfoLayout.Controls.Add(logoutButton, 1, 1);
-
-            // UI language toggle (EN / မြန်မာ)
-            _languageButton = new NativeButton
-            {
-                Text = _translationService.CurrentLanguage == LanguageType.Myanmar ? "မြ" : "EN",
-                Dock = DockStyle.Fill,
-                Height = 30,
-                Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
-                ToolTip = "Switch UI language"
-            };
-            _languageButton.Click += (s, e) => ToggleUiLanguage();
-            userInfoLayout.Controls.Add(_languageButton, 2, 1);
-
-            userInfoPanel.Controls.Add(userInfoLayout);
+            BrandTheme.StyleSidebarButton(_userInfoButton);
+            _userInfoButton.Click += (s, e) => OpenAccountPage();
+            userInfoPanel.Controls.Add(_userInfoButton);
 
             // Sidebar: user info on top, navigation pane filling the rest.
             _sidebarPanel = new NativePanel
             {
                 Dock = DockStyle.Left,
-                Width = 300,
-                MinimumSize = new System.Drawing.Size(300, 0),
-                BorderStyle = BorderStyle.None
+                Width = 276,
+                MinimumSize = new System.Drawing.Size(276, 0),
+                BorderStyle = BorderStyle.None,
+                Appearance = { BackColor = BrandTheme.Sidebar }
             };
-            _sidebarPanel.Controls.Add(userInfoPanel);
+            // Brand header: real logo + app name at the top of the sidebar.
+            var brandPanel = new GradientHeaderPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 84,
+                Padding = new Padding(16, 12, 16, 14)
+            };
+            var brandLogo = BrandAssets.CreateLogoBox(56);
+            brandLogo.Dock = DockStyle.Left;
+            brandLogo.Width = 56;
+            var brandTitle = new NativeLabel
+            {
+                Dock = DockStyle.Fill,
+                Text = "MMNext POS",
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 15F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                BackColor = System.Drawing.Color.Transparent,
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center }, ForeColor = System.Drawing.Color.White },
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Padding = new Padding(12, 0, 0, 0)
+            };
+            brandPanel.Controls.Add(brandTitle);
+            brandPanel.Controls.Add(brandLogo);
+
+            // Docking runs in reverse add order: the Fill list must be added
+            // FIRST, then the Top panels, or the list fills the whole sidebar
+            // and its top menu rows hide behind the brand/user panels.
             _sidebarPanel.Controls.Add(_navigationList);
+            _sidebarPanel.Controls.Add(userInfoPanel);
+            _sidebarPanel.Controls.Add(brandPanel);
 
             // Main content container
             _mainContainer = new Panel
             {
-                Dock = DockStyle.Fill
+                Dock = DockStyle.Fill,
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(16)
             };
+            this.BackColor = BrandTheme.Cream;
+            this.ForeColor = BrandTheme.Text;
+
+            // Commercial POS status bar: cashier, terminal, clock, connection.
+            var statusBar = new StatusStrip
+            {
+                Dock = DockStyle.Bottom,
+                BackColor = BrandTheme.PrimaryDark,
+                ForeColor = System.Drawing.Color.White,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10.5F, System.Drawing.FontStyle.Bold),
+                SizingGrip = false,
+                Padding = new Padding(10, 4, 10, 4)
+            };
+            var cashierItem = new ToolStripStatusLabel { Text = "👤 Cashier: -", ForeColor = System.Drawing.Color.White };
+            var terminalItem = new ToolStripStatusLabel { Text = $"🖥 Terminal: {Environment.MachineName}", ForeColor = System.Drawing.Color.White };
+            var connectionItem = new ToolStripStatusLabel { Text = "● Online / Local DB", ForeColor = BrandTheme.Accent };
+            var clockItem = new ToolStripStatusLabel { Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss"), ForeColor = System.Drawing.Color.White, Alignment = ToolStripItemAlignment.Right };
+            statusBar.Items.Add(cashierItem);
+            statusBar.Items.Add(new ToolStripSeparator());
+            statusBar.Items.Add(terminalItem);
+            statusBar.Items.Add(new ToolStripSeparator());
+            statusBar.Items.Add(connectionItem);
+            statusBar.Items.Add(clockItem);
+            var clockTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            clockTimer.Tick += (s, e) =>
+            {
+                clockItem.Text = DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss");
+                cashierItem.Text = $"👤 Cashier: {_userInfoButton.Text.Replace("\n", " · ")}";
+            };
+            clockTimer.Start();
+            Disposed += (s, e) => clockTimer.Dispose();
+
             this.Controls.Add(_mainContainer);
             this.Controls.Add(_sidebarPanel);
+            this.Controls.Add(statusBar);
+        }
+
+        private void MeasureNavigationItem(object? sender, MeasureItemEventArgs e)
+        {
+            e.ItemHeight = e.Index >= 0 && e.Index < _navEntries.Count && _navEntries[e.Index].IsHeader
+                ? 42
+                : BrandTheme.NavItemHeight;
+        }
+
+        private void OnNavigationSelectionChanged()
+        {
+            if (_rebuildingNav)
+                return;
+            var index = _navigationList.SelectedIndex;
+            if (index < 0 || index >= _navEntries.Count)
+                return;
+            var entry = _navEntries[index];
+            // Header rows only toggle their group; the open page stays put.
+            if (entry.IsHeader)
+                return;
+            _selectedPageIndex = entry.PageIndex;
+            ShowNavigationPage(entry.PageIndex);
+        }
+
+        private void OnNavigationMouseClick(object? sender, MouseEventArgs e)
+        {
+            var index = _navigationList.IndexFromPoint(e.Location);
+            if (index >= 0 && index < _navEntries.Count && _navEntries[index].IsHeader)
+                ToggleNavGroup(_navEntries[index].Group);
+        }
+
+        private void OnNavigationKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode is not (Keys.Enter or Keys.Space))
+                return;
+            var index = _navigationList.SelectedIndex;
+            if (index >= 0 && index < _navEntries.Count && _navEntries[index].IsHeader)
+            {
+                ToggleNavGroup(_navEntries[index].Group);
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        }
+
+        private void ToggleNavGroup(NavGroup group)
+        {
+            group.Expanded = !group.Expanded;
+            RebuildNavigationList(focusGroup: group);
+        }
+
+        /// <summary>Flatten groups into visible rows, keeping the open page selected.</summary>
+        private void RebuildNavigationList(NavGroup? focusGroup = null)
+        {
+            _navEntries.Clear();
+            foreach (var group in _navGroups)
+            {
+                if (group.PageIndexes.Count == 0)
+                    continue;
+                _navEntries.Add(new NavEntry(group));
+                if (!group.Expanded)
+                    continue;
+                foreach (var pageIndex in group.PageIndexes)
+                    _navEntries.Add(new NavEntry(group, pageIndex, _navigationPages[pageIndex].Caption));
+            }
+
+            _rebuildingNav = true;
+            try
+            {
+                _navigationList.BeginUpdate();
+                _navigationList.Items.Clear();
+                foreach (var entry in _navEntries)
+                    _navigationList.Items.Add(entry);
+                _navigationList.EndUpdate();
+
+                // Reselect the open page when visible; otherwise land on the
+                // header that was just toggled (its page is now hidden).
+                var select = _navEntries.FindIndex(en => en.PageIndex == _selectedPageIndex && !en.IsHeader);
+                if (select < 0 && focusGroup != null)
+                    select = _navEntries.FindIndex(en => en.IsHeader && en.Group == focusGroup);
+                if (select < 0)
+                    select = _navEntries.FindIndex(en => !en.IsHeader);
+                _navigationList.SelectedIndex = select;
+                if (select >= 0)
+                    _navigationList.TopIndex = Math.Max(0,
+                        Math.Min(select, Math.Max(0, _navEntries.Count - 1)));
+            }
+            finally
+            {
+                _rebuildingNav = false;
+            }
+
+            if (_selectedPageIndex >= 0)
+                ShowNavigationPage(_selectedPageIndex);
+        }
+
+        private void DrawNavigationItem(object? sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= _navEntries.Count) return;
+            var entry = _navEntries[e.Index];
+            var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+            var hovered = e.Index == _navHoverIndex;
+
+            using (var back = new System.Drawing.SolidBrush(BrandTheme.Sidebar))
+            {
+                e.Graphics.FillRectangle(back, e.Bounds);
+            }
+
+            if (entry.IsHeader)
+            {
+                // Group header: small bold caption, chevron on the right,
+                // faint divider above (except at the very top).
+                if (e.Index > 0)
+                {
+                    using var divider = new System.Drawing.Pen(
+                        BrandTheme.Blend(BrandTheme.Sidebar, BrandTheme.SidebarText, 0.18));
+                    e.Graphics.DrawLine(divider,
+                        e.Bounds.X + 16, e.Bounds.Y, e.Bounds.Right - 16, e.Bounds.Y);
+                }
+
+                var headerColor = BrandTheme.Blend(BrandTheme.SidebarText, BrandTheme.Sidebar,
+                    hovered || selected ? 0.0 : 0.35);
+                var headerBounds = new System.Drawing.Rectangle(
+                    e.Bounds.X + 16, e.Bounds.Y + 6, e.Bounds.Width - 56, e.Bounds.Height - 6);
+                using var headerFont = new System.Drawing.Font(
+                    BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Bold);
+                TextRenderer.DrawText(e.Graphics, FormLocalizer.Translate(entry.Group.Title).ToUpperInvariant(),
+                    headerFont, headerBounds, headerColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+                var chevronBounds = new System.Drawing.Rectangle(
+                    e.Bounds.Right - 40, e.Bounds.Y + 6, 24, e.Bounds.Height - 6);
+                TextRenderer.DrawText(e.Graphics, entry.Group.Expanded ? "\u25BE" : "\u25B8",
+                    headerFont, chevronBounds, headerColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                return;
+            }
+
+            if (selected || hovered)
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var pill = new System.Drawing.Rectangle(
+                    e.Bounds.X + 10, e.Bounds.Y + 3, e.Bounds.Width - 20, e.Bounds.Height - 6);
+                using var path = BrandTheme.RoundedRect(pill, 8);
+                using var pillBrush = new System.Drawing.SolidBrush(
+                    selected
+                        ? BrandTheme.SidebarSelected
+                        : BrandTheme.Blend(BrandTheme.Sidebar, BrandTheme.SidebarSelected, 0.45));
+                e.Graphics.FillPath(pillBrush, path);
+                if (selected)
+                {
+                    using var accent = new System.Drawing.SolidBrush(BrandTheme.Accent);
+                    e.Graphics.FillRectangle(accent,
+                        new System.Drawing.Rectangle(pill.X, pill.Y + 8, 4, pill.Height - 16));
+                }
+            }
+
+            var textBounds = new System.Drawing.Rectangle(
+                e.Bounds.X + 36, e.Bounds.Y, e.Bounds.Width - 48, e.Bounds.Height);
+            using var font = new System.Drawing.Font(
+                BrandTheme.FontFamily, 10.5F,
+                selected ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular);
+            TextRenderer.DrawText(e.Graphics, FormLocalizer.Translate(entry.Caption), font, textBounds,
+                selected
+                    ? System.Drawing.Color.White
+                    : BrandTheme.Blend(BrandTheme.SidebarText, BrandTheme.Sidebar, 0.12),
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
         private void InitializeListPages()
@@ -339,19 +583,13 @@ namespace MMNextPOS.WinForms
             // Master data
             _categoriesListPage = new CategoriesListPage(_categoryService, _serviceProvider);
             _unitsListPage = new UnitsListPage(_unitService, _serviceProvider);
-            _groupsListPage = new GroupsListPage(_groupService, _serviceProvider);
-            _currenciesListPage = new CurrenciesListPage(_currencyService, _serviceProvider);
             _taxesListPage = new TaxesListPage(_taxService, _serviceProvider);
-            _discountsListPage = new DiscountsListPage(_discountService, _serviceProvider);
             _locationsListPage = new LocationsListPage(_locationService, _serviceProvider);
             _companiesListPage = new CompaniesListPage(_companyService, _serviceProvider);
             _usersListPage = new UsersListPage(_userService, _serviceProvider);
             _rolesListPage = new RolesListPage(_roleService, _serviceProvider);
             _reportMenusListPage = new ReportMenusListPage(_reportMenusService, _serviceProvider);
-            _emailSettingsListPage = new EmailSettingsListPage(_emailSettingService, _serviceProvider);
             _suppliersListPage = new SuppliersListPage(_supplierService, _purchaseService, _serviceProvider);
-            _themesListPage = new ThemesListPage(_themeService, _serviceProvider);
-            _languagesListPage = new LanguagesListPage(_languageService, _serviceProvider);
 
             // Transaction ListPages
             _saleTempsListPage = new SaleTempsListPage(_saleTempService, _serviceProvider);
@@ -377,17 +615,24 @@ namespace MMNextPOS.WinForms
             _printerSettingsListPage = _serviceProvider.GetRequiredService<PrinterSettingsListPage>();
             _serialNumbersListPage = _serviceProvider.GetRequiredService<SerialNumbersListPage>();
             _salePriceHistoryListPage = _serviceProvider.GetRequiredService<SalePriceHistoryListPage>();
-            _menuRolesListPage = _serviceProvider.GetRequiredService<MenuRolesListPage>();
             _remoteWarehousesListPage = _serviceProvider.GetRequiredService<RemoteWarehousesListPage>();
             _starStockTransfersReceivedListPage = _serviceProvider.GetRequiredService<StarStockTransfersReceivedListPage>();
             _starSalePriceTransfersListPage = _serviceProvider.GetRequiredService<StarSalePriceTransfersListPage>();
 
             // Reports
             _reportsViewerForm = new ReportsViewerForm(_reportService, _serviceProvider);
+            // POS standards screens (cash shift X/Z, stocktake, payment breakdown)
+            _cashShiftPage = _serviceProvider.GetRequiredService<CashShiftPage>();
+            _stocktakePage = _serviceProvider.GetRequiredService<StocktakePage>();
+            _paymentBreakdownPage = _serviceProvider.GetRequiredService<PaymentBreakdownPage>();
+            _assistantChatPage = new AssistantChatPage(_burmeseAssistantService);
+            _themePickerPage = new ThemePickerPage(
+                _serviceProvider.GetService<ISystemSettingService>());
+            _deviceSettingsPage = _serviceProvider.GetRequiredService<DeviceSettingsPage>();
+            _accountPage = CreateAccountPage();
 
             // System administration (resolved from DI; services not needed elsewhere here)
             _backupsListPage = _serviceProvider.GetRequiredService<BackupsListPage>();
-            _migrationsListPage = _serviceProvider.GetRequiredService<MigrationsListPage>();
             _superAdminForm = _serviceProvider.GetRequiredService<SuperAdminForm>();
             _connectionTestPage = _serviceProvider.GetRequiredService<ConnectionTestPage>();
 
@@ -411,6 +656,12 @@ namespace MMNextPOS.WinForms
                 string.Equals(r.Code, "Manager", StringComparison.OrdinalIgnoreCase));
         }
 
+        private void BeginNavGroup(string title)
+        {
+            _currentNavGroup = new NavGroup(title);
+            _navGroups.Add(_currentNavGroup);
+        }
+
         private void InitializeNavigation()
         {
             if (!_userSession.IsAuthenticated)
@@ -422,127 +673,148 @@ namespace MMNextPOS.WinForms
             var isManager = roleCodes.Any(rc => string.Equals(rc, "Manager", StringComparison.OrdinalIgnoreCase));
             var isCashier = roleCodes.Any(rc => string.Equals(rc, "Cashier", StringComparison.OrdinalIgnoreCase));
             var isWarehouse = roleCodes.Any(rc => string.Equals(rc, "Warehouse", StringComparison.OrdinalIgnoreCase));
+            var isAdminOrManager = isAdmin || isManager;
 
-            // ============ CORE MODULES ============
-            // Products - visible to all roles
-            AddNavigationPage("Products", _productsListPage);
-
-            // Dashboards - visible to all roles
-            AddNavigationPage("Dashboard", _quickSummaryDashboardPage);
-
-            // Customers - visible to all roles
-            AddNavigationPage("Customers", _customersListPage);
-
-            // Sales - visible to Admin, Manager, Cashier
-            if (isAdmin || isManager || isCashier)
+            // Cashier/Warehouse can view Products/Customers but must not
+            // delete records or export the full lists.
+            if (!isAdminOrManager && (isCashier || isWarehouse))
             {
-                _salesListPage.AppendToolbarButton("New Sale", (s, e) => OpenNewSaleDialog());
-                _salesListPage.AppendToolbarButton("Hold Sale", (s, e) => OpenHoldSaleDialog());
-                _salesListPage.AppendToolbarButton("Live Sale", (s, e) => OpenLiveSaleDialog());
-
-                AddNavigationPage("Sales", _salesListPage);
+                _productsListPage.SetDeleteExportAllowed(false);
+                _customersListPage.SetDeleteExportAllowed(false);
             }
 
-            // Outstanding - visible to Admin, Manager
-            if (isAdmin || isManager)
-            {
-                AddNavigationPage("Outstanding", _outstandingListPage);
-                AddNavigationPage("Data View", _dataViewDashboardPage);
-                AddNavigationPage("Financial View", _financialViewDashboardPage);
-            }
+            // Sales toolbar actions (New Sale / Hold / Resume / Return /
+            // Void / Print) are built into SalesListPage itself, role-gated
+            // there. Live Sale stays out: LiveSaleForm does not complete a
+            // sale; New Sale is the working checkout.
 
-            // Dashboard widget configuration - Admin only
-            if (isAdmin)
-            {
-                AddNavigationPage("Dashboard Widgets", _dashboardWidgetsListPage);
-            }
-
-            // ============ MASTER DATA ============
-            // Master data - visible to Admin, Manager
-            if (isAdmin || isManager)
-            {
-                AddNavigationPage("Categories", _categoriesListPage);
-                AddNavigationPage("Units", _unitsListPage);
-                AddNavigationPage("Groups", _groupsListPage);
-                AddNavigationPage("Currencies", _currenciesListPage);
-                AddNavigationPage("Taxes", _taxesListPage);
-                AddNavigationPage("Discounts", _discountsListPage);
-                AddNavigationPage("Locations", _locationsListPage);
-                AddNavigationPage("Companies", _companiesListPage);
-                AddNavigationPage("Suppliers", _suppliersListPage);
-            }
-
-            // ============ ADMINISTRATION ============
-            // Administration - visible only to Admin
-            if (isAdmin)
-            {
-                AddNavigationPage("Users", _usersListPage);
-                AddNavigationPage("Roles", _rolesListPage);
-                AddNavigationPage("Themes", _themesListPage);
-                AddNavigationPage("Languages", _languagesListPage);
-                AddNavigationPage("Printers", _printerSettingsListPage);
-                AddNavigationPage("Report Menus", _reportMenusListPage);
-                AddNavigationPage("Menu Permissions", _menuRolesListPage);
-                AddNavigationPage("Email Settings", _emailSettingsListPage);
-                AddNavigationPage("Backups", _backupsListPage);
-                AddNavigationPage("Data Migrations", _migrationsListPage);
-                AddNavigationPage("DB Connection Test", _connectionTestPage);
-                AddNavigationPage("Super Admin", _superAdminForm);
-            }
-
-            // ============ REPORTS ============
-            // Reports - visible to Admin, Manager
-            if (isAdmin || isManager)
-            {
-                AddNavigationPage("Reports", _reportsViewerForm);
-            }
-
-            // ============ TRANSACTIONS ============
-            // Transaction pages - visible to Admin, Manager
-            if (isAdmin || isManager)
-            {
-                AddNavigationPage("Sale Drafts", _saleTempsListPage);
-                AddNavigationPage("Sales Returns", _salesReturnsListPage);
-                AddNavigationPage("Purchases", _purchasesListPage);
-                AddNavigationPage("Purchase Returns", _purchaseReturnsListPage);
-                AddNavigationPage("Stock Movements", _stockMovementsListPage);
-                AddNavigationPage("Serial Numbers", _serialNumbersListPage);
-                AddNavigationPage("Sale Price History", _salePriceHistoryListPage);
-                AddNavigationPage("Assemblies (BOM)", _assembliesListPage);
-                AddNavigationPage("Stock Transfers", _stockTransfersListPage);
-                AddNavigationPage("Expenses", _expensesListPage);
-                AddNavigationPage("Expense Types", _expenseTypesListPage);
-                AddNavigationPage("Journal Vouchers", _journalVouchersListPage);
-                AddNavigationPage("Payments", _paymentsListPage);
-            }
-            // Warehouse-specific pages
-            else if (isWarehouse)
-            {
-                AddNavigationPage("Stock Movements", _stockMovementsListPage);
-                AddNavigationPage("Stock Transfers", _stockTransfersListPage);
-            }
-
-            // Starman multi-site transfers — Admin and Warehouse roles
+            // Starman multi-site workflow buttons
             if (isAdmin || isWarehouse)
             {
                 _starStockTransfersReceivedListPage.AddWorkflowButtons();
                 _starSalePriceTransfersListPage.AddWorkflowButtons();
+            }
 
+            // ============ DASHBOARD (all roles) ============
+            BeginNavGroup("Dashboard");
+            AddNavigationPage("Dashboard", _quickSummaryDashboardPage);
+
+            // ============ SALES ============
+            BeginNavGroup("Sales");
+            if (isAdmin || isManager || isCashier)
+            {
+                AddNavigationPage("Sales", _salesListPage);
+                // Cash shift (open/close, denomination count, X/Z) - till roles
+                AddNavigationPage("Cash Shift", _cashShiftPage);
+            }
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Sale Drafts", _saleTempsListPage);
+                AddNavigationPage("Sales Returns", _salesReturnsListPage);
+            }
+            // Customers - visible to all roles
+            AddNavigationPage("Customers", _customersListPage);
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Outstanding", _outstandingListPage);
+                AddNavigationPage("Sale Price History", _salePriceHistoryListPage);
+            }
+
+            // ============ INVENTORY ============
+            BeginNavGroup("Inventory");
+            // Products - visible to all roles
+            AddNavigationPage("Products", _productsListPage);
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Categories", _categoriesListPage);
+                AddNavigationPage("Units", _unitsListPage);
+                // Groups removed: duplicate of Categories for shop use.
+                AddNavigationPage("Assemblies (BOM)", _assembliesListPage);
+                AddNavigationPage("Serial Numbers", _serialNumbersListPage);
+            }
+            if (isAdmin || isManager || isWarehouse)
+            {
+                AddNavigationPage("Stock Movements", _stockMovementsListPage);
+                AddNavigationPage("Stock Transfers", _stockTransfersListPage);
+                AddNavigationPage("Stocktake", _stocktakePage);
+            }
+            if (isAdmin || isWarehouse)
+            {
                 AddNavigationPage("Received Transfers", _starStockTransfersReceivedListPage);
                 AddNavigationPage("Sale Price Transfers", _starSalePriceTransfersListPage);
             }
-
-            // Remote warehouse registrations — Admin only
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Locations", _locationsListPage);
+            }
             if (isAdmin)
             {
                 AddNavigationPage("Remote Warehouses", _remoteWarehousesListPage);
             }
 
-            // Select first page by default
-            if (_navigationList.Items.Count > 0)
+            // ============ PURCHASES ============
+            BeginNavGroup("Purchases");
+            if (isAdminOrManager)
             {
-                _navigationList.SelectedIndex = 0;
+                AddNavigationPage("Purchases", _purchasesListPage);
+                AddNavigationPage("Purchase Returns", _purchaseReturnsListPage);
+                AddNavigationPage("Suppliers", _suppliersListPage);
             }
+
+            // ============ FINANCE ============
+            BeginNavGroup("Finance");
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Financial View", _financialViewDashboardPage);
+                AddNavigationPage("Expenses", _expensesListPage);
+                AddNavigationPage("Expense Types", _expenseTypesListPage);
+                AddNavigationPage("Journal Vouchers", _journalVouchersListPage);
+                AddNavigationPage("Payments", _paymentsListPage);
+                AddNavigationPage("Payment Report", _paymentBreakdownPage);
+                AddNavigationPage("Taxes", _taxesListPage);
+                // Discounts/Currencies removed: not wired into checkout / single-currency shop.
+            }
+
+            // ============ REPORTS ============
+            BeginNavGroup("Reports");
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Reports", _reportsViewerForm);
+                // Data View / Dashboard Widgets / Report Menus removed from
+                // the menu: duplicate/placeholder pages next to Dashboard,
+                // Financial View and Reports. Page code is kept, only the
+                // navigation entries are gone.
+            }
+
+            // ============ SETTINGS ============
+            BeginNavGroup("Settings");
+            // Account actions for every role (change password, language, logout)
+            AddNavigationPage("Account", _accountPage);
+            if (isAdminOrManager)
+            {
+                AddNavigationPage("Companies", _companiesListPage);
+                AddNavigationPage("AI Assistant", _assistantChatPage);
+            }
+            if (isAdmin)
+            {
+                AddNavigationPage("Users", _usersListPage);
+                AddNavigationPage("Roles", _rolesListPage);
+                // Menu Permissions/Themes/Languages/Email Settings/Data Migrations removed:
+                // fake, duplicate (Appearance), or unused pages. Code kept, menu entries gone.
+                AddNavigationPage("Printers", _printerSettingsListPage);
+                AddNavigationPage("Devices", _deviceSettingsPage);
+                AddNavigationPage("Backups", _backupsListPage);
+                AddNavigationPage("DB Connection Test", _connectionTestPage);
+                // Platform-operator page: only the default tenant's admin.
+                if (_userSession.CurrentUser?.TenantId == TenantConstants.DefaultTenantId)
+                    AddNavigationPage("Super Admin", _superAdminForm);
+            }
+            // Appearance (theme picker) - every role, personal preference.
+            AddNavigationPage("Appearance", _themePickerPage);
+
+            // Open on the Dashboard (first page of the first group).
+            _selectedPageIndex = _navigationPages.Count > 0 ? 0 : -1;
+            RebuildNavigationList();
         }
 
         private void AddNavigationPage(string caption, Control content)
@@ -567,7 +839,9 @@ namespace MMNextPOS.WinForms
             content.Visible = false;
             _mainContainer.Controls.Add(content);
             _navigationPages.Add((caption, content));
-            _navigationList.Items.Add(caption);
+            // Pages are registered under the current group; the visible
+            // sidebar rows are flattened by RebuildNavigationList().
+            _currentNavGroup?.PageIndexes.Add(_navigationPages.Count - 1);
         }
 
         private void ShowNavigationPage(int index)
@@ -582,12 +856,281 @@ namespace MMNextPOS.WinForms
             }
         }
 
+        /// <summary>
+        /// Settings > Account page: change password, UI language toggle and
+        /// logout, kept off the main shell (sidebar shows name/role only).
+        /// </summary>
+        private Panel CreateAccountPage()
+        {
+            var page = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(24),
+                AutoScroll = true
+            };
+
+            // Commercial account card: gradient header, signed-in user
+            // info, then large touch actions (primary change password,
+            // secondary language, danger-outline logout).
+            var card = new CardPanel
+            {
+                Size = new System.Drawing.Size(580, 644),
+                Location = new System.Drawing.Point(24, 24)
+            };
+
+            var header = new GradientHeaderPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 96,
+                Padding = new Padding(24, 16, 24, 14)
+            };
+            var title = new NativeLabel
+            {
+                Text = "👤 Account",
+                Dock = DockStyle.Top,
+                Height = 38,
+                Font = BrandTheme.TitleFont,
+                ForeColor = System.Drawing.Color.White,
+                BackColor = System.Drawing.Color.Transparent,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            var subtitle = new NativeLabel
+            {
+                Text = "Manage your password, language and session",
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10.5F),
+                ForeColor = BrandTheme.Accent,
+                BackColor = System.Drawing.Color.Transparent,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            header.Controls.Add(subtitle);
+            header.Controls.Add(title);
+
+            var body = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 6,
+                Padding = new Padding(24, 20, 24, 20),
+                Margin = new Padding(0),
+                BackColor = BrandTheme.Surface
+            };
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 92F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 208F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 66F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 66F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 66F));
+            body.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            // Signed-in user header: initials avatar + name + roles.
+            var userHeader = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0),
+                BackColor = BrandTheme.Surface
+            };
+            userHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88F));
+            userHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+            var avatar = new NativeLabel
+            {
+                Text = "?",
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 8, 14, 8),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 22F, System.Drawing.FontStyle.Bold),
+                ForeColor = System.Drawing.Color.White,
+                BackColor = BrandTheme.Primary,
+                TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            BrandTheme.ApplyRoundedCorners(avatar, 36);
+            userHeader.Controls.Add(avatar, 0, 0);
+
+            var nameStack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                Margin = new Padding(0),
+                BackColor = BrandTheme.Surface
+            };
+            nameStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+            nameStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            var fullNameLabel = new NativeLabel
+            {
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 18F, System.Drawing.FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            var rolesLabel = new NativeLabel
+            {
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11.5F, System.Drawing.FontStyle.Bold),
+                ForeColor = BrandTheme.PrimaryDark,
+                BackColor = BrandTheme.Surface,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            nameStack.Controls.Add(fullNameLabel, 0, 0);
+            nameStack.Controls.Add(rolesLabel, 0, 1);
+            userHeader.Controls.Add(nameStack, 1, 0);
+            body.Controls.Add(userHeader, 0, 0);
+
+            // User info rows: static dictionary captions, live values.
+            var info = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 5,
+                Margin = new Padding(0, 8, 0, 8),
+                BackColor = BrandTheme.CreamAlt,
+                Padding = new Padding(16, 8, 16, 8)
+            };
+            info.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
+            info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+            NativeLabel InfoCaption(string text) => new()
+            {
+                Text = text,
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Bold),
+                ForeColor = BrandTheme.MutedText,
+                BackColor = BrandTheme.CreamAlt,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            NativeLabel InfoValue() => new()
+            {
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11.5F),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.CreamAlt,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+
+            var usernameValue = InfoValue();
+            var rolesValue = InfoValue();
+            var emailValue = InfoValue();
+            var phoneValue = InfoValue();
+            var lastLoginValue = InfoValue();
+            var infoRows = new (string Caption, NativeLabel Value)[]
+            {
+                ("Username:", usernameValue),
+                ("Roles:", rolesValue),
+                ("Email:", emailValue),
+                ("Phone:", phoneValue),
+                ("Last Login:", lastLoginValue)
+            };
+            for (var i = 0; i < infoRows.Length; i++)
+            {
+                info.RowStyles.Add(new RowStyle(SizeType.Percent, 20F));
+                info.Controls.Add(InfoCaption(infoRows[i].Caption), 0, i);
+                info.Controls.Add(infoRows[i].Value, 1, i);
+            }
+            body.Controls.Add(info, 0, 1);
+
+            void RefreshAccountInfo()
+            {
+                var user = _userSession.CurrentUser;
+                var roles = string.Join(", ", _userSession.Roles.Select(r => r.Name));
+                var displayName = !string.IsNullOrWhiteSpace(user?.FullName)
+                    ? user!.FullName
+                    : user?.Username ?? "—";
+                fullNameLabel.Text = displayName;
+                rolesLabel.Text = string.IsNullOrWhiteSpace(roles) ? "—" : roles;
+                avatar.Text = string.Concat(displayName
+                    .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Take(2)
+                    .Select(part => char.ToUpperInvariant(part[0])));
+                if (avatar.Text.Length == 0) avatar.Text = "?";
+                usernameValue.Text = string.IsNullOrWhiteSpace(user?.Username) ? "—" : user!.Username;
+                rolesValue.Text = string.IsNullOrWhiteSpace(roles) ? "—" : roles;
+                emailValue.Text = string.IsNullOrWhiteSpace(user?.Email) ? "—" : user!.Email;
+                phoneValue.Text = string.IsNullOrWhiteSpace(user?.Phone) ? "—" : user!.Phone!;
+                lastLoginValue.Text = user?.LastLoginAt.HasValue == true
+                    ? user.LastLoginAt.Value.ToString("yyyy-MM-dd HH:mm")
+                    : FormLocalizer.Translate("Never");
+            }
+
+            var changePasswordButton = new NativeButton
+            {
+                Text = "🔑 Change Password",
+                Dock = DockStyle.Fill,
+                Height = 54,
+                Font = BrandTheme.TouchButtonFont,
+                Margin = new Padding(0, 6, 0, 6)
+            };
+            BrandTheme.StylePrimaryButton(changePasswordButton);
+            changePasswordButton.Click += OnChangePasswordClick;
+            body.Controls.Add(changePasswordButton, 0, 2);
+
+            // UI language toggle (EN / မြန်မာ). Text format is kept exact:
+            // ToggleUiLanguage/ApplyUserPreferences rewrite it directly.
+            _languageButton = new NativeButton
+            {
+                Text = _translationService.CurrentLanguage == LanguageType.Myanmar
+                    ? "Language: မြန်မာ"
+                    : "Language: English",
+                Dock = DockStyle.Fill,
+                Height = 54,
+                Font = BrandTheme.TouchButtonFont,
+                ToolTip = "Switch UI language",
+                Margin = new Padding(0, 6, 0, 6)
+            };
+            BrandTheme.StyleSecondaryButton(_languageButton);
+            _languageButton.Click += (s, e) => ToggleUiLanguage();
+            _languageButton.Click += (s, e) => RefreshAccountInfo();
+            body.Controls.Add(_languageButton, 0, 3);
+
+            var logoutButton = new NativeButton
+            {
+                Text = "⏻ Logout",
+                Dock = DockStyle.Fill,
+                Height = 54,
+                Font = BrandTheme.TouchButtonFont,
+                Margin = new Padding(0, 6, 0, 6)
+            };
+            BrandTheme.StyleDangerOutlineButton(logoutButton);
+            logoutButton.Click += OnLogoutClick;
+            body.Controls.Add(logoutButton, 0, 4);
+
+            card.Controls.Add(body);
+            card.Controls.Add(header);
+            page.Controls.Add(card);
+
+            RefreshAccountInfo();
+            page.VisibleChanged += (s, e) =>
+            {
+                if (page.Visible) RefreshAccountInfo();
+            };
+            return page;
+        }
+
+        private void OpenAccountPage()
+        {
+            var accountPageIndex = _navigationPages.FindIndex(
+                page => string.Equals(page.Caption, "Account", StringComparison.Ordinal));
+            if (accountPageIndex < 0)
+                return;
+
+            var accountGroup = _navGroups.FirstOrDefault(
+                group => group.PageIndexes.Contains(accountPageIndex));
+            if (accountGroup != null)
+                accountGroup.Expanded = true;
+
+            _selectedPageIndex = accountPageIndex;
+            RebuildNavigationList(focusGroup: accountGroup);
+        }
+
         private void UpdateUserInfo()
         {
-            if (_userInfoLabel != null && _userSession.IsAuthenticated)
+            if (_userInfoButton != null && _userSession.IsAuthenticated)
             {
                 var roles = string.Join(", ", _userSession.Roles.Select(r => r.Name));
-                _userInfoLabel.Text = $"{_userSession.CurrentUser?.FullName ?? _userSession.CurrentUser?.Username}\n{roles}";
+                _userInfoButton.Text = $"{_userSession.CurrentUser?.FullName ?? _userSession.CurrentUser?.Username}\r\n{roles}";
             }
         }
 
@@ -617,7 +1160,7 @@ namespace MMNextPOS.WinForms
                             : LanguageType.English);
                         if (_languageButton != null)
                         {
-                            _languageButton.Text = _translationService.CurrentLanguage == LanguageType.Myanmar ? "မြ" : "EN";
+                            _languageButton.Text = _translationService.CurrentLanguage == LanguageType.Myanmar ? "Language: မြန်မာ" : "Language: English";
                         }
                     }
                     catch
@@ -630,26 +1173,6 @@ namespace MMNextPOS.WinForms
             {
                 // Log but don't crash
                 System.Diagnostics.Debug.WriteLine($"Failed to apply user preferences: {ex.Message}");
-            }
-        }
-
-        private void OpenNewSaleDialog()
-        {
-            using var dialog = _serviceProvider.GetService<NewSaleForm>();
-            if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                // Refresh sales list if needed
-                _salesListPage.LoadAsync().ConfigureAwait(false);
-            }
-        }
-
-        private void OpenHoldSaleDialog()
-        {
-            using var dialog = _serviceProvider.GetService<SalesHoldForm>();
-            if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                // Refresh sales list if needed
-                _salesListPage.LoadAsync().ConfigureAwait(false);
             }
         }
 
@@ -682,7 +1205,7 @@ namespace MMNextPOS.WinForms
             _translationService.SetLanguage(next);
             if (_languageButton != null)
             {
-                _languageButton.Text = next == LanguageType.Myanmar ? "မြ" : "EN";
+                _languageButton.Text = next == LanguageType.Myanmar ? "Language: မြန်မာ" : "Language: English";
             }
 
             try
@@ -722,19 +1245,13 @@ namespace MMNextPOS.WinForms
                 // Dispose master data list pages
                 _categoriesListPage.Dispose();
                 _unitsListPage.Dispose();
-                _groupsListPage.Dispose();
-                _currenciesListPage.Dispose();
                 _taxesListPage.Dispose();
-                _discountsListPage.Dispose();
                 _locationsListPage.Dispose();
                 _companiesListPage.Dispose();
                 _usersListPage.Dispose();
                 _rolesListPage.Dispose();
                 _reportMenusListPage.Dispose();
-                _emailSettingsListPage.Dispose();
                 _suppliersListPage.Dispose();
-                _themesListPage.Dispose();
-                _languagesListPage.Dispose();
 
                 // Dispose transaction list pages
                 _saleTempsListPage.Dispose();
@@ -757,17 +1274,18 @@ namespace MMNextPOS.WinForms
                 _printerSettingsListPage?.Dispose();
                 _serialNumbersListPage?.Dispose();
                 _salePriceHistoryListPage?.Dispose();
-                _menuRolesListPage?.Dispose();
                 _remoteWarehousesListPage?.Dispose();
                 _starStockTransfersReceivedListPage?.Dispose();
                 _starSalePriceTransfersListPage?.Dispose();
 
                 // Dispose reports viewer
                 _reportsViewerForm.Dispose();
+                _cashShiftPage?.Dispose();
+                _stocktakePage?.Dispose();
+                _paymentBreakdownPage?.Dispose();
 
                 // Dispose system administration screens
                 _backupsListPage?.Dispose();
-                _migrationsListPage?.Dispose();
                 _superAdminForm?.Dispose();
                 _connectionTestPage?.Dispose();
 
@@ -775,7 +1293,7 @@ namespace MMNextPOS.WinForms
                 _navigationList?.Dispose();
                 _mainContainer?.Dispose();
                 _sidebarPanel?.Dispose();
-                _userInfoLabel?.Dispose();
+                _userInfoButton?.Dispose();
 
                 _productsListPage = null!;
                 _customersListPage = null!;
@@ -783,16 +1301,12 @@ namespace MMNextPOS.WinForms
                 _outstandingListPage = null!;
                 _categoriesListPage = null!;
                 _unitsListPage = null!;
-                _groupsListPage = null!;
-                _currenciesListPage = null!;
                 _taxesListPage = null!;
-                _discountsListPage = null!;
                 _locationsListPage = null!;
                 _companiesListPage = null!;
                 _usersListPage = null!;
                 _rolesListPage = null!;
                 _reportMenusListPage = null!;
-                _emailSettingsListPage = null!;
                 _suppliersListPage = null!;
                 _saleTempsListPage = null!;
                 _salesReturnsListPage = null!;
@@ -807,7 +1321,6 @@ namespace MMNextPOS.WinForms
                 _paymentsListPage = null!;
                 _reportsViewerForm = null!;
                 _backupsListPage = null!;
-                _migrationsListPage = null!;
                 _superAdminForm = null!;
                 _connectionTestPage = null!;
                 _navigationList = null!;
@@ -820,7 +1333,6 @@ namespace MMNextPOS.WinForms
                 _printerSettingsListPage = null!;
                 _serialNumbersListPage = null!;
                 _salePriceHistoryListPage = null!;
-                _menuRolesListPage = null!;
                 _remoteWarehousesListPage = null!;
                 _starStockTransfersReceivedListPage = null!;
                 _starSalePriceTransfersListPage = null!;

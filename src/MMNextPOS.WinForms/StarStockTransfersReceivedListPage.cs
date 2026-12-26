@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,16 +8,25 @@ using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// List page for Starman stock transfer received/accept records. Exposes Accept and
-    /// Reject toolbar actions that move a Pending transfer to a terminal state.
+    /// Commercial POS Stock Transfers (Received) page: KPI header (transfers, pending,
+    /// accepted, rejected), status filter, from/to location names,
+    /// coloured status badge and touch-size Accept / Receive / Reject
+    /// actions that move a Pending transfer to a terminal state.
     /// </summary>
     public partial class StarStockTransfersReceivedListPage : ListPage<StarStockTransferReceived, IStarStockTransferReceivedService>
     {
         private readonly IUserSession _userSession;
+        private NativeButton _acceptButton = null!;
+        private NativeButton _rejectButton = null!;
+        private NativeComboBoxEdit _statusCombo = null!;
+        private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
+        private Dictionary<int, string> _locationNames = new();
+        private bool _suppressFilterEvents;
 
         public StarStockTransfersReceivedListPage(
             IStarStockTransferReceivedService service,
@@ -29,34 +39,160 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Stock Transfers (Received)";
 
+        protected override void InitializeComponent()
+        {
+            base.InitializeComponent();
+            _acceptButton = AppendToolbarButton("✓ Accept / Receive", async (s, e) => await TransitionAsync("Accepted"), 170);
+            _rejectButton = AppendToolbarButton("✕ Reject", async (s, e) => await TransitionAsync("Rejected"), 150);
+            _acceptButton.Enabled = false;
+            _rejectButton.Enabled = false;
+
+            var bar = CommercialListUi.AttachFilterBar(_toolbar);
+            _statusCombo = CommercialListUi.AddFilterCombo(bar, "Status", 210,
+                "All", "Pending", "Accepted", "Rejected");
+            _statusCombo.EditValueChanged += (s, e) => { if (!_suppressFilterEvents) _ = LoadAsync(); };
+
+            _kpiValues = CommercialListUi.AttachKpiStrip(_toolbar,
+                ("Transfers", BrandTheme.Primary),
+                ("Pending", BrandTheme.Warning),
+                ("Accepted", BrandTheme.Accent),
+                ("Rejected", BrandTheme.Danger));
+
+            _searchBox.Properties.NullValuePrompt = "🔍 Transfer No / Location...";
+            _grid.SelectionChanged += (s, e) =>
+            {
+                var pending = SelectedEntity is { } t
+                    && string.Equals(t.Status, "Pending", StringComparison.OrdinalIgnoreCase);
+                _acceptButton.Enabled = pending;
+                _rejectButton.Enabled = pending;
+            };
+            _grid.CellFormatting += Grid_CellFormatting;
+        }
+
+        protected override void ClearFilters()
+        {
+            _suppressFilterEvents = true;
+            try { _statusCombo.SelectedIndex = 0; }
+            finally { _suppressFilterEvents = false; }
+            base.ClearFilters();
+        }
+
+        /// <summary>
+        /// Kept for MainForm compatibility: workflow buttons are now
+        /// added in InitializeComponent, so this is a no-op.
+        /// </summary>
+        public void AddWorkflowButtons()
+        {
+        }
+
         protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
-            view.Columns.AddRange(new[]
+            view.Columns.AddRange(new DataGridViewColumn[]
             {
-                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "TransferNo", HeaderText = "Transfer No", Width = 160, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "FromLocationId", HeaderText = "From", Width = 100, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "ToLocationId", HeaderText = "To", Width = 100, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "TransferDate", HeaderText = "Transfer Date", Width = 140, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "ReceivedDate", HeaderText = "Received Date", Width = 140, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Status", HeaderText = "Status", Width = 100, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Notes", HeaderText = "Notes", Width = 200, Visible = true }
+                CommercialListUi.TextColumn("TransferNo", "Transfer No", 170),
+                CommercialListUi.TextColumn("FromLocationId", "From Location", 200),
+                CommercialListUi.TextColumn("ToLocationId", "To Location", 200),
+                CommercialListUi.TextColumn("TransferDate", "Transfer Date", 140),
+                CommercialListUi.TextColumn("ReceivedDate", "Received Date", 140),
+                CommercialListUi.TextColumn("Status", "Status", 150),
+                CommercialListUi.TextColumn("Notes", "Notes", 260)
             });
+        }
+
+        private string LocationName(int id) =>
+            _locationNames.TryGetValue(id, out var name) ? name : $"#{id}";
+
+        private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not StarStockTransferReceived transfer) return;
+            switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
+            {
+                case "FromLocationId":
+                    e.Value = LocationName(transfer.FromLocationId);
+                    e.FormattingApplied = true;
+                    break;
+                case "ToLocationId":
+                    e.Value = LocationName(transfer.ToLocationId);
+                    e.FormattingApplied = true;
+                    break;
+                case "TransferDate":
+                    e.Value = transfer.TransferDate.ToLocalTime().ToString("yyyy-MM-dd");
+                    e.FormattingApplied = true;
+                    if (e.CellStyle != null)
+                        e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    break;
+                case "ReceivedDate":
+                    e.Value = transfer.ReceivedDate is DateTime done
+                        ? done.ToLocalTime().ToString("yyyy-MM-dd")
+                        : "—";
+                    e.FormattingApplied = true;
+                    if (e.CellStyle != null)
+                        e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    break;
+                case "Status":
+                    e.Value = FormLocalizer.Translate(transfer.Status ?? string.Empty);
+                    e.FormattingApplied = true;
+                    switch (transfer.Status)
+                    {
+                        case "Accepted":
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            break;
+                        case "Rejected":
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            break;
+                        default:
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            break;
+                    }
+                    break;
+            }
         }
 
         protected override async Task<IEnumerable<StarStockTransferReceived>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            return await _service.GetAllAsync(cancellationToken);
+            var all = (await _service.GetAllAsync(cancellationToken)).ToList();
+            try
+            {
+                var locationService = _serviceProvider.GetService<ILocationService>();
+                if (locationService != null)
+                {
+                    var locations = await locationService.GetAllAsync(cancellationToken);
+                    _locationNames = locations.ToDictionary(l => l.Id, l => l.Name);
+                }
+            }
+            catch
+            {
+                // Names are display-only; never block the list.
+            }
+
+            if (_kpiValues.Length >= 4)
+            {
+                _kpiValues[0].Text = CommercialListUi.Count(all.Count);
+                _kpiValues[1].Text = CommercialListUi.Count(
+                    all.Count(t => string.Equals(t.Status, "Pending", StringComparison.OrdinalIgnoreCase)));
+                _kpiValues[2].Text = CommercialListUi.Count(
+                    all.Count(t => string.Equals(t.Status, "Accepted", StringComparison.OrdinalIgnoreCase)));
+                _kpiValues[3].Text = CommercialListUi.Count(
+                    all.Count(t => string.Equals(t.Status, "Rejected", StringComparison.OrdinalIgnoreCase)));
+            }
+
+            IEnumerable<StarStockTransferReceived> filtered = all;
+            if (_statusCombo.Text != "All")
+                filtered = filtered.Where(t =>
+                    string.Equals(t.Status, _statusCombo.Text, StringComparison.OrdinalIgnoreCase));
+            return filtered.OrderByDescending(t => t.TransferDate).ToList();
         }
 
-        /// <summary>
-        /// Adds Accept / Reject buttons to the toolbar after the standard CRUD buttons.
-        /// </summary>
-        public void AddWorkflowButtons()
+        protected override IQueryable<StarStockTransferReceived> ApplySearchFilter(
+            IQueryable<StarStockTransferReceived> query, string searchText)
         {
-            AppendToolbarButton("Accept", async (s, e) => await TransitionAsync("Accepted"));
-            AppendToolbarButton("Reject", async (s, e) => await TransitionAsync("Rejected"));
+            if (string.IsNullOrWhiteSpace(searchText)) return query;
+            var kw = searchText.ToLowerInvariant();
+            return query.Where(t =>
+                (t.TransferNo ?? string.Empty).ToLowerInvariant().Contains(kw) ||
+                LocationName(t.FromLocationId).ToLowerInvariant().Contains(kw) ||
+                LocationName(t.ToLocationId).ToLowerInvariant().Contains(kw));
         }
 
         private async Task TransitionAsync(string newStatus)

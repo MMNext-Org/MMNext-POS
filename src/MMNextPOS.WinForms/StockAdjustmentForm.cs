@@ -13,6 +13,9 @@ namespace MMNextPOS.WinForms
 {
     public partial class StockAdjustmentForm : EditFormBase
     {
+        // Async save sets DialogResult.OK itself on success (see EditFormBase).
+        protected override bool CloseOnSaveClick => false;
+
         private readonly IInventoryService _inventoryService;
         private readonly IProductService _productService;
         private readonly ILocationService _locationService;
@@ -109,7 +112,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Appearance = { ForeColor = Color.DarkGreen, Font = new Font("Segoe UI", 10, FontStyle.Bold) }
+                Appearance = { ForeColor = Color.DarkGreen, Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold) }
             };
             mainLayout.Controls.Add(_availableStockLabel, 1, 2);
 

@@ -13,6 +13,7 @@ namespace MMNextPOS.Application.Services
     public class LicenseInfoService : ILicenseInfoService
     {
         private readonly ILicenseInfoRepository _repo;
+        private readonly IRegistrationRepository _registrationRepo;
         private readonly IDeviceInfoRepository _deviceRepo;
         private readonly IDeviceFingerprintService _fingerprintService;
         private readonly IUnitOfWork _unitOfWork;
@@ -20,12 +21,14 @@ namespace MMNextPOS.Application.Services
 
         public LicenseInfoService(
             ILicenseInfoRepository repo,
+            IRegistrationRepository registrationRepo,
             IDeviceInfoRepository deviceRepo,
             IDeviceFingerprintService fingerprintService,
             IUnitOfWork unitOfWork,
             IAuditService auditService)
         {
             _repo = repo ?? throw new ArgumentNullException(nameof(repo));
+            _registrationRepo = registrationRepo ?? throw new ArgumentNullException(nameof(registrationRepo));
             _deviceRepo = deviceRepo ?? throw new ArgumentNullException(nameof(deviceRepo));
             _fingerprintService = fingerprintService ?? throw new ArgumentNullException(nameof(fingerprintService));
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
@@ -74,6 +77,52 @@ namespace MMNextPOS.Application.Services
             await _auditService.LogAsync(nameof(LicenseInfo), id, "Delete", existing, null, 1, "System", $"Deleted license {existing?.LicenseKey ?? id.ToString()}", cancellationToken).ConfigureAwait(false);
         }
 
+        public async Task<LicenseInfo> RegisterAsync(BusinessRegistrationRequest request, CancellationToken cancellationToken = default)
+        {
+            if (request == null) throw new ArgumentNullException(nameof(request));
+            if (string.IsNullOrWhiteSpace(request.BusinessName))
+                throw new ArgumentException("Business name is required.", nameof(request));
+            if (string.IsNullOrWhiteSpace(request.OwnerName))
+                throw new ArgumentException("Your name is required.", nameof(request));
+            if (string.IsNullOrWhiteSpace(request.Phone))
+                throw new ArgumentException("Phone number is required.", nameof(request));
+            if (!IsValidEmail(request.Email))
+                throw new ArgumentException("A valid email address is required.", nameof(request));
+
+            // No key is shown to or entered by the owner: generate the
+            // internal license key and apply the standard-plan defaults.
+            var activation = new LicenseActivationRequest(
+                LicenseKey: GenerateLicenseKey(),
+                CompanyName: request.BusinessName.Trim(),
+                ContactPerson: request.OwnerName.Trim(),
+                Email: request.Email.Trim(),
+                Phone: request.Phone.Trim(),
+                Address: request.Address?.Trim(),
+                MaxUsers: RegistrationDefaults.MaxUsers,
+                MaxDevices: RegistrationDefaults.MaxDevices,
+                SubscriptionDays: RegistrationDefaults.SubscriptionDays);
+
+            return await ActivateAsync(activation, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static string GenerateLicenseKey() =>
+            "MMNX-REG-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
+
+        private static bool IsValidEmail(string? email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return false;
+            }
+
+            var trimmed = email.Trim();
+            var at = trimmed.IndexOf('@');
+            return at > 0
+                   && at < trimmed.Length - 3
+                   && trimmed.IndexOf('.', at) > at + 1
+                   && !trimmed.Contains(' ');
+        }
+
         public async Task<LicenseInfo> ActivateAsync(LicenseActivationRequest request, CancellationToken cancellationToken = default)
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
@@ -118,14 +167,21 @@ namespace MMNextPOS.Application.Services
             {
                 license = await _repo.AddAsync(license, cancellationToken).ConfigureAwait(false);
 
+                // DeviceInfos.RegistrationId has an FK to Registrations.Id
+                // (FK_DeviceInfos_Registration), NOT to LicenseInfos.Id.
+                // Create (or refresh) the matching Registration row first
+                // and bind the device to that id.
+                var registration = await UpsertRegistrationAsync(license, now, cancellationToken).ConfigureAwait(false);
+
                 var device = alreadyBound ?? new DeviceInfo
                 {
-                    RegistrationId = license.Id,
+                    RegistrationId = registration.Id,
                     DeviceFingerprint = fingerprint.Hash,
                     DeviceName = Environment.MachineName,
                     MacAddress = fingerprint.MacAddress,
                     CpuId = fingerprint.CpuId,
                     HardDiskSerial = fingerprint.HardDiskSerial,
+                    MotherboardSerial = fingerprint.MotherboardSerialHash,
                     OsVersion = fingerprint.OsVersion,
                     IsActive = true,
                     LastSeenAt = now
@@ -139,9 +195,14 @@ namespace MMNextPOS.Application.Services
                 {
                     // Re-activation on the same device: refresh fields so the
                     // new license's footprint is reflected.
-                    alreadyBound.RegistrationId = license.Id;
+                    alreadyBound.RegistrationId = registration.Id;
                     alreadyBound.IsActive = true;
                     alreadyBound.LastSeenAt = now;
+                    // Backfill hardware serial hashes for devices bound by
+                    // older builds that did not capture them.
+                    alreadyBound.CpuId ??= fingerprint.CpuId;
+                    alreadyBound.HardDiskSerial ??= fingerprint.HardDiskSerial;
+                    alreadyBound.MotherboardSerial ??= fingerprint.MotherboardSerialHash;
                     await _deviceRepo.UpdateAsync(alreadyBound, cancellationToken).ConfigureAwait(false);
                 }
 
@@ -165,6 +226,46 @@ namespace MMNextPOS.Application.Services
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
             return license;
+        }
+
+        private async Task<Registration> UpsertRegistrationAsync(LicenseInfo license, DateTime now, CancellationToken cancellationToken)
+        {
+            var all = await _registrationRepo.GetAllAsync(cancellationToken).ConfigureAwait(false);
+            var existingRegistration = all.FirstOrDefault(r =>
+                string.Equals(r.LicenseKey, license.LicenseKey, StringComparison.OrdinalIgnoreCase));
+
+            if (existingRegistration == null)
+            {
+                var registration = new Registration
+                {
+                    LicenseKey = license.LicenseKey,
+                    CompanyName = license.CompanyName,
+                    ContactPerson = license.ContactPerson,
+                    Email = license.Email,
+                    Phone = license.Phone,
+                    Address = license.Address,
+                    RegistrationDate = now,
+                    ExpiryDate = license.ExpiryDate,
+                    MaxUsers = license.MaxUsers,
+                    MaxDevices = license.MaxDevices,
+                    Status = "Active",
+                    Notes = license.Notes
+                };
+                return await _registrationRepo.AddAsync(registration, cancellationToken).ConfigureAwait(false);
+            }
+
+            existingRegistration.CompanyName = license.CompanyName;
+            existingRegistration.ContactPerson = license.ContactPerson;
+            existingRegistration.Email = license.Email;
+            existingRegistration.Phone = license.Phone;
+            existingRegistration.Address = license.Address;
+            existingRegistration.ExpiryDate = license.ExpiryDate;
+            existingRegistration.MaxUsers = license.MaxUsers;
+            existingRegistration.MaxDevices = license.MaxDevices;
+            existingRegistration.Status = "Active";
+            existingRegistration.Notes = license.Notes;
+            await _registrationRepo.UpdateAsync(existingRegistration, cancellationToken).ConfigureAwait(false);
+            return existingRegistration;
         }
 
         private static void ValidateRequest(LicenseActivationRequest request)

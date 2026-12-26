@@ -56,6 +56,48 @@ namespace MMNextPOS.WinForms.Services
 
         private static void OnServiceLanguageChanged() => LanguageChanged?.Invoke();
 
+        /// <summary>Translate one string for the current language (owner-drawn text, menu captions).</summary>
+        public static string Translate(string text) =>
+            TryTranslate(text, out var translated) ? translated : text;
+
+        /// <summary>
+        /// Translate a user-facing message, including common dynamic
+        /// prefixes ("Failed to load data: ...", "Delete X '1'?") so
+        /// MessageBox text follows the UI language too.
+        /// </summary>
+        public static string TranslateMessage(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message)) return message;
+            if (TryTranslate(message, out var exact)) return exact;
+            if (_service == null || _service.CurrentLanguage != LanguageType.Myanmar)
+                return message;
+
+            string[] prefixes =
+            {
+                "Failed to load data: ", "Export failed: ", "Exported to ",
+                "Failed: ", "Error: ", "Recent backups:", "Recent migration steps:"
+            };
+            foreach (var prefix in prefixes)
+            {
+                if (message.StartsWith(prefix, StringComparison.Ordinal) &&
+                    _service.TryGetText(prefix.TrimEnd(), out var translatedPrefix))
+                {
+                    return translatedPrefix + ": " + message.Substring(prefix.Length).TrimStart();
+                }
+            }
+
+            // "Delete Product '12'?" -> translated template with id kept.
+            var deleteMatch = System.Text.RegularExpressions.Regex.Match(
+                message, @"^Delete (.+?) '(.+?)'\?$");
+            if (deleteMatch.Success &&
+                _service.TryGetText("DeleteConfirm", out var template))
+            {
+                return string.Format(template,
+                    Translate(deleteMatch.Groups[1].Value), deleteMatch.Groups[2].Value);
+            }
+            return message;
+        }
+
         /// <summary>
         /// Translates the form caption and every control in its tree for the current
         /// language. Safe to call repeatedly; originals are preserved internally.
@@ -190,6 +232,25 @@ namespace MMNextPOS.WinForms.Services
 
             var text = original.Trim();
             if (text.Length == 0) return false;
+
+            // Icon-prefixed buttons ("＋ New", "✓ Save", "💰 PAY / Save Sale"):
+            // keep the icon, translate the words after it.
+            var iconEnd = 0;
+            while (iconEnd < text.Length &&
+                   !char.IsLetterOrDigit(text[iconEnd]) &&
+                   text[iconEnd] != '"' && text[iconEnd] != '\'')
+            {
+                iconEnd++;
+            }
+            if (iconEnd > 0 && iconEnd < text.Length)
+            {
+                var rest = text.Substring(iconEnd).TrimStart();
+                if (rest.Length > 0 && TryTranslate(rest, out var translatedRest))
+                {
+                    result = text.Substring(0, iconEnd).TrimEnd() + " " + translatedRest;
+                    return true;
+                }
+            }
 
             // Exact match first (e.g. "Save", "OK").
             if (_service.TryGetText(text, out result)) return true;

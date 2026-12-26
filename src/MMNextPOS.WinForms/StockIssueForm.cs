@@ -13,10 +13,14 @@ namespace MMNextPOS.WinForms
 {
     public partial class StockIssueForm : EditFormBase
     {
+        // Async save sets DialogResult.OK itself on success (see EditFormBase).
+        protected override bool CloseOnSaveClick => false;
+
         private readonly IInventoryService _inventoryService;
         private readonly IProductService _productService;
         private readonly ISupplierService _supplierService;
         private readonly ICustomerService _customerService;
+        private readonly ILocationService? _locationService;
 
         // UI Controls
         private NativeLookUpEdit _productLookup = null!;
@@ -24,6 +28,7 @@ namespace MMNextPOS.WinForms
         private NativeTextEdit _reasonEdit = null!;
         private NativeLookUpEdit _supplierLookup = null!;
         private NativeLookUpEdit _customerLookup = null!;
+        private NativeLookUpEdit _locationLookup = null!;
         private NativeDateEdit _issueDateEdit = null!;
         private NativeCheckEdit _isActiveCheck = null!;
         private NativeMemoEdit _notesEdit = null!;
@@ -43,12 +48,14 @@ namespace MMNextPOS.WinForms
             IProductService? productService,
             ISupplierService? supplierService,
             ICustomerService? customerService,
-            Product product)
+            Product product,
+            ILocationService? locationService = null)
         {
             _inventoryService = inventoryService!;
             _productService = productService!;
             _supplierService = supplierService!;
             _customerService = customerService!;
+            _locationService = locationService;
             _product = product ?? new Product();
             _isNew = _product.Id == 0;
 
@@ -69,13 +76,13 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 11,
+                RowCount = 12,
                 Padding = new Padding(20)
             };
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < 11; i++)
                 mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
             // Last row fills remaining space for detail grid
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -114,7 +121,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Appearance = { ForeColor = Color.DarkGreen, Font = new Font("Segoe UI", 10, FontStyle.Bold) }
+                Appearance = { ForeColor = Color.DarkGreen, Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold) }
             };
             mainLayout.Controls.Add(_availableStockLabel, 1, 2);
 
@@ -183,8 +190,27 @@ namespace MMNextPOS.WinForms
             _notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
             mainLayout.Controls.Add(_notesEdit, 1, 8);
 
+            // Location (warehouse/branch this movement applies to)
+            mainLayout.Controls.Add(CreateLabel("Location:"), 0, 10);
+            _locationLookup = new NativeLookUpEdit
+            {
+                Dock = DockStyle.Fill,
+                Properties =
+                {
+                    DisplayMember = "Name",
+                    ValueMember = "Id",
+                    NullText = "Select location (optional)...",
+                    ShowHeader = false,
+                    AutoHeight = false,
+                    BestFitMode = NativeBestFitMode.BestFitResizePopup,
+                    SearchMode = NativeSearchMode.AutoFilter
+                }
+            };
+            _locationLookup.EditValueChanged += async (s, e) => await UpdateAvailableStockAsync();
+            mainLayout.Controls.Add(_locationLookup, 1, 10);
+
             // Detail lines grid - product lines for this entry (fills remaining space)
-            mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 9);
+            mainLayout.Controls.Add(CreateLabel("Detail Lines:"), 0, 11);
             _detailGrid = NativeGridHelper.CreateListGrid();
             _detailGrid.Columns.AddRange(
                 NativeGridHelper.TextColumn("ProductId", "Product", 150),
@@ -193,7 +219,7 @@ namespace MMNextPOS.WinForms
                 NativeGridHelper.TextColumn("LineTotal", "Total", 100, "c2"));
             NativeGridHelper.FinalizeColumns<StockMovementDetail>(_detailGrid);
             _detailGrid.DataSource = _detailLines;
-            mainLayout.Controls.Add(_detailGrid, 1, 9);
+            mainLayout.Controls.Add(_detailGrid, 1, 11);
 
             // Use base class button panel - customize button text and handlers
             _okButton.Text = "Issue";
@@ -211,7 +237,7 @@ namespace MMNextPOS.WinForms
             if (_productLookup.EditValue != null)
             {
                 var productId = Convert.ToInt32(_productLookup.EditValue);
-                var available = await _inventoryService.GetAvailableStockAsync(productId, null, CancellationToken.None);
+                var available = await _inventoryService.GetAvailableStockAsync(productId, _locationLookup.EditValue == null ? null : Convert.ToInt32(_locationLookup.EditValue), CancellationToken.None);
                 _availableStockLabel.Text = $"Available: {available:N0}";
                 var product = await _productService.GetByIdAsync(productId, CancellationToken.None);
                 if (product != null)
@@ -240,7 +266,9 @@ namespace MMNextPOS.WinForms
                 if (!hasStock)
                 {
                     var available = await _inventoryService.GetAvailableStockAsync(
-                        productId, null, CancellationToken.None);
+                        productId,
+                        _locationLookup.EditValue == null ? null : Convert.ToInt32(_locationLookup.EditValue),
+                        CancellationToken.None);
                     ShowError($"Insufficient stock for '{_product?.Name ?? $"Product {productId}"}'. Available: {available:N0}, requested: {quantity:N0}.");
                     return;
                 }
@@ -252,7 +280,7 @@ namespace MMNextPOS.WinForms
                     ProductId = productId,
                     Quantity = quantity,
                     Reason = _reasonEdit.Text.Trim(),
-                    LocationId = null,
+                    LocationId = _locationLookup.EditValue == null ? null : Convert.ToInt32(_locationLookup.EditValue),
                     IsActive = _isActiveCheck.Checked,
                     Notes = _notesEdit.Text.Trim(),
                     CreatedBy = 1,
@@ -327,6 +355,8 @@ namespace MMNextPOS.WinForms
                 _productLookup.Properties.DataSource = await _productService.GetAllAsync(CancellationToken.None);
                 _supplierLookup.Properties.DataSource = await _supplierService.GetAllAsync(CancellationToken.None);
                 _customerLookup.Properties.DataSource = await _customerService.GetAllAsync(CancellationToken.None);
+                if (_locationService != null)
+                    _locationLookup.Properties.DataSource = await _locationService.GetAllAsync(CancellationToken.None);
             }
             catch
             {

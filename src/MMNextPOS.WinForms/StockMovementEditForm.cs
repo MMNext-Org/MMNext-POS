@@ -13,6 +13,9 @@ namespace MMNextPOS.WinForms
 {
     public partial class StockMovementEditForm : EditFormBase
     {
+        // Async save sets DialogResult.OK itself on success (see EditFormBase).
+        protected override bool CloseOnSaveClick => false;
+
         private readonly IInventoryService? _inventoryService;
         private readonly IProductService? _productService;
         private readonly ICustomerService? _customerService;
@@ -182,7 +185,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Appearance = { ForeColor = Color.DarkGreen, Font = new Font("Segoe UI", 10, FontStyle.Bold) }
+                Appearance = { ForeColor = BrandTheme.Primary, Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold) }
             };
             mainLayout.Controls.Add(_availableStockLabel, 1, 6);
 
@@ -251,14 +254,11 @@ namespace MMNextPOS.WinForms
             NativeGridHelper.FinalizeColumns<StockMovementDetailViewModel>(detailGrid);
             mainLayout.Controls.Add(detailGrid, 1, 12);
 
-            // Buttons
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            _okButton = new Button { Text = "Save", Dock = DockStyle.Right, Width = 100 };
+            // Buttons: reuse the base Save/Cancel pair. This form used to
+            // create a second pair inside the layout, so two Save buttons
+            // showed and ValidateForm enabled/disabled only one of them.
+            _okButton.Text = "Save";
             _okButton.Click += async (s, e) => { if (ValidateForm()) await SaveMovementAsync(); };
-            _cancelButton = new Button { Text = "Cancel", Dock = DockStyle.Left, Width = 100 };
-            _cancelButton.Click += (s, e) => DialogResult = DialogResult.Cancel;
-            mainLayout.Controls.Add(_okButton, 1, 14);
-            mainLayout.Controls.Add(_cancelButton, 0, 14);
 
             ContentPanel.Controls.Add(mainLayout);
         }

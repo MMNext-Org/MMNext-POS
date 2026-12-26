@@ -1,0 +1,99 @@
+-- Migration 030: POS standards gaps — cash shifts/Z-report, cash movements,
+-- stocktake, loyalty ledger, customer points/credit limit, cashier PIN.
+-- Idempotent: CREATE TABLE IF NOT EXISTS + guarded column adds.
+
+CREATE TABLE IF NOT EXISTS CashShifts (
+    Id INT NOT NULL AUTO_INCREMENT,
+    TenantId INT NOT NULL DEFAULT 1,
+    UserId INT NOT NULL,
+    LocationId INT NULL,
+    OpenedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ClosedAt DATETIME NULL,
+    OpeningFloat DECIMAL(18,2) NOT NULL DEFAULT 0,
+    CashSales DECIMAL(18,2) NOT NULL DEFAULT 0,
+    CashRefunds DECIMAL(18,2) NOT NULL DEFAULT 0,
+    CashIn DECIMAL(18,2) NOT NULL DEFAULT 0,
+    CashOut DECIMAL(18,2) NOT NULL DEFAULT 0,
+    ExpectedCash DECIMAL(18,2) NOT NULL DEFAULT 0,
+    CountedCash DECIMAL(18,2) NULL,
+    Variance DECIMAL(18,2) NULL,
+    Status VARCHAR(20) NOT NULL DEFAULT 'Open',
+    CloseNotes VARCHAR(500) NULL,
+    CreatedBy INT NULL, CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedBy INT NULL, UpdatedAt DATETIME NULL,
+    IsDeleted TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (Id),
+    KEY IX_CashShifts_Open (TenantId, UserId, Status)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS CashMovements (
+    Id INT NOT NULL AUTO_INCREMENT,
+    TenantId INT NOT NULL DEFAULT 1,
+    CashShiftId INT NOT NULL,
+    MovementType VARCHAR(20) NOT NULL DEFAULT 'CashIn',
+    Amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+    Reason VARCHAR(500) NULL,
+    ApprovedByUserId INT NULL,
+    CreatedBy INT NULL, CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedBy INT NULL, UpdatedAt DATETIME NULL,
+    IsDeleted TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (Id),
+    KEY IX_CashMovements_Shift (TenantId, CashShiftId)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS Stocktakes (
+    Id INT NOT NULL AUTO_INCREMENT,
+    TenantId INT NOT NULL DEFAULT 1,
+    LocationId INT NULL,
+    StartedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CompletedAt DATETIME NULL,
+    Status VARCHAR(30) NOT NULL DEFAULT 'Counting',
+    BlindCount TINYINT(1) NOT NULL DEFAULT 1,
+    TotalVarianceValue DECIMAL(18,2) NOT NULL DEFAULT 0,
+    ApprovedByUserId INT NULL,
+    CreatedBy INT NULL, CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedBy INT NULL, UpdatedAt DATETIME NULL,
+    IsDeleted TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (Id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS StocktakeLines (
+    Id INT NOT NULL AUTO_INCREMENT,
+    TenantId INT NOT NULL DEFAULT 1,
+    StocktakeId INT NOT NULL,
+    ProductId INT NOT NULL,
+    ExpectedQuantity INT NOT NULL DEFAULT 0,
+    CountedQuantity INT NULL,
+    UnitCost DECIMAL(18,2) NOT NULL DEFAULT 0,
+    CreatedBy INT NULL, CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedBy INT NULL, UpdatedAt DATETIME NULL,
+    IsDeleted TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (Id),
+    KEY IX_StocktakeLines_Session (TenantId, StocktakeId)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS LoyaltyTransactions (
+    Id INT NOT NULL AUTO_INCREMENT,
+    TenantId INT NOT NULL DEFAULT 1,
+    CustomerId INT NOT NULL,
+    SaleId INT NULL,
+    TransactionType VARCHAR(20) NOT NULL DEFAULT 'Earn',
+    Points INT NOT NULL DEFAULT 0,
+    BalanceAfter INT NOT NULL DEFAULT 0,
+    ExpiresAt DATETIME NULL,
+    Notes VARCHAR(500) NULL,
+    CreatedBy INT NULL, CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedBy INT NULL, UpdatedAt DATETIME NULL,
+    IsDeleted TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (Id),
+    KEY IX_Loyalty_Customer (TenantId, CustomerId)
+) ENGINE=InnoDB;
+
+SET @sql := (SELECT IF((SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Customers' AND COLUMN_NAME = 'LoyaltyPoints') > 0, 'SELECT 1', 'ALTER TABLE `Customers` ADD COLUMN `LoyaltyPoints` INT NOT NULL DEFAULT 0'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql := (SELECT IF((SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Customers' AND COLUMN_NAME = 'CreditLimit') > 0, 'SELECT 1', 'ALTER TABLE `Customers` ADD COLUMN `CreditLimit` DECIMAL(18,2) NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql := (SELECT IF((SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Users' AND COLUMN_NAME = 'PinHash') > 0, 'SELECT 1', 'ALTER TABLE `Users` ADD COLUMN `PinHash` VARCHAR(255) NULL'));
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

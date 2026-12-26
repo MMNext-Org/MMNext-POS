@@ -108,14 +108,14 @@ namespace MMNextPOS.WinForms
             headerLayout.Controls.Add(_monthCombo, 3, 0);
 
             // Summary Labels
-            _totalLabel = new NativeLabel { Text = "Total: 0.00", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 0, 0), Appearance = { Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.DarkBlue }, AutoSizeMode = NativeLabelAutoSizeMode.None };
+            _totalLabel = new NativeLabel { Text = "Total: 0.00", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 0, 0), Appearance = { Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold), ForeColor = Color.DarkBlue }, AutoSizeMode = NativeLabelAutoSizeMode.None };
             headerLayout.Controls.Add(_totalLabel, 4, 0);
 
             _refreshButton = new NativeButton
             {
                 Text = "Refresh",
                 Dock = DockStyle.Fill,
-                Height = 35,
+                Height = 48,
                 Margin = new Padding(10, 10, 0, 0)
             };
             _refreshButton.Click += async (_, _) => await RefreshSummary();
@@ -144,7 +144,7 @@ namespace MMNextPOS.WinForms
 
             _countLabel = new NativeLabel { Text = "Transactions: 0", Dock = DockStyle.Fill, Padding = new Padding(5, 5, 0, 0), AutoSizeMode = NativeLabelAutoSizeMode.None };
             _avgLabel = new NativeLabel { Text = "Avg/Transaction: 0.00", Dock = DockStyle.Fill, Padding = new Padding(5, 5, 0, 0), AutoSizeMode = NativeLabelAutoSizeMode.None };
-            var exportButton = new NativeButton { Text = "Export to CSV", Dock = DockStyle.Fill, Height = 30 };
+            var exportButton = new NativeButton { Text = "Export to CSV", Dock = DockStyle.Fill, Height = 48 };
             exportButton.Click += OnExportCsv;
 
             gridHeaderLayout.Controls.Add(_countLabel, 0, 0);
@@ -315,8 +315,8 @@ namespace MMNextPOS.WinForms
         {
             base.OnPaint(e);
             var g = e.Graphics;
-            using var titleFont = new Font("Segoe UI", 14, FontStyle.Bold);
-            using var font = new Font("Segoe UI", 8);
+            using var titleFont = new Font(BrandTheme.FontFamily, 14, FontStyle.Bold);
+            using var font = new Font(BrandTheme.FontFamily, 8);
             using var textBrush = new SolidBrush(Color.Black);
             var title = "Monthly Expense Trend";
             var titleSize = g.MeasureString(title, titleFont);
