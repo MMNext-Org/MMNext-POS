@@ -41,6 +41,7 @@ namespace MMNextPOS.WinForms
         private NativeTextEdit _filterEdit = null!;
         private DataGridView _grid = null!;
         private NativeLabel _summaryLabel = null!;
+        private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
         private NativeButton _saveButton = null!;
         private NativeButton _completeButton = null!;
         private NativeButton _cancelButton = null!;
@@ -106,11 +107,12 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 5,
+                RowCount = 6,
                 Padding = new Padding(16, 14, 16, 10)
             };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));   // header
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));   // start / scan / filter
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));  // KPI strip
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // grid
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));   // summary
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));   // buttons
@@ -204,6 +206,34 @@ namespace MMNextPOS.WinForms
             toolbar.Controls.Add(toolGrid);
             layout.Controls.Add(toolbar, 0, 1);
 
+            var kpiStrip = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 4,
+                RowCount = 1,
+                BackColor = BrandTheme.Cream,
+                Margin = new Padding(0, 0, 0, 8),
+                Padding = new Padding(2)
+            };
+            var kpiCards = new (string Title, Color Accent)[]
+            {
+                ("Counted Lines", BrandTheme.Primary),
+                ("Variance Lines", BrandTheme.Warning),
+                ("Variance Value", BrandTheme.Accent),
+                ("Shrinkage", BrandTheme.Danger)
+            };
+            _kpiValues = new NativeLabel[kpiCards.Length];
+            for (var i = 0; i < kpiCards.Length; i++)
+            {
+                kpiStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+                var card = BrandTheme.CreateKpiCard(kpiCards[i].Title, kpiCards[i].Accent, out var valueLabel);
+                valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+                valueLabel.Text = "—";
+                _kpiValues[i] = valueLabel;
+                kpiStrip.Controls.Add(card, i, 0);
+            }
+            layout.Controls.Add(kpiStrip, 0, 2);
+
             _grid = NativeGridHelper.CreateEditableGrid();
             _grid.Columns.AddRange(new DataGridViewColumn[]
             {
@@ -221,7 +251,7 @@ namespace MMNextPOS.WinForms
                 RefreshSummary();
             };
             _grid.DataError += (s, e) => e.ThrowException = false;
-            layout.Controls.Add(_grid, 0, 2);
+            layout.Controls.Add(_grid, 0, 3);
 
             _summaryLabel = new NativeLabel
             {
@@ -233,7 +263,7 @@ namespace MMNextPOS.WinForms
                 Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
                 Padding = new Padding(4, 8, 0, 0)
             };
-            layout.Controls.Add(_summaryLabel, 0, 3);
+            layout.Controls.Add(_summaryLabel, 0, 4);
 
             var buttons = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
             buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34F));
@@ -268,7 +298,7 @@ namespace MMNextPOS.WinForms
             buttons.Controls.Add(_saveButton, 0, 0);
             buttons.Controls.Add(_completeButton, 1, 0);
             buttons.Controls.Add(_cancelButton, 2, 0);
-            layout.Controls.Add(buttons, 0, 4);
+            layout.Controls.Add(buttons, 0, 5);
 
             Controls.Add(layout);
             SetCountingEnabled(false);
@@ -459,10 +489,19 @@ namespace MMNextPOS.WinForms
             if (_stocktake == null || _allRows.Count == 0)
             {
                 _summaryLabel.Text = string.Empty;
+                foreach (var kpi in _kpiValues) kpi.Text = "—";
                 return;
             }
             var s = CurrentSummary();
             var blind = _stocktake.BlindCount;
+            if (_kpiValues.Length >= 4)
+            {
+                _kpiValues[0].Text = $"{s.CountedLines:#,##0} / {s.LineCount:#,##0}";
+                // Blind count hides variance until the count is complete.
+                _kpiValues[1].Text = blind ? "—" : s.VarianceLines.ToString("#,##0");
+                _kpiValues[2].Text = blind ? "—" : CommercialListUi.Money(s.TotalVarianceValue);
+                _kpiValues[3].Text = blind ? "—" : CommercialListUi.Money(s.ShrinkageValue);
+            }
             _summaryLabel.Text = blind
                 ? $"Counted {s.CountedLines} / {s.LineCount} lines"
                 : $"Counted {s.CountedLines} / {s.LineCount} lines · Variance lines {s.VarianceLines} · " +
