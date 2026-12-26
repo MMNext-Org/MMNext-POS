@@ -866,82 +866,246 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 BackColor = BrandTheme.Cream,
-                Padding = new Padding(24)
+                Padding = new Padding(24),
+                AutoScroll = true
             };
 
-            var card = new NativePanel
+            // Commercial account card: gradient header, signed-in user
+            // info, then large touch actions (primary change password,
+            // secondary language, danger-outline logout).
+            var card = new CardPanel
+            {
+                Size = new System.Drawing.Size(580, 644),
+                Location = new System.Drawing.Point(24, 24)
+            };
+
+            var header = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 320,
-                Width = 460,
-                BorderStyle = BorderStyle.None,
-                Padding = new Padding(24),
-                Appearance = { BackColor = BrandTheme.Surface }
+                Height = 96,
+                Padding = new Padding(24, 16, 24, 14)
             };
+            var title = new NativeLabel
+            {
+                Text = "👤 Account",
+                Dock = DockStyle.Top,
+                Height = 38,
+                Font = BrandTheme.TitleFont,
+                ForeColor = System.Drawing.Color.White,
+                BackColor = System.Drawing.Color.Transparent,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            var subtitle = new NativeLabel
+            {
+                Text = "Manage your password, language and session",
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10.5F),
+                ForeColor = BrandTheme.Accent,
+                BackColor = System.Drawing.Color.Transparent,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            header.Controls.Add(subtitle);
+            header.Controls.Add(title);
 
-            var layout = new TableLayoutPanel
+            var body = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 5,
-                Padding = new Padding(0),
-                Margin = new Padding(0)
+                RowCount = 6,
+                Padding = new Padding(24, 20, 24, 20),
+                Margin = new Padding(0),
+                BackColor = BrandTheme.Surface
             };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 92F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 208F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 66F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 66F));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, 66F));
+            body.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-            var title = new NativeLabel
+            // Signed-in user header: initials avatar + name + roles.
+            var userHeader = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                Text = "Account",
-                Font = BrandTheme.HeadingFont,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near }, ForeColor = BrandTheme.Text },
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0),
+                BackColor = BrandTheme.Surface
+            };
+            userHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88F));
+            userHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+            var avatar = new NativeLabel
+            {
+                Text = "?",
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 8, 14, 8),
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 22F, System.Drawing.FontStyle.Bold),
+                ForeColor = System.Drawing.Color.White,
+                BackColor = BrandTheme.Primary,
+                TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
-            layout.Controls.Add(title, 0, 0);
+            BrandTheme.ApplyRoundedCorners(avatar, 36);
+            userHeader.Controls.Add(avatar, 0, 0);
+
+            var nameStack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                Margin = new Padding(0),
+                BackColor = BrandTheme.Surface
+            };
+            nameStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+            nameStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            var fullNameLabel = new NativeLabel
+            {
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 18F, System.Drawing.FontStyle.Bold),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.Surface,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            var rolesLabel = new NativeLabel
+            {
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11.5F, System.Drawing.FontStyle.Bold),
+                ForeColor = BrandTheme.PrimaryDark,
+                BackColor = BrandTheme.Surface,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            nameStack.Controls.Add(fullNameLabel, 0, 0);
+            nameStack.Controls.Add(rolesLabel, 0, 1);
+            userHeader.Controls.Add(nameStack, 1, 0);
+            body.Controls.Add(userHeader, 0, 0);
+
+            // User info rows: static dictionary captions, live values.
+            var info = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 5,
+                Margin = new Padding(0, 8, 0, 8),
+                BackColor = BrandTheme.CreamAlt,
+                Padding = new Padding(16, 8, 16, 8)
+            };
+            info.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
+            info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+            NativeLabel InfoCaption(string text) => new()
+            {
+                Text = text,
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Bold),
+                ForeColor = BrandTheme.MutedText,
+                BackColor = BrandTheme.CreamAlt,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            NativeLabel InfoValue() => new()
+            {
+                Dock = DockStyle.Fill,
+                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11.5F),
+                ForeColor = BrandTheme.Text,
+                BackColor = BrandTheme.CreamAlt,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+
+            var usernameValue = InfoValue();
+            var rolesValue = InfoValue();
+            var emailValue = InfoValue();
+            var phoneValue = InfoValue();
+            var lastLoginValue = InfoValue();
+            var infoRows = new (string Caption, NativeLabel Value)[]
+            {
+                ("Username:", usernameValue),
+                ("Roles:", rolesValue),
+                ("Email:", emailValue),
+                ("Phone:", phoneValue),
+                ("Last Login:", lastLoginValue)
+            };
+            for (var i = 0; i < infoRows.Length; i++)
+            {
+                info.RowStyles.Add(new RowStyle(SizeType.Percent, 20F));
+                info.Controls.Add(InfoCaption(infoRows[i].Caption), 0, i);
+                info.Controls.Add(infoRows[i].Value, 1, i);
+            }
+            body.Controls.Add(info, 0, 1);
+
+            void RefreshAccountInfo()
+            {
+                var user = _userSession.CurrentUser;
+                var roles = string.Join(", ", _userSession.Roles.Select(r => r.Name));
+                var displayName = !string.IsNullOrWhiteSpace(user?.FullName)
+                    ? user!.FullName
+                    : user?.Username ?? "—";
+                fullNameLabel.Text = displayName;
+                rolesLabel.Text = string.IsNullOrWhiteSpace(roles) ? "—" : roles;
+                avatar.Text = string.Concat(displayName
+                    .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Take(2)
+                    .Select(part => char.ToUpperInvariant(part[0])));
+                if (avatar.Text.Length == 0) avatar.Text = "?";
+                usernameValue.Text = string.IsNullOrWhiteSpace(user?.Username) ? "—" : user!.Username;
+                rolesValue.Text = string.IsNullOrWhiteSpace(roles) ? "—" : roles;
+                emailValue.Text = string.IsNullOrWhiteSpace(user?.Email) ? "—" : user!.Email;
+                phoneValue.Text = string.IsNullOrWhiteSpace(user?.Phone) ? "—" : user!.Phone!;
+                lastLoginValue.Text = user?.LastLoginAt.HasValue == true
+                    ? user.LastLoginAt.Value.ToString("yyyy-MM-dd HH:mm")
+                    : FormLocalizer.Translate("Never");
+            }
 
             var changePasswordButton = new NativeButton
             {
-                Text = "Change Password",
+                Text = "🔑 Change Password",
                 Dock = DockStyle.Fill,
-                Height = 48,
+                Height = 54,
+                Font = BrandTheme.TouchButtonFont,
                 Margin = new Padding(0, 6, 0, 6)
             };
             BrandTheme.StylePrimaryButton(changePasswordButton);
             changePasswordButton.Click += OnChangePasswordClick;
-            layout.Controls.Add(changePasswordButton, 0, 1);
+            body.Controls.Add(changePasswordButton, 0, 2);
 
-            // UI language toggle (EN / မြန်မာ)
+            // UI language toggle (EN / မြန်မာ). Text format is kept exact:
+            // ToggleUiLanguage/ApplyUserPreferences rewrite it directly.
             _languageButton = new NativeButton
             {
                 Text = _translationService.CurrentLanguage == LanguageType.Myanmar
                     ? "Language: မြန်မာ"
                     : "Language: English",
                 Dock = DockStyle.Fill,
-                Height = 48,
+                Height = 54,
+                Font = BrandTheme.TouchButtonFont,
                 ToolTip = "Switch UI language",
                 Margin = new Padding(0, 6, 0, 6)
             };
             BrandTheme.StyleSecondaryButton(_languageButton);
             _languageButton.Click += (s, e) => ToggleUiLanguage();
-            layout.Controls.Add(_languageButton, 0, 2);
+            _languageButton.Click += (s, e) => RefreshAccountInfo();
+            body.Controls.Add(_languageButton, 0, 3);
 
             var logoutButton = new NativeButton
             {
-                Text = "Logout",
+                Text = "⏻ Logout",
                 Dock = DockStyle.Fill,
-                Height = 48,
+                Height = 54,
+                Font = BrandTheme.TouchButtonFont,
                 Margin = new Padding(0, 6, 0, 6)
             };
-            BrandTheme.StyleDangerButton(logoutButton);
+            BrandTheme.StyleDangerOutlineButton(logoutButton);
             logoutButton.Click += OnLogoutClick;
-            layout.Controls.Add(logoutButton, 0, 3);
+            body.Controls.Add(logoutButton, 0, 4);
 
-            card.Controls.Add(layout);
+            card.Controls.Add(body);
+            card.Controls.Add(header);
             page.Controls.Add(card);
+
+            RefreshAccountInfo();
+            page.VisibleChanged += (s, e) =>
+            {
+                if (page.Visible) RefreshAccountInfo();
+            };
             return page;
         }
 

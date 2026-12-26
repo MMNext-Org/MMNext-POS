@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,14 +8,22 @@ using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// List page for printer configurations using the generic ListPage base class.
+    /// Commercial POS printers page: KPI header (printers, defaults,
+    /// receipt printers, cash-drawer printers), document-type filter and
+    /// default / drawer / auto-cut / status badges. The list still shows
+    /// active printer configurations only, as before.
     /// </summary>
     public partial class PrinterSettingsListPage : ListPage<PrinterSetting, IPrinterSettingService>
     {
+        private NativeComboBoxEdit _documentCombo = null!;
+        private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
+        private bool _suppressFilterEvents;
+
         public PrinterSettingsListPage(IPrinterSettingService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
         {
@@ -22,30 +31,129 @@ namespace MMNextPOS.WinForms
 
         protected override string GetPageTitle() => "Printers";
 
+        protected override void InitializeComponent()
+        {
+            base.InitializeComponent();
+            var bar = CommercialListUi.AttachFilterBar(_toolbar);
+            _documentCombo = CommercialListUi.AddFilterCombo(bar, "Document", 200,
+                "All", "Receipt", "Invoice", "Voucher", "Label", "Report");
+            _documentCombo.EditValueChanged += (s, e) => { if (!_suppressFilterEvents) _ = LoadAsync(); };
+            _kpiValues = CommercialListUi.AttachKpiStrip(_toolbar,
+                ("Printers", BrandTheme.Primary),
+                ("Default Printers", BrandTheme.Accent),
+                ("Receipt Printers", BrandTheme.Warning),
+                ("Cash Drawer", BrandTheme.Danger));
+            _searchBox.Properties.NullValuePrompt = "🔍 Code / Printer Name...";
+            _grid.CellFormatting += Grid_CellFormatting;
+        }
+
+        protected override void ClearFilters()
+        {
+            _suppressFilterEvents = true;
+            try { _documentCombo.SelectedIndex = 0; }
+            finally { _suppressFilterEvents = false; }
+            base.ClearFilters();
+        }
+
         protected override void ConfigureColumns(DataGridView view)
         {
             view.Columns.Clear();
-            view.Columns.AddRange(new[]
+            view.Columns.AddRange(new DataGridViewColumn[]
             {
-                new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "ID", Width = 60, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Code", HeaderText = "Code", Width = 130, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "Name", Width = 180, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "PrinterName", HeaderText = "Printer", Width = 190, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "DocumentType", HeaderText = "Document", Width = 100, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "PaperSize", HeaderText = "Paper", Width = 80, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "PaperWidthMm", HeaderText = "Width (mm)", Width = 90, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "CharactersPerLine", HeaderText = "Chars/Line", Width = 90, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "Copies", HeaderText = "Copies", Width = 70, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "OpenCashDrawer", HeaderText = "Drawer", Width = 70, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "AutoCut", HeaderText = "Auto Cut", Width = 75, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "IsDefault", HeaderText = "Default", Width = 70, Visible = true },
-                new DataGridViewTextBoxColumn { DataPropertyName = "IsActive", HeaderText = "Active", Width = 70, Visible = true }
+                CommercialListUi.TextColumn("Code", "Code", 140),
+                CommercialListUi.TextColumn("Name", "Printer Name", 190),
+                CommercialListUi.TextColumn("PrinterName", "Printer", 200),
+                CommercialListUi.TextColumn("DocumentType", "Document", 115),
+                CommercialListUi.TextColumn("PaperSize", "Paper", 85),
+                CommercialListUi.TextColumn("PaperWidthMm", "Width (mm)", 95),
+                CommercialListUi.TextColumn("CharactersPerLine", "Chars/Line", 95),
+                CommercialListUi.TextColumn("Copies", "Copies", 75),
+                CommercialListUi.TextColumn("OpenCashDrawer", "Drawer", 85),
+                CommercialListUi.TextColumn("AutoCut", "Auto Cut", 90),
+                CommercialListUi.TextColumn("IsDefault", "Default", 110),
+                CommercialListUi.TextColumn("IsActive", "Status", 110)
             });
+        }
+
+        private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not PrinterSetting printer) return;
+            switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
+            {
+                case "Code":
+                    if (e.CellStyle != null)
+                    {
+                        e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                    }
+                    break;
+                case "Name":
+                    if (e.CellStyle != null)
+                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                    break;
+                case "DocumentType":
+                    e.Value = FormLocalizer.Translate(printer.DocumentType);
+                    e.FormattingApplied = true;
+                    CommercialListUi.Badge(e.CellStyle, BrandTheme.CreamAlt, BrandTheme.Text);
+                    break;
+                case "PaperSize":
+                case "PaperWidthMm":
+                case "CharactersPerLine":
+                case "Copies":
+                    if (e.CellStyle != null)
+                        e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    break;
+                case "OpenCashDrawer":
+                    YesNoBadge(e, printer.OpenCashDrawer);
+                    break;
+                case "AutoCut":
+                    YesNoBadge(e, printer.AutoCut);
+                    break;
+                case "IsDefault":
+                    e.Value = printer.IsDefault
+                        ? "★ " + FormLocalizer.Translate("Default")
+                        : "—";
+                    e.FormattingApplied = true;
+                    if (printer.IsDefault)
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                    else
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.CreamAlt, BrandTheme.MutedText);
+                    break;
+                case "IsActive":
+                    e.Value = FormLocalizer.Translate(printer.IsActive ? "Active" : "Inactive");
+                    e.FormattingApplied = true;
+                    CommercialListUi.StatusBadge(e.CellStyle, printer.IsActive ? "Active" : "Inactive");
+                    break;
+            }
+        }
+
+        private static void YesNoBadge(DataGridViewCellFormattingEventArgs e, bool value)
+        {
+            e.Value = FormLocalizer.Translate(value ? "Yes" : "No");
+            e.FormattingApplied = true;
+            CommercialListUi.Badge(e.CellStyle,
+                value ? BrandTheme.Primary : BrandTheme.CreamAlt,
+                value ? BrandTheme.PrimaryDark : BrandTheme.MutedText);
         }
 
         protected override async Task<IEnumerable<PrinterSetting>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            return await _service.GetActiveAsync(cancellationToken);
+            var all = (await _service.GetActiveAsync(cancellationToken)).ToList();
+
+            if (_kpiValues.Length >= 4)
+            {
+                _kpiValues[0].Text = CommercialListUi.Count(all.Count);
+                _kpiValues[1].Text = CommercialListUi.Count(all.Count(p => p.IsDefault));
+                _kpiValues[2].Text = CommercialListUi.Count(all.Count(p =>
+                    string.Equals(p.DocumentType, "Receipt", StringComparison.OrdinalIgnoreCase)));
+                _kpiValues[3].Text = CommercialListUi.Count(all.Count(p => p.OpenCashDrawer));
+            }
+
+            IEnumerable<PrinterSetting> filtered = all;
+            if (_documentCombo.Text != "All")
+                filtered = filtered.Where(p => string.Equals(
+                    p.DocumentType, _documentCombo.Text, StringComparison.OrdinalIgnoreCase));
+            return filtered.ToList();
         }
 
         protected override async Task OnNewAsync()

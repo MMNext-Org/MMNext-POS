@@ -13,13 +13,16 @@ namespace MMNextPOS.WinForms
     /// the palette (sidebar / primary / accent / background swatches);
     /// clicking applies it to the whole app immediately and persists the
     /// choice (device file via ThemeManager, mirrored to the SystemSetting
-    /// "UI.Theme" row when reachable).
+    /// "UI.Theme" row when reachable). The active theme is marked with a
+    /// thick accent border, a check badge and a filled "✓ Selected" footer.
     /// </summary>
     public sealed class ThemePickerPage : AsyncFormBase
     {
         private readonly ISystemSettingService? _settings;
         private readonly FlowLayoutPanel _cards = new();
-        private Label _status = null!;
+        private Panel _statusPanel = null!;
+        private Label _statusCaption = null!;
+        private Label _statusName = null!;
 
         public ThemePickerPage(ISystemSettingService? settings = null)
         {
@@ -38,23 +41,23 @@ namespace MMNextPOS.WinForms
             var header = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 84,
-                Padding = new Padding(16, 12, 16, 14)
+                Height = 92,
+                Padding = new Padding(20, 14, 20, 16)
             };
             var title = new Label
             {
-                Text = "🎨 Theme ရွေးချယ်ရန်",
+                Text = "🎨 Choose Theme",
                 Dock = DockStyle.Top,
-                Height = 34,
+                Height = 38,
                 Font = BrandTheme.TitleFont,
                 ForeColor = Color.White,
                 BackColor = Color.Transparent
             };
             var subtitle = new Label
             {
-                Text = "Theme တစ်ခုကို နှိပ်လိုက်တာနဲ့ app တစ်ခုလုံး ချက်ချင်း ပြောင်းသွားမယ်",
+                Text = "Tap a theme to apply it to the whole app instantly",
                 Dock = DockStyle.Fill,
-                Font = FontHelper.CreateMyanmarFont(9.5F),
+                Font = new Font(BrandTheme.FontFamily, 10.5F),
                 ForeColor = BrandTheme.Accent,
                 BackColor = Color.Transparent
             };
@@ -63,34 +66,64 @@ namespace MMNextPOS.WinForms
 
             _cards.Dock = DockStyle.Fill;
             _cards.AutoScroll = true;
-            _cards.Padding = new Padding(16);
+            _cards.Padding = new Padding(20);
             _cards.BackColor = BrandTheme.Cream;
             foreach (var palette in ThemeManager.Palettes)
                 _cards.Controls.Add(CreateCard(palette));
 
-            _status = new Label
+            // Status bar: static caption (dictionary key, localizes) plus
+            // the current theme name (proper noun, updated on change).
+            _statusPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 30,
-                Font = FontHelper.CreateMyanmarFont(9.5F),
-                ForeColor = BrandTheme.MutedText,
-                Padding = new Padding(16, 6, 0, 0),
-                Text = StatusText()
+                Height = 52,
+                BackColor = BrandTheme.Surface,
+                Padding = new Padding(20, 0, 20, 0)
             };
+            _statusName = new Label
+            {
+                Text = ThemeManager.Current.Name,
+                Dock = DockStyle.Fill,
+                Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
+                ForeColor = BrandTheme.PrimaryDark,
+                BackColor = BrandTheme.Surface,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            _statusCaption = new Label
+            {
+                Text = "Current Theme:",
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                ForeColor = BrandTheme.MutedText,
+                BackColor = BrandTheme.Surface,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(0, 0, 8, 0)
+            };
+            _statusPanel.Controls.Add(_statusName);
+            _statusPanel.Controls.Add(_statusCaption);
 
             Controls.Add(_cards);
-            Controls.Add(_status);
+            Controls.Add(_statusPanel);
             Controls.Add(header);
-        }
 
-        private string StatusText() =>
-            $"လက်ရှိ theme: {ThemeManager.Current.Name}";
+            // Re-assert the dynamic status name when shown again
+            // (localization restores captured control text).
+            VisibleChanged += (_, _) =>
+            {
+                if (Visible) _statusName.Text = ThemeManager.Current.Name;
+            };
+        }
 
         private void OnThemeChanged(ThemePalette palette)
         {
             if (IsDisposed) return;
-            _status.Text = StatusText();
-            _status.ForeColor = palette.MutedText;
+            _statusName.Text = palette.Name;
+            _statusName.ForeColor = palette.PrimaryDark;
+            _statusName.BackColor = palette.Surface;
+            _statusCaption.ForeColor = palette.MutedText;
+            _statusCaption.BackColor = palette.Surface;
+            _statusPanel.BackColor = palette.Surface;
             BackColor = palette.Background;
             _cards.BackColor = palette.Background;
             // Rebuild: ThemeManager's recolor pass remaps exact palette
@@ -105,84 +138,151 @@ namespace MMNextPOS.WinForms
             foreach (var item in ThemeManager.Palettes)
                 _cards.Controls.Add(CreateCard(item));
             _cards.ResumeLayout();
+            // Fresh cards carry English captions; localize them now.
+            // Status name is set again after: Localize restores the
+            // originally captured text of existing controls.
+            FormLocalizer.Localize(this);
+            _statusName.Text = palette.Name;
         }
 
         private Panel CreateCard(ThemePalette palette)
         {
+            var selected = ThemeManager.Current.Code == palette.Code;
             var card = new Panel
             {
-                Width = 304,
-                Height = 196,
-                Margin = new Padding(0, 0, 14, 14),
+                Width = 320,
+                Height = 258,
+                Margin = new Padding(0, 0, 16, 16),
                 BackColor = palette.Surface,
                 Cursor = Cursors.Hand
             };
             var hovered = false;
             card.Paint += (_, e) =>
             {
-                var selected = ThemeManager.Current.Code == palette.Code;
                 e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 using var path = BrandTheme.RoundedRect(
-                    new Rectangle(1, 1, card.Width - 3, card.Height - 3), 12);
+                    new Rectangle(2, 2, card.Width - 5, card.Height - 5), 14);
                 using var pen = new Pen(
                     selected ? palette.Accent : hovered ? palette.Primary : palette.Border,
-                    selected ? 3 : hovered ? 2 : 1);
+                    selected ? 4 : hovered ? 3 : 1);
                 e.Graphics.DrawPath(pen, path);
+
+                if (selected)
+                {
+                    // Filled check badge overlapping the preview corner.
+                    var badge = new Rectangle(card.Width - 52, 14, 38, 38);
+                    using var fill = new SolidBrush(palette.Accent);
+                    e.Graphics.FillEllipse(fill, badge);
+                    using var ring = new Pen(palette.Surface, 3);
+                    e.Graphics.DrawEllipse(ring, badge);
+                    using var checkFont = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+                    using var checkBrush = new SolidBrush(Color.White);
+                    using var format = new StringFormat
+                    {
+                        Alignment = StringAlignment.Center,
+                        LineAlignment = StringAlignment.Center
+                    };
+                    e.Graphics.DrawString("✓", checkFont, checkBrush, badge, format);
+                }
             };
-            card.MouseEnter += (_, _) => { hovered = true; card.Invalidate(); };
-            card.MouseLeave += (_, _) => { hovered = false; card.Invalidate(); };
 
             // Mini shell preview: sidebar strip + content area + header bar.
             var preview = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 92,
-                BackColor = palette.Background,
-                Margin = new Padding(10)
+                Height = 104,
+                BackColor = palette.Background
             };
             var sidebar = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 64,
-                BackColor = palette.Sidebar
+                Width = 72,
+                BackColor = palette.Sidebar,
+                Padding = new Padding(0, 30, 0, 0)
             };
             var selectedItem = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 22,
+                Height = 24,
                 BackColor = palette.SidebarSelected
             };
             var accentBar = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 4,
+                Width = 5,
                 BackColor = palette.Accent
             };
             selectedItem.Controls.Add(accentBar);
-            sidebar.Controls.Add(selectedItem);
-            var headerBar = new Panel
+            var menuRow1 = new Panel
             {
                 Dock = DockStyle.Top,
                 Height = 24,
-                BackColor = palette.Primary
+                BackColor = BrandTheme.Blend(palette.Sidebar, palette.SidebarText, 0.16)
             };
-            var sampleButton = new Panel
+            var menuRow2 = new Panel
             {
-                Width = 92,
+                Dock = DockStyle.Top,
+                Height = 24,
+                BackColor = BrandTheme.Blend(palette.Sidebar, palette.SidebarText, 0.08)
+            };
+            sidebar.Controls.Add(menuRow2);
+            sidebar.Controls.Add(menuRow1);
+            sidebar.Controls.Add(selectedItem);
+
+            var headerBar = new Panel
+            {
+                Dock = DockStyle.Top,
                 Height = 26,
-                Left = 78,
-                Top = 52,
-                BackColor = palette.ButtonPrimary
+                BackColor = palette.Primary
             };
             var sampleCard = new Panel
             {
-                Width = 120,
-                Height = 34,
-                Left = 78,
-                Top = 30,
+                Width = 150,
+                Height = 38,
+                Left = 88,
+                Top = 38,
                 BackColor = palette.Surface
             };
+            var sampleLine1 = new Panel
+            {
+                Width = 96,
+                Height = 8,
+                Left = 12,
+                Top = 10,
+                BackColor = BrandTheme.Blend(palette.Surface, palette.Text, 0.45)
+            };
+            var sampleLine2 = new Panel
+            {
+                Width = 64,
+                Height = 8,
+                Left = 12,
+                Top = 23,
+                BackColor = palette.Accent
+            };
+            sampleCard.Controls.Add(sampleLine1);
+            sampleCard.Controls.Add(sampleLine2);
+            BrandTheme.ApplyRoundedCorners(sampleCard, 7);
+
+            var sampleButton = new Panel
+            {
+                Width = 104,
+                Height = 28,
+                Left = 88,
+                Top = 66,
+                BackColor = palette.ButtonPrimary
+            };
+            var sampleButtonText = new Label
+            {
+                Text = "PAY",
+                Dock = DockStyle.Fill,
+                Font = new Font(BrandTheme.FontFamily, 9.5F, FontStyle.Bold),
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            sampleButton.Controls.Add(sampleButtonText);
             BrandTheme.ApplyRoundedCorners(sampleButton, 7);
+
             preview.Controls.Add(sampleButton);
             preview.Controls.Add(sampleCard);
             preview.Controls.Add(headerBar);
@@ -190,27 +290,30 @@ namespace MMNextPOS.WinForms
 
             var name = new Label
             {
-                Text = (ThemeManager.Current.Code == palette.Code ? "✓ " : string.Empty) + palette.Name,
+                Text = (selected ? "✓ " : string.Empty) + palette.Name,
                 Dock = DockStyle.Top,
-                Height = 28,
-                Font = BrandTheme.HeadingFont,
-                ForeColor = palette.Text,
-                Padding = new Padding(12, 6, 0, 0)
+                Height = 34,
+                Font = new Font(BrandTheme.FontFamily, 13.5F, FontStyle.Bold),
+                ForeColor = selected ? palette.PrimaryDark : palette.Text,
+                BackColor = palette.Surface,
+                Padding = new Padding(14, 8, 0, 0)
             };
             var description = new Label
             {
                 Text = palette.Description,
                 Dock = DockStyle.Top,
                 Height = 42,
-                Font = FontHelper.CreateMyanmarFont(9.5F),
+                Font = new Font(BrandTheme.FontFamily, 10F),
                 ForeColor = palette.MutedText,
-                Padding = new Padding(12, 0, 8, 0)
+                BackColor = palette.Surface,
+                Padding = new Padding(14, 0, 10, 0)
             };
             var swatches = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 26,
-                Padding = new Padding(12, 2, 0, 0)
+                Height = 30,
+                BackColor = palette.Surface,
+                Padding = new Padding(14, 3, 0, 0)
             };
             foreach (var color in new[]
                      {
@@ -220,26 +323,61 @@ namespace MMNextPOS.WinForms
             {
                 var swatch = new Panel
                 {
-                    Width = 28,
-                    Height = 18,
-                    Margin = new Padding(0, 0, 6, 0),
+                    Width = 36,
+                    Height = 22,
+                    Margin = new Padding(0, 0, 7, 0),
                     BackColor = color
                 };
-                BrandTheme.ApplyRoundedCorners(swatch, 5);
+                BrandTheme.ApplyRoundedCorners(swatch, 6);
                 swatches.Controls.Add(swatch);
             }
 
+            // Touch-size footer: filled accent when this theme is active.
+            var footer = new Label
+            {
+                Text = selected ? "✓ Selected" : "Tap to Apply",
+                Dock = DockStyle.Bottom,
+                Height = CommercialListUi.TouchHeight,
+                Font = new Font(BrandTheme.FontFamily, 11.5F, FontStyle.Bold),
+                ForeColor = selected ? palette.PrimaryDark : palette.MutedText,
+                BackColor = selected ? palette.Accent : palette.BackgroundAlt,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Cursor = Cursors.Hand
+            };
+
+            card.Controls.Add(footer);
             card.Controls.Add(swatches);
             card.Controls.Add(description);
             card.Controls.Add(name);
             card.Controls.Add(preview);
 
             void Apply(object? sender, EventArgs e) => _ = ApplyAsync(palette);
-            card.Click += Apply;
-            foreach (Control child in card.Controls)
-                child.Click += Apply;
-            preview.Click += Apply;
+            WireCard(card, Apply,
+                () => { hovered = true; card.Invalidate(); },
+                () =>
+                {
+                    // Only clear hover once the pointer leaves the card
+                    // bounds (moving onto a child is not leaving).
+                    if (!card.ClientRectangle.Contains(card.PointToClient(Cursor.Position)))
+                    {
+                        hovered = false;
+                        card.Invalidate();
+                    }
+                });
             return card;
+        }
+
+        /// <summary>
+        /// Wires click + hover on the card and every nested preview
+        /// control, so tapping anywhere on the card applies the theme.
+        /// </summary>
+        private static void WireCard(Control control, EventHandler apply, Action enter, Action leave)
+        {
+            control.Click += apply;
+            control.MouseEnter += (_, _) => enter();
+            control.MouseLeave += (_, _) => leave();
+            foreach (Control child in control.Controls)
+                WireCard(child, apply, enter, leave);
         }
 
         private async Task ApplyAsync(ThemePalette palette)

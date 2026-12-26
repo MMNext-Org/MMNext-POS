@@ -5,13 +5,18 @@ using System.Media;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
     /// <summary>
-    /// Devices page: barcode-scanner preferences (with a test-scan box
-    /// that shows whether a scan burst is detected) and thermal-printer
-    /// routing status with test-print / cash-drawer-kick actions.
+    /// Devices page, commercial POS standard: KPI status strip
+    /// (barcode scanner / thermal printer / cash drawer), scanner
+    /// preferences card (with a test-scan box that shows whether a
+    /// scan burst is detected) and thermal-printer routing card with
+    /// test-print / cash-drawer-kick actions. Touch-size (48px+)
+    /// rows and buttons throughout; all colours come from
+    /// <see cref="BrandTheme"/> so the 5 themes keep working.
     /// Printer configurations themselves live in Printer Settings;
     /// this page shows which one each document type routes to.
     /// </summary>
@@ -19,6 +24,10 @@ namespace MMNextPOS.WinForms
     {
         private readonly IScannerSettingsService _scannerSettings;
         private readonly IReceiptPrintRouter _printRouter;
+
+        private NativeLabel _kpiScanner = null!;
+        private NativeLabel _kpiPrinter = null!;
+        private NativeLabel _kpiDrawer = null!;
 
         private NativeCheckEdit _enabledCheck = null!;
         private NativeTextEdit _prefixEdit = null!;
@@ -56,8 +65,8 @@ namespace MMNextPOS.WinForms
             var header = new GradientHeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 72,
-                Padding = new Padding(16, 10, 16, 12)
+                Height = 88,
+                Padding = new Padding(16, 12, 16, 12)
             };
             header.Controls.Add(new Label
             {
@@ -82,22 +91,62 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 2,
-                Padding = new Padding(16, 14, 16, 14)
+                RowCount = 3,
+                Padding = new Padding(16, 14, 16, 14),
+                AutoScroll = true
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 72));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 28));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 112));
+            // Absolute heights (scanner card needs ~512px at 48px rows);
+            // the root scrolls on shorter windows instead of clipping.
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 512));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 160));
 
-            root.Controls.Add(BuildScannerCard(), 0, 0);
-            root.Controls.Add(BuildPrinterCard(), 1, 0);
+            var kpiRow = BuildKpiRow();
+            root.Controls.Add(kpiRow, 0, 0);
+            root.SetColumnSpan(kpiRow, 2);
+            root.Controls.Add(BuildScannerCard(), 0, 1);
+            root.Controls.Add(BuildPrinterCard(), 1, 1);
             var testCard = BuildTestScanCard();
-            root.Controls.Add(testCard, 0, 1);
+            root.Controls.Add(testCard, 0, 2);
             root.SetColumnSpan(testCard, 2);
 
             Controls.Add(root);
             Controls.Add(header);
+        }
+
+        private TableLayoutPanel BuildKpiRow()
+        {
+            var row = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 1,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+            for (var i = 0; i < 3; i++)
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+
+            row.Controls.Add(StatusKpiCard("Barcode Scanner", BrandTheme.Primary, out _kpiScanner), 0, 0);
+            row.Controls.Add(StatusKpiCard("Thermal Printer", BrandTheme.Accent, out _kpiPrinter), 1, 0);
+            row.Controls.Add(StatusKpiCard("Cash Drawer", BrandTheme.Warning, out _kpiDrawer), 2, 0);
+            return row;
+        }
+
+        private static CardPanel StatusKpiCard(string title, Color accent, out NativeLabel valueLabel)
+        {
+            var card = BrandTheme.CreateKpiCard(title, accent, out valueLabel);
+            valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+            valueLabel.Text = "—";
+            return card;
+        }
+
+        /// <summary>KPI status value with a tinted badge colour.</summary>
+        private static void SetKpiStatus(NativeLabel label, string caption, Color accent)
+        {
+            label.Text = FormLocalizer.Translate(caption);
+            label.ForeColor = accent;
         }
 
         private CardPanel BuildScannerCard()
@@ -127,6 +176,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { MaxLength = 16, NullValuePrompt = "optional" }
             };
+            BrandTheme.StyleInput(_prefixEdit);
             AddRow(layout, "Prefix:", _prefixEdit);
 
             _suffixEdit = new NativeTextEdit
@@ -134,11 +184,13 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { MaxLength = 16, NullValuePrompt = "optional" }
             };
+            BrandTheme.StyleInput(_suffixEdit);
             AddRow(layout, "Suffix:", _suffixEdit);
 
             _terminatorCombo = new NativeComboBoxEdit { Dock = DockStyle.Fill };
             _terminatorCombo.Properties.Items.AddRange(new[] { "Enter", "Tab", "None" });
             _terminatorCombo.SelectedIndex = 0;
+            BrandTheme.StyleInput(_terminatorCombo);
             AddRow(layout, "Terminator:", _terminatorCombo);
 
             _minLengthEdit = new NativeSpinEdit
@@ -146,6 +198,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 1, MaxValue = 64 }
             };
+            BrandTheme.StyleInput(_minLengthEdit);
             AddRow(layout, "Min code length:", _minLengthEdit);
 
             _intervalEdit = new NativeSpinEdit
@@ -153,6 +206,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { MinValue = 5, MaxValue = 500 }
             };
+            BrandTheme.StyleInput(_intervalEdit);
             AddRow(layout, "Max key interval (ms):", _intervalEdit);
 
             _beepCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Text = "Beep on scan" };
@@ -162,15 +216,15 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Save Scanner Settings",
                 Dock = DockStyle.Fill,
-                Height = 48,
+                Height = 52,
                 Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
             BrandTheme.StylePrimaryButton(saveButton);
             saveButton.Click += async (s, e) => await SaveScannerAsync().ConfigureAwait(true);
-            AddRow(layout, string.Empty, saveButton, 48);
+            AddRow(layout, string.Empty, saveButton, 52);
 
             _scannerStatus = StatusLabel();
-            AddRow(layout, string.Empty, _scannerStatus, 30);
+            AddRow(layout, string.Empty, _scannerStatus, 38);
             return card;
         }
 
@@ -198,6 +252,7 @@ namespace MMNextPOS.WinForms
             _documentTypeCombo.Properties.Items.AddRange(
                 new[] { "Receipt", "Invoice", "Voucher", "Label", "Report" });
             _documentTypeCombo.SelectedIndex = 0;
+            BrandTheme.StyleInput(_documentTypeCombo);
             _documentTypeCombo.SelectedIndexChanged += async (s, e) =>
                 await RefreshRoutingAsync().ConfigureAwait(true);
             AddRow(layout, "Document type:", _documentTypeCombo);
@@ -208,30 +263,32 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
                 ForeColor = BrandTheme.Primary,
+                BackColor = BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.85),
+                Padding = new Padding(10, 4, 10, 4),
                 Text = "Checking…"
             };
-            AddRow(layout, "Routes to:", _routedPrinterLabel, 52);
+            AddRow(layout, "Routes to:", _routedPrinterLabel, 56);
 
             var testButton = new NativeButton
             {
                 Text = "Print Test Page",
                 Dock = DockStyle.Fill,
-                Height = 48
+                Height = 52
             };
             BrandTheme.StyleSecondaryButton(testButton);
             testButton.Click += async (s, e) => await PrintTestAsync().ConfigureAwait(true);
-            AddRow(layout, string.Empty, testButton, 48);
+            AddRow(layout, string.Empty, testButton, 52);
 
             var drawerButton = new NativeButton
             {
                 Text = "Open Cash Drawer",
                 Dock = DockStyle.Fill,
-                Height = 48,
+                Height = 52,
                 Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
             };
             BrandTheme.StylePrimaryButton(drawerButton);
             drawerButton.Click += async (s, e) => await KickDrawerAsync().ConfigureAwait(true);
-            AddRow(layout, string.Empty, drawerButton, 48);
+            AddRow(layout, string.Empty, drawerButton, 52);
 
             var note = new NativeLabel
             {
@@ -246,7 +303,7 @@ namespace MMNextPOS.WinForms
             AddRow(layout, string.Empty, note, 58);
 
             _printerStatus = StatusLabel();
-            AddRow(layout, string.Empty, _printerStatus, 30);
+            AddRow(layout, string.Empty, _printerStatus, 38);
             return card;
         }
 
@@ -266,7 +323,7 @@ namespace MMNextPOS.WinForms
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             card.Controls.Add(layout);
 
@@ -299,9 +356,19 @@ namespace MMNextPOS.WinForms
         {
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
-            Font = BrandTheme.SmallFont,
-            ForeColor = BrandTheme.MutedText
+            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+            ForeColor = BrandTheme.MutedText,
+            BackColor = BrandTheme.Blend(BrandTheme.CreamAlt, BrandTheme.Surface, 0.5),
+            Padding = new Padding(10, 4, 10, 4)
         };
+
+        /// <summary>Status line as a tinted badge (success / warning / danger).</summary>
+        private static void SetStatus(NativeLabel label, string text, Color accent)
+        {
+            label.Text = text;
+            label.ForeColor = accent;
+            label.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.85);
+        }
 
         private static void AddTitle(TableLayoutPanel layout, string text)
         {
@@ -314,13 +381,18 @@ namespace MMNextPOS.WinForms
                 ForeColor = BrandTheme.Text
             };
             layout.RowCount++;
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             layout.Controls.Add(label, 0, layout.RowCount - 1);
             layout.SetColumnSpan(label, 2);
+            var bar = BrandTheme.CreateAccentBar();
+            layout.RowCount++;
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 10));
+            layout.Controls.Add(bar, 0, layout.RowCount - 1);
+            layout.SetColumnSpan(bar, 2);
         }
 
         private static void AddRow(
-            TableLayoutPanel layout, string caption, Control control, int height = 42)
+            TableLayoutPanel layout, string caption, Control control, int height = 48)
         {
             var label = new NativeLabel
             {
@@ -331,6 +403,7 @@ namespace MMNextPOS.WinForms
                 ForeColor = BrandTheme.Text,
                 TextAlign = ContentAlignment.MiddleLeft
             };
+            control.Margin = new Padding(0, 3, 0, 3);
             layout.RowCount++;
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
             layout.Controls.Add(label, 0, layout.RowCount - 1);
@@ -348,6 +421,12 @@ namespace MMNextPOS.WinForms
             BeepOnScan = _beepCheck.Checked
         }.Normalized();
 
+        private void UpdateScannerKpi(bool enabled) =>
+            SetKpiStatus(
+                _kpiScanner,
+                enabled ? "● Enabled" : "● Disabled",
+                enabled ? BrandTheme.Primary : BrandTheme.MutedText);
+
         private async Task LoadAsync()
         {
             try
@@ -361,11 +440,15 @@ namespace MMNextPOS.WinForms
                 _minLengthEdit.Value = settings.MinLength;
                 _intervalEdit.Value = settings.MaxAverageKeyIntervalMs;
                 _beepCheck.Checked = settings.BeepOnScan;
+                UpdateScannerKpi(settings.Enabled);
             }
             catch (Exception ex)
             {
-                _scannerStatus.Text = $"Could not load scanner settings: {ex.Message}";
-                _scannerStatus.ForeColor = BrandTheme.Danger;
+                SetStatus(
+                    _scannerStatus,
+                    $"Could not load scanner settings: {ex.Message}",
+                    BrandTheme.Danger);
+                SetKpiStatus(_kpiScanner, "● Failed", BrandTheme.Danger);
             }
             await RefreshRoutingAsync().ConfigureAwait(true);
         }
@@ -375,15 +458,15 @@ namespace MMNextPOS.WinForms
             try
             {
                 SetWaitCursor(true);
-                await _scannerSettings.SaveAsync(ReadScannerSettings(), CancellationToken)
+                var settings = ReadScannerSettings();
+                await _scannerSettings.SaveAsync(settings, CancellationToken)
                     .ConfigureAwait(true);
-                _scannerStatus.Text = "Scanner settings saved.";
-                _scannerStatus.ForeColor = BrandTheme.Primary;
+                SetStatus(_scannerStatus, "Scanner settings saved.", BrandTheme.Primary);
+                UpdateScannerKpi(settings.Enabled);
             }
             catch (Exception ex)
             {
-                _scannerStatus.Text = $"Save failed: {ex.Message}";
-                _scannerStatus.ForeColor = BrandTheme.Danger;
+                SetStatus(_scannerStatus, $"Save failed: {ex.Message}", BrandTheme.Danger);
             }
             finally
             {
@@ -408,11 +491,30 @@ namespace MMNextPOS.WinForms
                       (setting.OpenCashDrawer ? ", drawer kick" : string.Empty);
                 _routedPrinterLabel.ForeColor =
                     setting == null ? BrandTheme.Warning : BrandTheme.Primary;
+                _routedPrinterLabel.BackColor = BrandTheme.Blend(
+                    setting == null ? BrandTheme.Warning : BrandTheme.Primary,
+                    BrandTheme.Surface, 0.85);
+                SetKpiStatus(
+                    _kpiPrinter,
+                    setting == null ? "● PDF Fallback" : "● Configured",
+                    setting == null ? BrandTheme.Warning : BrandTheme.Primary);
+                SetKpiStatus(
+                    _kpiDrawer,
+                    setting == null
+                        ? "● Not Configured"
+                        : setting.OpenCashDrawer ? "● Enabled" : "● Disabled",
+                    setting == null
+                        ? BrandTheme.Warning
+                        : setting.OpenCashDrawer ? BrandTheme.Primary : BrandTheme.MutedText);
             }
             catch (Exception ex)
             {
                 _routedPrinterLabel.Text = $"Routing check failed: {ex.Message}";
                 _routedPrinterLabel.ForeColor = BrandTheme.Danger;
+                _routedPrinterLabel.BackColor =
+                    BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.85);
+                SetKpiStatus(_kpiPrinter, "● Failed", BrandTheme.Danger);
+                SetKpiStatus(_kpiDrawer, "● Failed", BrandTheme.Danger);
             }
         }
 
@@ -432,14 +534,16 @@ namespace MMNextPOS.WinForms
 
         private void ShowPrintResult(PrintRouteResult result, string successText)
         {
-            _printerStatus.Text = result.Status switch
+            var text = result.Status switch
             {
                 PrintRouteStatus.Sent => $"{successText} to {result.PrinterName}.",
                 PrintRouteStatus.NoPrinterConfigured =>
                     "No printer configured for this document type. Add one in Printer Settings.",
                 _ => $"Failed: {result.Error}"
             };
-            _printerStatus.ForeColor = result.Sent ? BrandTheme.Primary : BrandTheme.Danger;
+            SetStatus(
+                _printerStatus, text,
+                result.Sent ? BrandTheme.Primary : BrandTheme.Danger);
         }
 
         private void OnTestScanKeyPress(object? sender, KeyPressEventArgs e)
@@ -456,16 +560,16 @@ namespace MMNextPOS.WinForms
                 _testScanBox.Clear();
                 if (code != null)
                 {
-                    _testScanResult.Text = $"Scan detected: {code}";
-                    _testScanResult.ForeColor = BrandTheme.Primary;
+                    SetStatus(_testScanResult, $"Scan detected: {code}", BrandTheme.Primary);
                     if (settings.BeepOnScan)
                         SystemSounds.Beep.Play();
                 }
                 else
                 {
-                    _testScanResult.Text =
-                        "Not detected as a scan (typed too slowly, too short, or prefix/suffix mismatch).";
-                    _testScanResult.ForeColor = BrandTheme.Warning;
+                    SetStatus(
+                        _testScanResult,
+                        "Not detected as a scan (typed too slowly, too short, or prefix/suffix mismatch).",
+                        BrandTheme.Warning);
                 }
                 return;
             }
