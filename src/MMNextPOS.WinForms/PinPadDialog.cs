@@ -31,7 +31,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.Primary },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = new Font(BrandTheme.FontFamily, 18F, FontStyle.Bold)
             };
             Controls.Add(_dotsLabel);
@@ -144,7 +144,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.PrimaryDark },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = BrandTheme.HeadingFont
             };
             layout.Controls.Add(title, 0, 0);

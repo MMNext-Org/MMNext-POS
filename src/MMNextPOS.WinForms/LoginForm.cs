@@ -419,7 +419,7 @@ namespace MMNextPOS.WinForms
                 Text = "",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.Danger },
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.DangerText },
                 Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
             };
             mainLayout.Controls.Add(_statusLabel, 0, row++);
@@ -597,7 +597,7 @@ namespace MMNextPOS.WinForms
             }
 
             _statusLabel.Text = FormLocalizer.TranslateMessage(message);
-            _statusLabel.Appearance.ForeColor = isError ? BrandTheme.Danger : BrandTheme.Primary;
+            _statusLabel.Appearance.ForeColor = isError ? BrandTheme.DangerText : BrandTheme.PrimaryText;
         }
     }
 }

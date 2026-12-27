@@ -43,6 +43,15 @@ namespace MMNextPOS.WinForms.Tests
                     $"{palette.Code}: primary button contrast too low");
                 Assert.True(Contrast(Color.White, palette.PrimaryHover) >= 4.5,
                     $"{palette.Code}: primary hover contrast too low");
+                // Semantic text variants (totals, badges, status text)
+                // must stay AA-readable on Surface in every palette,
+                // including Midnight Dark.
+                Assert.True(Contrast(palette.PrimaryText, palette.Surface) >= 4.5,
+                    $"{palette.Code}: primary text contrast too low");
+                Assert.True(Contrast(palette.DangerText, palette.Surface) >= 4.5,
+                    $"{palette.Code}: danger text contrast too low");
+                Assert.True(Contrast(palette.WarningText, palette.Surface) >= 4.5,
+                    $"{palette.Code}: warning text contrast too low");
             }
         }
 

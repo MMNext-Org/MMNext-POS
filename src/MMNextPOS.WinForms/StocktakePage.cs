@@ -129,7 +129,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.PrimaryDark },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = BrandTheme.HeadingFont
             }, 0, 0);
             headerLayout.Controls.Add(BrandTheme.CreateAccentBar(), 0, 1);
@@ -260,7 +260,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Cream,
-                Appearance = { ForeColor = BrandTheme.Primary },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
                 Padding = new Padding(4, 8, 0, 0)
             };

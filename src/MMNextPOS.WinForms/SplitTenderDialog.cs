@@ -77,7 +77,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.PrimaryDark },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = BrandTheme.HeadingFont
             };
             layout.Controls.Add(title, 0, 0);
@@ -110,7 +110,7 @@ namespace MMNextPOS.WinForms
                 Height = 44,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.Primary },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold)
             };
             _errorLabel = new NativeLabel
@@ -119,7 +119,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.Danger },
+                Appearance = { ForeColor = BrandTheme.DangerText },
                 Font = BrandTheme.SmallFont
             };
             summaryPanel.Controls.Add(_errorLabel);

@@ -75,7 +75,7 @@ namespace MMNextPOS.WinForms
                 RowCount = 4,
                 Padding = new Padding(12)
             };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));   // toolbar
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // toolbar (wraps)
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // KPI tiles (auto-height)
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 40));    // sales chart
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 60));    // detail grids
@@ -91,10 +91,14 @@ namespace MMNextPOS.WinForms
 
         private void BuildToolbar(TableLayoutPanel root)
         {
-            var panel = new NativePanel
+            var panel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None
+                WrapContents = true,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(0, 4, 0, 4)
             };
 
             panel.Controls.Add(new NativeLabel
@@ -102,23 +106,24 @@ namespace MMNextPOS.WinForms
                 Text = "Data View Dashboard",
                 Font = new Font(BrandTheme.FontFamily, 16, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
-                Location = new Point(0, 12),
-                Size = new Size(400, 28),
+                Size = new Size(340, 48),
+                Margin = new Padding(0, 2, 12, 2),
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             });
 
             panel.Controls.Add(new NativeLabel
             {
                 Text = "From:",
-                Location = new Point(415, 15),
-                Size = new Size(38, 22),
+                Size = new Size(52, 48),
+                Margin = new Padding(8, 2, 2, 2),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             });
             _fromDateEdit = new NativeDateEdit
             {
-                Location = new Point(458, 12),
-                Width = 130,
+                Width = 150,
+                Height = 48,
+                Margin = new Padding(2, 2, 8, 2),
                 Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _fromDateEdit.EditValue = DateTime.Today.AddDays(-30);
@@ -128,15 +133,16 @@ namespace MMNextPOS.WinForms
             panel.Controls.Add(new NativeLabel
             {
                 Text = "To:",
-                Location = new Point(595, 15),
-                Size = new Size(28, 22),
+                Size = new Size(36, 48),
+                Margin = new Padding(8, 2, 2, 2),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } }
             });
             _toDateEdit = new NativeDateEdit
             {
-                Location = new Point(628, 12),
-                Width = 130,
+                Width = 150,
+                Height = 48,
+                Margin = new Padding(2, 2, 8, 2),
                 Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _toDateEdit.EditValue = DateTime.Today;
@@ -146,8 +152,8 @@ namespace MMNextPOS.WinForms
             _refreshButton = new NativeButton
             {
                 Text = "Refresh",
-                Location = new Point(770, 10),
-                Size = new Size(90, 48)
+                Size = new Size(140, 48),
+                Margin = new Padding(8, 2, 2, 2)
             };
             BrandTheme.StylePrimaryButton(_refreshButton);
             _refreshButton.Click += async (s, e) => await LoadAsync();
@@ -353,7 +359,7 @@ namespace MMNextPOS.WinForms
 
             var net = salesTotal - purchaseTotal - expenseTotal;
             _netPositionValue.Text = net.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
-            _netPositionValue.ForeColor = net >= 0 ? BrandTheme.Primary : BrandTheme.Danger;
+            _netPositionValue.ForeColor = net >= 0 ? BrandTheme.PrimaryText : BrandTheme.DangerText;
 
             _customerCountValue.Text = customerCount.ToString("N0");
             _supplierCountValue.Text = supplierCount.ToString("N0");

@@ -111,7 +111,7 @@ namespace MMNextPOS.WinForms
                         : $"1 {unit.Code} = {factor.Value:#,##0} {baseUnit}";
                     e.FormattingApplied = true;
                     if (factor is > 1)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryText);
                     else if (e.CellStyle != null)
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     break;

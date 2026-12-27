@@ -960,6 +960,13 @@ namespace MMNextPOS.Application.Services
             AddTranslation("Today's Invoices", "Today's Invoices", "ယနေ့ ငွေတောင်းခံလွှာ");
             AddTranslation("Daily Overview", "Daily Overview", "နေ့စဉ် အနှစ်ချုပ်");
             AddTranslation("Last updated", "Last updated", "နောက်ဆုံး ပြင်ဆင်");
+            AddTranslation("vs yesterday", "vs yesterday", "မနေ့ကထက်");
+            AddTranslation("New vs yesterday", "New vs yesterday", "မနေ့ကမရှိ၊ ဒီနေ့အသစ်");
+            AddTranslation("No change vs yesterday", "No change vs yesterday", "မနေ့ကနှင့် မပြောင်း");
+            AddTranslation("⚠ Reorder needed", "⚠ Reorder needed", "⚠ ပြန်မှာရန် လိုသည်");
+            AddTranslation("✓ Stock healthy", "✓ Stock healthy", "✓ Stock ကောင်းသည်");
+            AddTranslation("● Follow up", "● Follow up", "● လိုက်တောင်းရန်");
+            AddTranslation("✓ All collected", "✓ All collected", "✓ အားလုံး ရပြီး");
             AddTranslation("No data", "No data", "အချက်အလက်မရှိ");
             AddTranslation("Top Products by Stock Value", "Top Products by Stock Value", "Stock တန်ဖိုးအလိုက် ထိပ်တန်းပစ္စည်း");
             AddTranslation("Min Level", "Min Level", "အနည်းဆုံး အဆင့်");

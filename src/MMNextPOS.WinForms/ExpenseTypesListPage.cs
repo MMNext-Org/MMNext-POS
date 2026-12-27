@@ -102,7 +102,7 @@ namespace MMNextPOS.WinForms
                     if (stats.Total > 0 && e.CellStyle != null)
                     {
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
-                        e.CellStyle.ForeColor = BrandTheme.Danger;
+                        e.CellStyle.ForeColor = BrandTheme.DangerText;
                     }
                     break;
                 case "Share":

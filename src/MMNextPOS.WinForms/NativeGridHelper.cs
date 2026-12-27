@@ -82,10 +82,19 @@ namespace MMNextPOS.WinForms
                 if (e.RowIndex != hoverRow) return;
                 if ((e.State & DataGridViewElementStates.Selected) != 0) return;
                 using var brush = new SolidBrush(
-                    BrandTheme.Blend(BrandTheme.Surface, BrandTheme.Selection, 0.4));
+                    BrandTheme.Blend(BrandTheme.Surface, BrandTheme.Selection, 0.5));
                 e.Graphics.FillRectangle(brush, e.RowBounds);
                 e.PaintCells(e.RowBounds, DataGridViewPaintParts.All & ~DataGridViewPaintParts.Background);
                 e.Handled = true;
+            };
+            // Accent bar on the selected row so the current record is
+            // obvious even when the selection tint is subtle.
+            grid.RowPostPaint += (s, e) =>
+            {
+                if ((e.State & DataGridViewElementStates.Selected) == 0) return;
+                using var accent = new SolidBrush(BrandTheme.Accent);
+                e.Graphics.FillRectangle(accent,
+                    new Rectangle(e.RowBounds.X, e.RowBounds.Y + 6, 4, e.RowBounds.Height - 12));
             };
         }
 

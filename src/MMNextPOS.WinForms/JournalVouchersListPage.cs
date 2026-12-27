@@ -195,7 +195,7 @@ namespace MMNextPOS.WinForms
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                         if (!balanced)
                         {
-                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.ForeColor = BrandTheme.DangerText;
                             e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                         }
                     }
@@ -204,15 +204,15 @@ namespace MMNextPOS.WinForms
                     e.Value = FormLocalizer.Translate(balanced ? "Balanced" : "Not Balanced");
                     e.FormattingApplied = true;
                     if (balanced)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                     else
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                     break;
                 case "Status":
                     e.Value = FormLocalizer.Translate(voucher.Status ?? string.Empty);
                     e.FormattingApplied = true;
                     if (voucher.Status == "Posted")
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                     else
                         CommercialListUi.StatusBadge(e.CellStyle, voucher.Status);
                     break;

@@ -68,7 +68,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_grid, 0, 1);
 
             // Error summary
-            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
+            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.88) } } };
             mainLayout.Controls.Add(_errorMemo, 0, 2);
 
             // Buttons
@@ -257,7 +257,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_grid, 0, 1);
 
             // Error summary
-            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
+            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.88) } } };
             mainLayout.Controls.Add(_errorMemo, 0, 2);
 
             // Buttons

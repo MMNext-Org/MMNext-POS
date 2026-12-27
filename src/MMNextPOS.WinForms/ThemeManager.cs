@@ -120,6 +120,9 @@ namespace MMNextPOS.WinForms
                     (from.Selection, to.Selection),
                     (from.Danger, to.Danger),
                     (from.Warning, to.Warning),
+                    (from.PrimaryText, to.PrimaryText),
+                    (from.DangerText, to.DangerText),
+                    (from.WarningText, to.WarningText),
                     (from.Border, to.Border)
                 }
                 : new[]
@@ -129,11 +132,16 @@ namespace MMNextPOS.WinForms
                     (from.Text, to.Text),
                     (from.MutedText, to.MutedText),
                     (from.SidebarText, to.SidebarText),
-                    (from.Primary, to.Primary),
-                    (from.PrimaryDark, to.PrimaryDark),
+                    // Fill colors used as text remap to the readable
+                    // semantic text variants of the new palette.
+                    (from.Primary, to.PrimaryText),
+                    (from.PrimaryDark, to.PrimaryText),
+                    (from.PrimaryText, to.PrimaryText),
                     (from.Accent, to.Accent),
-                    (from.Danger, to.Danger),
-                    (from.Warning, to.Warning)
+                    (from.Danger, to.DangerText),
+                    (from.DangerText, to.DangerText),
+                    (from.Warning, to.WarningText),
+                    (from.WarningText, to.WarningText)
                 };
 
             var map = new Dictionary<int, Color>();

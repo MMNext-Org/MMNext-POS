@@ -142,9 +142,9 @@ namespace MMNextPOS.WinForms
                             : FormLocalizer.Translate(SegmentLabel(segment.Segment));
                     e.FormattingApplied = true;
                     if (segment?.Segment == CustomerSegment.Vip)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                     else if (segment?.Segment == CustomerSegment.ChurnRisk)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                     else if (e.CellStyle != null)
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     break;
@@ -166,7 +166,7 @@ namespace MMNextPOS.WinForms
                     e.FormattingApplied = true;
                     if (balance > 0 && e.CellStyle != null)
                     {
-                        e.CellStyle.ForeColor = BrandTheme.Danger;
+                        e.CellStyle.ForeColor = BrandTheme.DangerText;
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                     }
                     break;
@@ -332,7 +332,7 @@ namespace MMNextPOS.WinForms
                     Height = 52,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
                     Font = new Font(BrandTheme.FontFamily, 15F, FontStyle.Bold),
-                    ForeColor = BrandTheme.PrimaryDark,
+                    ForeColor = BrandTheme.PrimaryText,
                     Padding = new Padding(16, 10, 16, 6)
                 };
 

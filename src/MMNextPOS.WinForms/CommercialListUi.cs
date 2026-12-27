@@ -24,6 +24,26 @@ namespace MMNextPOS.WinForms
         public static string Count(int value) => value.ToString("#,##0");
 
         /// <summary>
+        /// Keeps a full-width toolbar row (KPI strip / filter bar) fitted
+        /// to the toolbar instead of a fixed 1120px, so list pages stay
+        /// usable when the window (minus the sidebar) is narrower.
+        /// </summary>
+        public static void MakeResponsiveWidth(Control child, FlowLayoutPanel flow)
+        {
+            void Fit()
+            {
+                var available = flow.ClientSize.Width
+                    - flow.Padding.Left - flow.Padding.Right
+                    - child.Margin.Left - child.Margin.Right;
+                if (available > 280 && Math.Abs(child.Width - available) > 1)
+                    child.Width = available;
+            }
+            flow.SizeChanged += (s, e) => Fit();
+            child.ParentChanged += (s, e) => Fit();
+            Fit();
+        }
+
+        /// <summary>
         /// Appends a KPI strip (one card per title/accent pair) on its own
         /// toolbar row and returns the value labels in the same order.
         /// </summary>
@@ -33,7 +53,7 @@ namespace MMNextPOS.WinForms
             var strip = new TableLayoutPanel
             {
                 Width = 1120,
-                Height = 104,
+                Height = 118,
                 ColumnCount = cards.Length,
                 RowCount = 1,
                 BackColor = BrandTheme.Surface,
@@ -55,6 +75,7 @@ namespace MMNextPOS.WinForms
 
             flow.Controls.Add(strip);
             flow.SetFlowBreak(strip, true);
+            MakeResponsiveWidth(strip, flow);
             return values;
         }
 
@@ -74,6 +95,7 @@ namespace MMNextPOS.WinForms
             };
             flow.Controls.Add(bar);
             flow.SetFlowBreak(bar, true);
+            MakeResponsiveWidth(bar, flow);
             return bar;
         }
 
@@ -85,7 +107,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = label + ":",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(110, TouchHeight),
+                Size = new Size(Math.Clamp(64 + label.Length * 7, 96, 180), TouchHeight),
                 Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
@@ -113,10 +135,13 @@ namespace MMNextPOS.WinForms
         public static void Badge(DataGridViewCellStyle? style, Color accent, Color? foreColor = null)
         {
             if (style == null) return;
-            style.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.80);
+            style.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.72);
             style.ForeColor = foreColor ?? BrandTheme.Text;
+            style.SelectionBackColor = BrandTheme.Blend(accent, BrandTheme.Selection, 0.45);
+            style.SelectionForeColor = style.ForeColor;
             style.Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold);
             style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            style.Padding = new Padding(8, 0, 8, 0);
         }
 
         /// <summary>Standard status badge colours shared across pages.</summary>
@@ -129,13 +154,13 @@ namespace MMNextPOS.WinForms
                 case "Paid":
                 case "Closed":
                 case "Balanced":
-                    Badge(style, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                    Badge(style, BrandTheme.Primary, BrandTheme.PrimaryText);
                     break;
                 case "Voided":
                 case "Cancelled":
                 case "Overdue":
                 case "Inactive":
-                    Badge(style, BrandTheme.Danger, BrandTheme.Danger);
+                    Badge(style, BrandTheme.Danger, BrandTheme.DangerText);
                     break;
                 case "Draft":
                 case "Hold":
@@ -143,7 +168,7 @@ namespace MMNextPOS.WinForms
                 case "Returned":
                 case "PartiallyReturned":
                 case "Stale":
-                    Badge(style, BrandTheme.Warning);
+                    Badge(style, BrandTheme.Warning, BrandTheme.WarningText);
                     break;
                 default:
                     Badge(style, BrandTheme.CreamAlt, BrandTheme.MutedText);

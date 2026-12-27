@@ -372,16 +372,16 @@ namespace MMNextPOS.WinForms
                 }
                 else if (column == "Income" && e.CellStyle != null)
                 {
-                    e.CellStyle.ForeColor = BrandTheme.PrimaryDark;
+                    e.CellStyle.ForeColor = BrandTheme.PrimaryText;
                 }
                 else if (column == "Expense" && e.CellStyle != null)
                 {
-                    e.CellStyle.ForeColor = BrandTheme.Danger;
+                    e.CellStyle.ForeColor = BrandTheme.DangerText;
                 }
                 else if (column == "Net" && e.CellStyle != null)
                 {
                     e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
-                    e.CellStyle.ForeColor = row.Net >= 0 ? BrandTheme.PrimaryDark : BrandTheme.Danger;
+                    e.CellStyle.ForeColor = row.Net >= 0 ? BrandTheme.PrimaryText : BrandTheme.DangerText;
                 }
             };
         }
@@ -426,7 +426,7 @@ namespace MMNextPOS.WinForms
                 if (column == "Balance")
                 {
                     e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
-                    e.CellStyle.ForeColor = BrandTheme.Danger;
+                    e.CellStyle.ForeColor = BrandTheme.DangerText;
                 }
                 else if (column == "Transactions")
                 {
@@ -550,15 +550,15 @@ namespace MMNextPOS.WinForms
             _revenueValue.Text = CommercialListUi.Money(revenue);
             _cogsValue.Text = CommercialListUi.Money(cogs);
             _grossProfitValue.Text = CommercialListUi.Money(grossProfit);
-            _grossProfitValue.ForeColor = grossProfit >= 0 ? BrandTheme.Text : BrandTheme.Danger;
+            _grossProfitValue.ForeColor = grossProfit >= 0 ? BrandTheme.Text : BrandTheme.DangerText;
             _expenseValue.Text = CommercialListUi.Money(expenseTotal);
 
             _netProfitValue.Text = CommercialListUi.Money(net);
-            _netProfitValue.ForeColor = net >= 0 ? BrandTheme.PrimaryDark : BrandTheme.Danger;
+            _netProfitValue.ForeColor = net >= 0 ? BrandTheme.PrimaryText : BrandTheme.DangerText;
             _netMarginValue.Text = revenue > 0
                 ? (net / revenue * 100m).ToString("0.0") + "%"
                 : "—";
-            _netMarginValue.ForeColor = net >= 0 ? BrandTheme.PrimaryDark : BrandTheme.Danger;
+            _netMarginValue.ForeColor = net >= 0 ? BrandTheme.PrimaryText : BrandTheme.DangerText;
 
             _receivableValue.Text = CommercialListUi.Money(receivables);
             _payableValue.Text = CommercialListUi.Money(payables);
@@ -649,9 +649,9 @@ namespace MMNextPOS.WinForms
                     var x = plotLeft + i * (groupWidth + groupGap)
                         + Math.Max(0f, (plotWidth - rows.Count * (groupWidth + groupGap) + groupGap) / 2f);
 
-                    AddBar(x, barWidth, row.Income, max, plotTop, plotHeight, BrandTheme.Primary, showValues);
+                    AddBar(x, barWidth, row.Income, max, plotTop, plotHeight, BrandTheme.Primary, BrandTheme.PrimaryText, showValues);
                     AddBar(x + barWidth + barGap, barWidth, row.Expense, max, plotTop, plotHeight,
-                        BrandTheme.Danger, showValues);
+                        BrandTheme.Danger, BrandTheme.DangerText, showValues);
 
                     _monthlyChartPanel.Controls.Add(new NativeLabel
                     {
@@ -673,7 +673,7 @@ namespace MMNextPOS.WinForms
         }
 
         private void AddBar(float x, float width, decimal value, decimal max,
-            float plotTop, float plotHeight, Color color, bool showValue)
+            float plotTop, float plotHeight, Color color, Color textColor, bool showValue)
         {
             var height = (float)(value / max) * plotHeight;
             var barHeight = Math.Max(2, (int)height);
@@ -684,6 +684,7 @@ namespace MMNextPOS.WinForms
                 BorderStyle = BorderStyle.None,
                 Appearance = { BackColor = color }
             };
+            BrandTheme.ApplyRoundedCorners(bar, 4);
             _monthlyChartPanel.Controls.Add(bar);
 
             if (showValue && value > 0)
@@ -692,7 +693,7 @@ namespace MMNextPOS.WinForms
                 {
                     Text = FormatCompact(value),
                     Font = new Font(BrandTheme.FontFamily, 8.5F, FontStyle.Bold),
-                    ForeColor = color,
+                    ForeColor = textColor,
                     BackColor = BrandTheme.Surface,
                     Location = new Point((int)x - 14, (int)(plotTop + plotHeight) - barHeight - 19),
                     Size = new Size((int)width + 28, 17),

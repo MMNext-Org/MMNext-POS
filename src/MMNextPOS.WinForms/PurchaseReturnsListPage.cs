@@ -183,7 +183,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
-                        e.CellStyle.ForeColor = BrandTheme.Danger;
+                        e.CellStyle.ForeColor = BrandTheme.DangerText;
                     }
                     break;
                 case "Settlement":
@@ -193,10 +193,10 @@ namespace MMNextPOS.WinForms
                     switch (credit)
                     {
                         case "Credit Due":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                             break;
                         case "Pending Credit":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                             break;
                         default:
                             CommercialListUi.Badge(e.CellStyle, BrandTheme.CreamAlt, BrandTheme.MutedText);
@@ -209,16 +209,16 @@ namespace MMNextPOS.WinForms
                     switch (item.Status)
                     {
                         case "Received":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                             break;
                         case "Active":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryText);
                             break;
                         case "PartiallyReceived":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                             break;
                         case "Cancelled":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                             break;
                         default:
                             CommercialListUi.Badge(e.CellStyle, BrandTheme.CreamAlt, BrandTheme.MutedText);

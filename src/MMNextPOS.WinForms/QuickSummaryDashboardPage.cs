@@ -37,6 +37,11 @@ namespace MMNextPOS.WinForms
         private NativeLabel _todayInvoicesValue = null!;
         private NativeLabel _lowStockValue = null!;
         private NativeLabel _outstandingValue = null!;
+        private NativeLabel _todaySalesTrend = null!;
+        private NativeLabel _todayInvoicesTrend = null!;
+        private NativeLabel _lowStockTrend = null!;
+        private NativeLabel _outstandingTrend = null!;
+        private CardPanel _todaySalesCard = null!;
 
         // Catalogue strip values
         private NativeLabel _productCountValue = null!;
@@ -102,8 +107,8 @@ namespace MMNextPOS.WinForms
                 BackColor = BrandTheme.Cream
             };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 84));   // header / toolbar
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 138));  // primary KPI cards
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));  // catalogue strip
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 154));  // primary KPI cards
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 108));  // catalogue strip
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 54));    // recent sales / top products
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 46));    // low stock
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -220,10 +225,16 @@ namespace MMNextPOS.WinForms
                 row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            row.Controls.Add(CreateKpiCard("Today's Sales", BrandTheme.Primary, out _todaySalesValue), 0, 0);
-            row.Controls.Add(CreateKpiCard("Today's Invoices", BrandTheme.Accent, out _todayInvoicesValue), 1, 0);
-            row.Controls.Add(CreateKpiCard("Low Stock", BrandTheme.Warning, out _lowStockValue), 2, 0);
-            row.Controls.Add(CreateKpiCard("Receivables", BrandTheme.Danger, out _outstandingValue), 3, 0);
+            _todaySalesCard = BrandTheme.CreateKpiCard(
+                "Today's Sales", BrandTheme.Primary, out _todaySalesValue, out _todaySalesTrend,
+                showSparkline: true);
+            row.Controls.Add(_todaySalesCard, 0, 0);
+            row.Controls.Add(BrandTheme.CreateKpiCard(
+                "Today's Invoices", BrandTheme.Accent, out _todayInvoicesValue, out _todayInvoicesTrend), 1, 0);
+            row.Controls.Add(BrandTheme.CreateKpiCard(
+                "Low Stock", BrandTheme.Warning, out _lowStockValue, out _lowStockTrend), 2, 0);
+            row.Controls.Add(BrandTheme.CreateKpiCard(
+                "Receivables", BrandTheme.Danger, out _outstandingValue, out _outstandingTrend), 3, 0);
 
             root.Controls.Add(row, 0, 1);
         }
@@ -362,6 +373,7 @@ namespace MMNextPOS.WinForms
                 CommercialListUi.MoneyColumn("TotalAmount", "Total Amount", 130),
                 CommercialListUi.TextColumn("PaymentMethod", "Payment Method", 130)
             });
+            _recentSalesGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             _recentSalesGrid.CellFormatting += RecentSalesGrid_CellFormatting;
             recentPanel.Controls.Add(_recentSalesGrid);
             row.Controls.Add(recentPanel, 0, 0);
@@ -379,6 +391,7 @@ namespace MMNextPOS.WinForms
                 CommercialListUi.MoneyColumn("Price", "Price", 110),
                 CommercialListUi.MoneyColumn("Value", "Stock Value", 130)
             });
+            _topProductsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             topPanel.Controls.Add(_topProductsGrid);
             row.Controls.Add(topPanel, 1, 0);
 
@@ -398,6 +411,7 @@ namespace MMNextPOS.WinForms
                 CenterColumn("MinLevel", "Min Level", 120),
                 CenterColumn("Shortfall", "Shortfall", 120)
             });
+            _lowStockGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             _lowStockGrid.CellFormatting += LowStockGrid_CellFormatting;
             panel.Controls.Add(_lowStockGrid);
 
@@ -458,7 +472,7 @@ namespace MMNextPOS.WinForms
                 case "Shortfall":
                     if (e.CellStyle != null)
                     {
-                        e.CellStyle.ForeColor = BrandTheme.Danger;
+                        e.CellStyle.ForeColor = BrandTheme.DangerText;
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                     }
                     break;
@@ -471,14 +485,28 @@ namespace MMNextPOS.WinForms
             {
                 var asOf = _asOfDateEdit.EditValue is DateTime d ? d.Date : DateTime.Today;
 
-                var todaySales = await _salesService.GetAllAsync(asOf, asOf.AddDays(1), null, null, null, ct);
+                // Last 7 days ending on the selected date: today's KPI,
+                // yesterday comparison and the sparkline all come from
+                // this one query.
+                var weekSales = await _salesService.GetAllAsync(
+                    asOf.AddDays(-6), asOf.AddDays(1), null, null, null, ct);
                 // Match the Sales page: money totals and invoice count
                 // exclude voided/draft/hold bills.
-                var countedSales = todaySales
+                var countedWeek = weekSales
                     .Where(s => s.Status is "Completed" or "Returned" or "PartiallyReturned")
                     .ToList();
+                var countedSales = countedWeek.Where(s => s.SaleDate.Date == asOf).ToList();
+                var yesterdaySales = countedWeek
+                    .Where(s => s.SaleDate.Date == asOf.AddDays(-1)).ToList();
                 var todayTotal = countedSales.Sum(s => s.TotalAmount);
                 var todayInvoices = countedSales.Count;
+                var yesterdayTotal = yesterdaySales.Sum(s => s.TotalAmount);
+                var yesterdayInvoices = yesterdaySales.Count;
+                var salesSeries = Enumerable.Range(0, 7)
+                    .Select(offset => countedWeek
+                        .Where(s => s.SaleDate.Date == asOf.AddDays(offset - 6))
+                        .Sum(s => s.TotalAmount))
+                    .ToList();
 
                 var allProducts = await _productService.GetAllAsync(ct);
                 var activeProducts = allProducts.Where(p => p.IsActive && !p.IsDeleted).ToList();
@@ -525,7 +553,8 @@ namespace MMNextPOS.WinForms
                         (p.MinStockAlertLevel ?? 0) - p.StockQuantity))
                     .ToList();
 
-                void Bind() => BindDashboard(todayTotal, todayInvoices, activeProducts.Count,
+                void Bind() => BindDashboard(todayTotal, todayInvoices,
+                    yesterdayTotal, yesterdayInvoices, salesSeries, activeProducts.Count,
                     lowStock.Count, receivables, customers.Count, suppliers.Count,
                     recentSales, topProducts, lowStockRows);
 
@@ -539,8 +568,10 @@ namespace MMNextPOS.WinForms
             });
         }
 
-        private void BindDashboard(decimal todayTotal, int todayInvoices, int productCount,
-            int lowStockCount, decimal receivables, int customerCount, int supplierCount,
+        private void BindDashboard(decimal todayTotal, int todayInvoices,
+            decimal yesterdayTotal, int yesterdayInvoices, List<decimal> salesSeries,
+            int productCount, int lowStockCount, decimal receivables,
+            int customerCount, int supplierCount,
             List<RecentSaleRow> recentSales, List<TopProductRow> topProducts,
             List<LowStockRow> lowStockRows)
         {
@@ -552,8 +583,22 @@ namespace MMNextPOS.WinForms
             _customerCountValue.Text = CommercialListUi.Count(customerCount);
             _supplierCountValue.Text = CommercialListUi.Count(supplierCount);
 
-            _lowStockValue.ForeColor = lowStockCount > 0 ? BrandTheme.Warning : BrandTheme.Primary;
-            _outstandingValue.ForeColor = receivables > 0 ? BrandTheme.Danger : BrandTheme.Primary;
+            _lowStockValue.ForeColor = lowStockCount > 0 ? BrandTheme.WarningText : BrandTheme.PrimaryText;
+            _outstandingValue.ForeColor = receivables > 0 ? BrandTheme.DangerText : BrandTheme.PrimaryText;
+
+            SetTrend(_todaySalesTrend, todayTotal, yesterdayTotal);
+            SetTrend(_todayInvoicesTrend, todayInvoices, yesterdayInvoices);
+            if (_todaySalesCard.Sparkline != null)
+                _todaySalesCard.Sparkline.Values = salesSeries;
+
+            _lowStockTrend.Text = FormLocalizer.Translate(
+                lowStockCount > 0 ? "⚠ Reorder needed" : "✓ Stock healthy");
+            _lowStockTrend.ForeColor = lowStockCount > 0
+                ? BrandTheme.WarningText : BrandTheme.PrimaryText;
+            _outstandingTrend.Text = FormLocalizer.Translate(
+                receivables > 0 ? "● Follow up" : "✓ All collected");
+            _outstandingTrend.ForeColor = receivables > 0
+                ? BrandTheme.DangerText : BrandTheme.PrimaryText;
 
             BindGrid(_recentSalesGrid, recentSales, _recentSalesCount, _recentSalesEmpty);
             BindGrid(_topProductsGrid, topProducts, _topProductsCount, _topProductsEmpty);
@@ -561,6 +606,26 @@ namespace MMNextPOS.WinForms
 
             _lastUpdated = DateTime.Now;
             UpdateLastUpdatedLabel();
+        }
+
+        /// <summary>▲/▼ percent change vs yesterday, coloured by direction.</summary>
+        private static void SetTrend(NativeLabel label, decimal today, decimal yesterday)
+        {
+            if (yesterday == 0)
+            {
+                label.Text = today > 0
+                    ? "▲ " + FormLocalizer.Translate("New vs yesterday")
+                    : "● " + FormLocalizer.Translate("No change vs yesterday");
+                label.ForeColor = today > 0 ? BrandTheme.PrimaryText : BrandTheme.MutedText;
+                return;
+            }
+            var percent = (today - yesterday) / yesterday * 100m;
+            var arrow = percent > 0 ? "▲" : percent < 0 ? "▼" : "●";
+            label.Text = $"{arrow} {Math.Abs(percent):0.#}% " +
+                FormLocalizer.Translate("vs yesterday");
+            label.ForeColor = percent > 0
+                ? BrandTheme.PrimaryText
+                : percent < 0 ? BrandTheme.DangerText : BrandTheme.MutedText;
         }
 
         private static void BindGrid<T>(

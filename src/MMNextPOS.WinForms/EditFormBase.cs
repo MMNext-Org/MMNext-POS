@@ -82,8 +82,8 @@ namespace MMNextPOS.WinForms
             _buttonPanel.Controls.Add(new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 1,
-                BackColor = BrandTheme.Border
+                Height = 2,
+                BackColor = BrandTheme.Blend(BrandTheme.Accent, BrandTheme.Border, 0.45)
             });
 
             // Right-aligned flow layout for OK/Cancel buttons (DPI/localization resilient).

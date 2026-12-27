@@ -175,7 +175,7 @@ namespace MMNextPOS.WinForms
                         ? "⚠ " + FormLocalizer.Translate("Stale")
                         : FormatAge(age);
                     e.FormattingApplied = true;
-                    if (stale) CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                    if (stale) CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                     else if (e.CellStyle != null)
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     break;

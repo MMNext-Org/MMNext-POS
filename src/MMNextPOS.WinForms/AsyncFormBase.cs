@@ -115,10 +115,11 @@ namespace MMNextPOS.WinForms
                 _loadingBar = new ProgressBar
                 {
                     Dock = DockStyle.Top,
-                    Height = 4,
+                    Height = 5,
                     Style = ProgressBarStyle.Marquee,
                     MarqueeAnimationSpeed = 30,
-                    ForeColor = BrandTheme.Primary
+                    ForeColor = BrandTheme.Primary,
+                    BackColor = BrandTheme.CreamAlt
                 };
                 Controls.Add(_loadingBar);
             }

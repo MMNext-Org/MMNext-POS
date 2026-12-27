@@ -250,7 +250,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "0",
                 Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
-                ForeColor = BrandTheme.PrimaryDark,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.80),
                 Size = new Size(120, 40),
                 Margin = new Padding(4, 6, 4, 2),

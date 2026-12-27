@@ -79,7 +79,7 @@ namespace MMNextPOS.WinForms
                     // Built-in roles get a tinted code badge so they stand
                     // out from shop-defined roles at a glance.
                     if (IsSystemRole(role))
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryText);
                     else if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;

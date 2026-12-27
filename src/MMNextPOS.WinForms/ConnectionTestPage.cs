@@ -220,11 +220,11 @@ namespace MMNextPOS.WinForms
         }
 
         /// <summary>Large connection-status badge (tinted by state).</summary>
-        private void SetBadge(string caption, Color accent)
+        private void SetBadge(string caption, Color accent, Color? foreColor = null)
         {
             _statusBadge.Text = "● " + FormLocalizer.Translate(caption);
-            _statusBadge.ForeColor = accent;
-            _statusBadge.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.82);
+            _statusBadge.ForeColor = foreColor ?? accent;
+            _statusBadge.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.75);
         }
 
         private async System.Threading.Tasks.Task TestConnectionAsync()
@@ -235,7 +235,7 @@ namespace MMNextPOS.WinForms
                 _testButton.Enabled = false;
                 _resultLabel.Text = FormLocalizer.TranslateMessage("Testing connection...");
                 _resultLabel.ForeColor = BrandTheme.MutedText;
-                SetBadge("Testing", BrandTheme.Warning);
+                SetBadge("Testing", BrandTheme.Warning, BrandTheme.WarningText);
 
                 var result = await _connectionTestService.TestConnectionAsync();
 
@@ -243,8 +243,8 @@ namespace MMNextPOS.WinForms
                 if (result.Success)
                 {
                     _resultLabel.Text = FormLocalizer.TranslateMessage($"SUCCESS - Connected in {result.LatencyMs}ms. Server version: {result.ServerVersion}");
-                    _resultLabel.ForeColor = BrandTheme.Primary;
-                    SetBadge("Connected", BrandTheme.Primary);
+                    _resultLabel.ForeColor = BrandTheme.PrimaryText;
+                    SetBadge("Connected", BrandTheme.Primary, BrandTheme.PrimaryText);
                     _kpiServerVersion.Text = result.ServerVersion ?? "—";
                     _serverInfoButton.Enabled = true;
                     _detailsMemo.Text = $"Latency: {result.LatencyMs} ms\r\nServer version: {result.ServerVersion}";
@@ -252,8 +252,8 @@ namespace MMNextPOS.WinForms
                 else
                 {
                     _resultLabel.Text = $"FAILED - {result.ErrorMessage}";
-                    _resultLabel.ForeColor = BrandTheme.Danger;
-                    SetBadge("Failed", BrandTheme.Danger);
+                    _resultLabel.ForeColor = BrandTheme.DangerText;
+                    SetBadge("Failed", BrandTheme.Danger, BrandTheme.DangerText);
                     _serverInfoButton.Enabled = false;
                     _detailsMemo.Text = $"Error: {result.ErrorMessage}\r\nLatency: {result.LatencyMs} ms";
                 }
@@ -261,8 +261,8 @@ namespace MMNextPOS.WinForms
             catch (Exception ex)
             {
                 _resultLabel.Text = $"FAILED - {ex.Message}";
-                _resultLabel.ForeColor = BrandTheme.Danger;
-                SetBadge("Failed", BrandTheme.Danger);
+                _resultLabel.ForeColor = BrandTheme.DangerText;
+                SetBadge("Failed", BrandTheme.Danger, BrandTheme.DangerText);
                 _detailsMemo.Text = ex.ToString();
             }
             finally
@@ -294,7 +294,7 @@ namespace MMNextPOS.WinForms
             catch (Exception ex)
             {
                 _resultLabel.Text = FormLocalizer.TranslateMessage($"Failed to read server info: {ex.Message}");
-                _resultLabel.ForeColor = BrandTheme.Danger;
+                _resultLabel.ForeColor = BrandTheme.DangerText;
             }
             finally
             {

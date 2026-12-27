@@ -94,13 +94,13 @@ namespace MMNextPOS.WinForms
                     switch (state)
                     {
                         case "Synced":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                             break;
                         case "Stale Sync":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                             break;
                         case "Never Synced":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                             break;
                         default:
                             CommercialListUi.StatusBadge(e.CellStyle, "Inactive");
@@ -119,7 +119,7 @@ namespace MMNextPOS.WinForms
                         e.Value = $"{lastSync.ToLocalTime():yyyy-MM-dd HH:mm} ({ageText})";
                         if (age > TimeSpan.FromHours(24) && e.CellStyle != null)
                         {
-                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.ForeColor = BrandTheme.DangerText;
                             e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                         }
                     }

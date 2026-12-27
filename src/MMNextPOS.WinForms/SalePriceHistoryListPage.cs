@@ -79,7 +79,7 @@ namespace MMNextPOS.WinForms
                 Height = 30,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
-                ForeColor = BrandTheme.PrimaryDark,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
                 Padding = new Padding(12, 6, 12, 2)
             };
@@ -89,6 +89,7 @@ namespace MMNextPOS.WinForms
             var flow = _toolbar.Controls.OfType<FlowLayoutPanel>().First();
             flow.Controls.Add(_trendPanel);
             flow.SetFlowBreak(_trendPanel, true);
+            CommercialListUi.MakeResponsiveWidth(_trendPanel, flow);
 
             _searchBox.Properties.NullValuePrompt = "🔍 Product / SKU / Reason...";
             _grid.SelectionChanged += (s, e) => _trendPanel.Invalidate();
@@ -154,8 +155,8 @@ namespace MMNextPOS.WinForms
                     e.FormattingApplied = true;
                     if (e.CellStyle != null)
                     {
-                        e.CellStyle.ForeColor = change > 0 ? BrandTheme.Danger
-                            : change < 0 ? BrandTheme.PrimaryDark : BrandTheme.MutedText;
+                        e.CellStyle.ForeColor = change > 0 ? BrandTheme.DangerText
+                            : change < 0 ? BrandTheme.PrimaryText : BrandTheme.MutedText;
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                     }
                     break;
@@ -172,9 +173,9 @@ namespace MMNextPOS.WinForms
                         : "—";
                     e.FormattingApplied = true;
                     if (change > 0)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                     else if (change < 0)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                     else if (e.CellStyle != null)
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     break;

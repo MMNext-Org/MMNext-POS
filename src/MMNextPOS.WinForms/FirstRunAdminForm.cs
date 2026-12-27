@@ -147,7 +147,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Font = BrandTheme.SmallFont,
-                Appearance = { ForeColor = BrandTheme.Danger }
+                Appearance = { ForeColor = BrandTheme.DangerText }
             };
             AddRow(layout, _statusLabel, 36);
 
@@ -267,7 +267,7 @@ namespace MMNextPOS.WinForms
             }
 
             _statusLabel.Text = FormLocalizer.TranslateMessage(message ?? string.Empty);
-            _statusLabel.Appearance.ForeColor = isError ? BrandTheme.Danger : BrandTheme.Primary;
+            _statusLabel.Appearance.ForeColor = isError ? BrandTheme.DangerText : BrandTheme.PrimaryText;
         }
 
         private async void OnCreateClick(object? sender, EventArgs e)

@@ -145,10 +145,13 @@ namespace MMNextPOS.WinForms
 
             var flow = _toolbar.Controls.OfType<FlowLayoutPanel>().First();
             flow.SetFlowBreak(_printReceiptButton, true);
-            flow.Controls.Add(BuildFilterBar());
+            var filterBar = BuildFilterBar();
+            flow.Controls.Add(filterBar);
+            CommercialListUi.MakeResponsiveWidth(filterBar, flow);
             var summary = BuildSummaryStrip();
             flow.Controls.Add(summary);
             flow.SetFlowBreak(summary, true);
+            CommercialListUi.MakeResponsiveWidth(summary, flow);
 
             _searchBox.Properties.NullValuePrompt = "🔍 Invoice No / Customer / Phone...";
             _grid.SelectionChanged += (s, e) => UpdateActionButtons();
@@ -257,7 +260,7 @@ namespace MMNextPOS.WinForms
             var strip = new TableLayoutPanel
             {
                 Width = 1120,
-                Height = 104,
+                Height = 118,
                 ColumnCount = 4,
                 RowCount = 1,
                 BackColor = BrandTheme.Surface,
@@ -404,7 +407,7 @@ namespace MMNextPOS.WinForms
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                         (e.CellStyle.BackColor, e.CellStyle.ForeColor) = sale.Status switch
                         {
-                            "Completed" => (BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.82), BrandTheme.PrimaryDark),
+                            "Completed" => (BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.82), BrandTheme.PrimaryText),
                             "Voided" => (BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.82), BrandTheme.Danger),
                             "Returned" or "PartiallyReturned" =>
                                 (BrandTheme.Blend(BrandTheme.Warning, BrandTheme.Surface, 0.78), BrandTheme.Text),

@@ -32,6 +32,15 @@ namespace MMNextPOS.WinForms
         public required Color Danger { get; init; }
         public required Color Warning { get; init; }
 
+        // Semantic text colors: Primary/Danger/Warning are fills (white
+        // text sits on them), so they are not always readable as text on
+        // Surface — Midnight's Primary is only 2.8:1 there and its
+        // PrimaryDark is near-black. These variants keep >= 4.5:1 on
+        // Surface in every palette.
+        public required Color PrimaryText { get; init; }
+        public required Color DangerText { get; init; }
+        public required Color WarningText { get; init; }
+
         /// <summary>Primary action buttons follow the primary color.</summary>
         public Color ButtonPrimary => Primary;
 
@@ -60,7 +69,10 @@ namespace MMNextPOS.WinForms
             GridAltRow = C(250, 247, 238),
             Selection = C(214, 238, 220),
             Danger = C(192, 57, 43),
-            Warning = C(217, 164, 32)
+            Warning = C(217, 164, 32),
+            PrimaryText = C(18, 63, 38),
+            DangerText = C(160, 40, 28),
+            WarningText = C(146, 96, 0)
         };
 
         /// <summary>Dark mode that keeps the brand green accent.</summary>
@@ -86,7 +98,10 @@ namespace MMNextPOS.WinForms
             GridAltRow = C(30, 36, 33),
             Selection = C(38, 70, 52),
             Danger = C(224, 92, 78),
-            Warning = C(232, 184, 64)
+            Warning = C(232, 184, 64),
+            PrimaryText = C(94, 214, 151),
+            DangerText = C(255, 150, 135),
+            WarningText = C(245, 197, 82)
         };
 
         public static readonly ThemePalette OceanBlue = new()
@@ -111,7 +126,10 @@ namespace MMNextPOS.WinForms
             GridAltRow = C(240, 247, 252),
             Selection = C(205, 230, 248),
             Danger = C(192, 57, 43),
-            Warning = C(217, 164, 32)
+            Warning = C(217, 164, 32),
+            PrimaryText = C(10, 47, 84),
+            DangerText = C(160, 40, 28),
+            WarningText = C(146, 96, 0)
         };
 
         public static readonly ThemePalette RoyalPurple = new()
@@ -136,7 +154,10 @@ namespace MMNextPOS.WinForms
             GridAltRow = C(248, 245, 252),
             Selection = C(232, 220, 250),
             Danger = C(192, 57, 43),
-            Warning = C(217, 164, 32)
+            Warning = C(217, 164, 32),
+            PrimaryText = C(82, 32, 140),
+            DangerText = C(160, 40, 28),
+            WarningText = C(146, 96, 0)
         };
 
         public static readonly ThemePalette WarmSunset = new()
@@ -161,7 +182,10 @@ namespace MMNextPOS.WinForms
             GridAltRow = C(253, 246, 238),
             Selection = C(252, 226, 196),
             Danger = C(192, 57, 43),
-            Warning = C(217, 164, 32)
+            Warning = C(217, 164, 32),
+            PrimaryText = C(132, 48, 12),
+            DangerText = C(160, 40, 28),
+            WarningText = C(146, 96, 0)
         };
 
         /// <summary>All selectable themes, default first.</summary>

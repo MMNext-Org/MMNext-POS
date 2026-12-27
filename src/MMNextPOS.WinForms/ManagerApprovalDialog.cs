@@ -62,7 +62,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.PrimaryDark },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = BrandTheme.HeadingFont
             }, 0, 0);
             layout.Controls.Add(BrandTheme.CreateAccentBar(), 0, 1);
@@ -125,7 +125,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.Danger },
+                Appearance = { ForeColor = BrandTheme.DangerText },
                 Font = BrandTheme.SmallFont
             };
             layout.Controls.Add(_errorLabel, 0, 7);

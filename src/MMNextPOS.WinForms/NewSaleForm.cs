@@ -74,6 +74,12 @@ namespace MMNextPOS.WinForms
         private List<Category> _categories = new();
         private int? _selectedCategoryId;
 
+        // Cart feedback: brief row highlight + total pulse on add.
+        private int? _highlightedProductId;
+        private System.Windows.Forms.Timer? _highlightTimer;
+        private System.Windows.Forms.Timer? _totalPulseTimer;
+        private int _totalPulseStep;
+
         // Debounce timer for in-memory product search filter
         private System.Windows.Forms.Timer _searchDebounceTimer = null!;
         private string _lastSearchText = string.Empty;
@@ -197,15 +203,16 @@ namespace MMNextPOS.WinForms
                 Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
-                Location = new Point(16, 18),
+                Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(80, 25)
+                TextAlign = ContentAlignment.MiddleLeft
             };
 
             _customerLookup = new NativeLookUpEdit
             {
-                Location = new Point(100, 12),
-                Width = 300,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 14, 16, 14),
+                Font = new Font(BrandTheme.FontFamily, 12F),
                 Properties =
                 {
                     DisplayMember = "Name",
@@ -226,15 +233,16 @@ namespace MMNextPOS.WinForms
                 Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
-                Location = new Point(426, 18),
+                Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(80, 25)
+                TextAlign = ContentAlignment.MiddleLeft
             };
 
             _productLookup = new NativeLookUpEdit
             {
-                Location = new Point(500, 12),
-                Width = 300,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 14, 0, 14),
+                Font = new Font(BrandTheme.FontFamily, 12F),
                 Properties =
                 {
                     DisplayMember = "Name",
@@ -256,10 +264,26 @@ namespace MMNextPOS.WinForms
             };
             BrandTheme.StyleInput(_customerLookup);
             BrandTheme.StyleInput(_productLookup);
-            headerPanel.Controls.Add(customerLabel);
-            headerPanel.Controls.Add(_customerLookup);
-            headerPanel.Controls.Add(productSearchLabel);
-            headerPanel.Controls.Add(_productLookup);
+            // Responsive header: labels fixed, both lookups share the
+            // remaining width at any window size.
+            var headerLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 4,
+                RowCount = 1,
+                Padding = new Padding(16, 0, 16, 0),
+                BackColor = BrandTheme.Surface
+            };
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
+            headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            headerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            headerLayout.Controls.Add(customerLabel, 0, 0);
+            headerLayout.Controls.Add(_customerLookup, 1, 0);
+            headerLayout.Controls.Add(productSearchLabel, 2, 0);
+            headerLayout.Controls.Add(_productLookup, 3, 0);
+            headerPanel.Controls.Add(headerLayout);
 
             // Details Grid (native DataGridView; Qty/Unit Price editable,
             // everything else read-only, as with the old spin editors)
@@ -274,6 +298,7 @@ namespace MMNextPOS.WinForms
                 NativeGridHelper.TextColumn("AvailableStock", "Stock", 70)
             });
             _detailsGrid.CellValueChanged += DetailsView_CellValueChanged;
+            _detailsGrid.CellFormatting += DetailsGrid_CellFormatting;
             _detailsGrid.DataSource = _lineItems;
 
             // Product tiles + category tabs (commercial POS): tap a tile to
@@ -300,7 +325,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = _translationService.GetText("Products"),
                 Font = new Font(BrandTheme.FontFamily, 12, FontStyle.Bold),
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -347,8 +372,16 @@ namespace MMNextPOS.WinForms
             };
             cartTilesSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
             cartTilesSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
-            cartTilesSplit.Controls.Add(_detailsGrid, 0, 0);
+            var cartCard = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 8, 0),
+                Padding = new Padding(10)
+            };
+            cartCard.Controls.Add(_detailsGrid);
+            cartTilesSplit.Controls.Add(cartCard, 0, 0);
             cartTilesSplit.Controls.Add(tilePanel, 1, 0);
+            _productTilesPanel.Resize += (s, e) => FitProductTiles();
 
             // Buttons for adding/removing lines (placed in mainLayout row 2)
             var lineButtonsPanel = new Panel
@@ -389,10 +422,17 @@ namespace MMNextPOS.WinForms
                 Padding = new Padding(16, 6, 16, 6)
             };
 
+            totalPanel.Controls.Add(new Panel
+            {
+                Dock = DockStyle.Left,
+                Width = 8,
+                BackColor = BrandTheme.Accent,
+                Margin = Padding.Empty
+            });
             _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.Primary },
+                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.PrimaryText },
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -458,7 +498,7 @@ namespace MMNextPOS.WinForms
                 Location = new Point(495, 8),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(100, 22),
-                Appearance = { Font = new Font(BrandTheme.FontFamily, 13, FontStyle.Bold), ForeColor = BrandTheme.Primary },
+                Appearance = { Font = new Font(BrandTheme.FontFamily, 13, FontStyle.Bold), ForeColor = BrandTheme.PrimaryText },
                 BackColor = BrandTheme.Surface
             };
             _tenderedEdit.EditValueChanged += (s, e) => UpdateChangeDue();
@@ -499,7 +539,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Loyalty: -",
                 Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
                 Location = new Point(190, 60),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -558,9 +598,10 @@ namespace MMNextPOS.WinForms
             {
                 Text = string.Empty,
                 Font = new Font(BrandTheme.FontFamily, 9, FontStyle.Bold),
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
-                Location = new Point(710, 60),
+                Location = new Point(1064, 60),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(170, 22)
             };
@@ -597,10 +638,11 @@ namespace MMNextPOS.WinForms
             var exactButton = new NativeButton
             {
                 Text = "Exact",
-                Location = new Point(772, 104),
+                Location = new Point(1130, 104),
                 Width = 104,
                 Height = 48,
                 Font = BrandTheme.TouchButtonFont,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 ToolTip = "Tender the exact total"
             };
             BrandTheme.StylePrimaryButton(exactButton);
@@ -649,9 +691,10 @@ namespace MMNextPOS.WinForms
             _printButton = new NativeButton
             {
                 Text = "🖨 Print Receipt",
-                Location = new Point(444, 10),
+                Location = new Point(842, 10),
                 Width = 190,
                 Height = 56,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Enabled = false
             };
             _printButton.Font = BrandTheme.TouchButtonFont;
@@ -662,9 +705,10 @@ namespace MMNextPOS.WinForms
             _cancelButton = new NativeButton
             {
                 Text = "✕ Cancel / Void",
-                Location = new Point(646, 10),
+                Location = new Point(1044, 10),
                 Width = 190,
-                Height = 56
+                Height = 56,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
             _cancelButton.Font = BrandTheme.TouchButtonFont;
             BrandTheme.StyleDangerButton(_cancelButton);
@@ -681,7 +725,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Bottom,
                 Height = 18,
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.CreamAlt
             };
 
@@ -929,29 +973,56 @@ namespace MMNextPOS.WinForms
                 var displayName = productName.Length > 34
                     ? productName.Substring(0, 34) + "…"
                     : productName;
-                var tile = new NativeButton
+                var tile = new ProductTileButton
                 {
                     Text = $"{displayName}\n{captured.Price:N0}  ·  {_translationService.GetText("Stock")} {captured.StockQuantity}",
+                    TileName = displayName,
+                    PriceText = $"{captured.Price:N0} Ks",
+                    StockText = $"{_translationService.GetText("Stock")} {captured.StockQuantity}",
+                    StockState = captured.StockQuantity <= 0
+                        ? ProductTileButton.State.OutOfStock
+                        : captured.MinStockAlertLevel.HasValue &&
+                          captured.StockQuantity < captured.MinStockAlertLevel.Value
+                            ? ProductTileButton.State.LowStock
+                            : ProductTileButton.State.InStock,
                     Width = 158,
-                    Height = 86,
+                    Height = 96,
                     Margin = new Padding(0, 0, 8, 8),
-                    Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
                     ToolTip = $"{captured.Name} ({captured.Sku})"
                 };
-                if (captured.StockQuantity <= 0)
-                    BrandTheme.StyleGhostButton(tile);
-                else
-                    BrandTheme.StyleSecondaryButton(tile);
                 tile.Click += (s, e) => AddProductToLine(captured);
                 _productTilesPanel.Controls.Add(tile);
             }
             _productTilesPanel.ResumeLayout();
+            FitProductTiles();
 
             _tileCountLabel.Text = filtered.Count == 0
                 ? _translationService.GetText("No products match. Pick another category or clear the search.")
                 : filtered.Count > maxTiles
                     ? string.Format(_translationService.GetText("Showing {0} of {1} — search or pick a category to narrow down."), maxTiles, filtered.Count)
                     : string.Format(_translationService.GetText("{0} products — tap a tile to add it to the sale."), filtered.Count);
+        }
+
+        /// <summary>
+        /// Tiles stretch to fill the panel width (2-4 columns depending
+        /// on window size) instead of leaving a ragged right edge.
+        /// </summary>
+        private void FitProductTiles()
+        {
+            if (_productTilesPanel == null || _productTilesPanel.Controls.Count == 0)
+                return;
+            var available = _productTilesPanel.ClientSize.Width
+                - _productTilesPanel.Padding.Left - _productTilesPanel.Padding.Right
+                - SystemInformation.VerticalScrollBarWidth - 4;
+            if (available < 140)
+                return;
+            var columns = Math.Max(1, (available + 8) / 166);
+            var tileWidth = (available - (columns - 1) * 8) / columns;
+            foreach (Control control in _productTilesPanel.Controls)
+            {
+                if (control is ProductTileButton tile && Math.Abs(tile.Width - tileWidth) > 1)
+                    tile.Width = tileWidth;
+            }
         }
 
         private async Task AddProductLineAsync()
@@ -1041,6 +1112,7 @@ namespace MMNextPOS.WinForms
                 existing.Quantity++;
                 _detailsGrid.Refresh();
                 UpdateTotal();
+                HighlightCartLine(product.Id);
                 return;
             }
 
@@ -1060,6 +1132,86 @@ namespace MMNextPOS.WinForms
             _productLookup.EditValue = null;
             NativeGridHelper.BestFitColumns(_detailsGrid);
             UpdateTotal();
+            HighlightCartLine(product.Id);
+        }
+
+        /// <summary>
+        /// Selects the just-added cart row, flashes it briefly and
+        /// pulses the total, so a tile tap is visibly confirmed.
+        /// </summary>
+        private void HighlightCartLine(int productId)
+        {
+            _highlightedProductId = productId;
+            foreach (DataGridViewRow row in _detailsGrid.Rows)
+            {
+                if (row.DataBoundItem is SaleDetailViewModel line && line.ProductId == productId)
+                {
+                    _detailsGrid.ClearSelection();
+                    row.Selected = true;
+                    if (row.Cells.Count > 0)
+                        _detailsGrid.CurrentCell = row.Cells[0];
+                    _detailsGrid.FirstDisplayedScrollingRowIndex = row.Index;
+                    break;
+                }
+            }
+            _detailsGrid.Invalidate();
+
+            _highlightTimer?.Stop();
+            _highlightTimer ??= new System.Windows.Forms.Timer { Interval = 650 };
+            _highlightTimer.Tick -= HighlightTimer_Tick;
+            _highlightTimer.Tick += HighlightTimer_Tick;
+            _highlightTimer.Start();
+            PulseTotal();
+        }
+
+        private void HighlightTimer_Tick(object? sender, EventArgs e)
+        {
+            _highlightTimer?.Stop();
+            _highlightedProductId = null;
+            if (!IsDisposed)
+                _detailsGrid.Invalidate();
+        }
+
+        private void DetailsGrid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (_highlightedProductId == null || e.RowIndex < 0 || e.CellStyle == null)
+                return;
+            if (_detailsGrid.Rows[e.RowIndex].DataBoundItem is SaleDetailViewModel line &&
+                line.ProductId == _highlightedProductId)
+            {
+                e.CellStyle.BackColor = BrandTheme.Blend(
+                    BrandTheme.Accent, BrandTheme.Surface, 0.55);
+                e.CellStyle.SelectionBackColor = e.CellStyle.BackColor;
+            }
+        }
+
+        private void PulseTotal()
+        {
+            _totalPulseStep = 0;
+            _totalPulseTimer ??= new System.Windows.Forms.Timer { Interval = 45 };
+            _totalPulseTimer.Tick -= TotalPulseTimer_Tick;
+            _totalPulseTimer.Tick += TotalPulseTimer_Tick;
+            _totalPulseTimer.Stop();
+            _totalPulseTimer.Start();
+        }
+
+        private void TotalPulseTimer_Tick(object? sender, EventArgs e)
+        {
+            if (IsDisposed || _totalLabel == null)
+            {
+                _totalPulseTimer?.Stop();
+                return;
+            }
+            _totalPulseStep++;
+            // Ease out: strong tint first, back to plain surface.
+            var ratio = Math.Max(0d, 1d - _totalPulseStep / 8d);
+            _totalLabel.BackColor = BrandTheme.Blend(
+                BrandTheme.Surface, BrandTheme.Selection, ratio * 0.8);
+            if (_totalPulseStep >= 8)
+            {
+                _totalPulseTimer?.Stop();
+                _totalLabel.BackColor = BrandTheme.Surface;
+            }
         }
 
         private void RemoveSelectedLine()
@@ -1725,6 +1877,108 @@ namespace MMNextPOS.WinForms
         {
             _productLookup.Properties.DataSource = _allProducts;
             _productLookup.EditValue = null;
+        }
+
+        /// <summary>
+        /// Owner-drawn product tile: name, price and a stock badge with
+        /// a state-colored accent bar (in stock / low / out), hover and
+        /// pressed feedback. Click behaviour is the plain Button one.
+        /// </summary>
+        private sealed class ProductTileButton : NativeButton
+        {
+            public enum State { InStock, LowStock, OutOfStock }
+
+            private bool _hovered;
+            private bool _pressed;
+
+            public string TileName { get; set; } = string.Empty;
+            public string PriceText { get; set; } = string.Empty;
+            public string StockText { get; set; } = string.Empty;
+            public State StockState { get; set; }
+
+            public ProductTileButton()
+            {
+                FlatStyle = FlatStyle.Flat;
+                FlatAppearance.BorderSize = 0;
+                UseVisualStyleBackColor = false;
+                BackColor = BrandTheme.Surface;
+                ForeColor = BrandTheme.Text;
+                Cursor = Cursors.Hand;
+                MouseEnter += (s, e) => { _hovered = true; Invalidate(); };
+                MouseLeave += (s, e) => { _hovered = false; _pressed = false; Invalidate(); };
+                MouseDown += (s, e) => { _pressed = true; Invalidate(); };
+                MouseUp += (s, e) => { _pressed = false; Invalidate(); };
+                GotFocus += (s, e) => Invalidate();
+                LostFocus += (s, e) => Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(Parent?.BackColor ?? BrandTheme.Surface);
+
+                var accent = StockState switch
+                {
+                    State.OutOfStock => BrandTheme.Danger,
+                    State.LowStock => BrandTheme.Warning,
+                    _ => BrandTheme.Accent
+                };
+                var fill = _pressed
+                    ? BrandTheme.Selection
+                    : _hovered
+                        ? BrandTheme.Blend(BrandTheme.Surface, BrandTheme.Selection, 0.45)
+                        : StockState == State.OutOfStock ? BrandTheme.CreamAlt : BrandTheme.Surface;
+
+                var bounds = new Rectangle(1, 1, Width - 3, Height - 3);
+                using (var path = BrandTheme.RoundedRect(bounds, BrandTheme.CornerRadius))
+                {
+                    using var fillBrush = new SolidBrush(fill);
+                    g.FillPath(fillBrush, path);
+                    using var borderPen = new Pen(
+                        Focused || _hovered ? accent : BrandTheme.Border,
+                        Focused || _hovered ? 2f : 1f);
+                    g.DrawPath(borderPen, path);
+                }
+                using (var accentBrush = new SolidBrush(accent))
+                {
+                    g.FillRectangle(accentBrush, new Rectangle(1, 14, 5, Height - 28));
+                }
+
+                using var nameFont = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold);
+                TextRenderer.DrawText(g, TileName, nameFont,
+                    new Rectangle(14, 8, Width - 24, 42),
+                    StockState == State.OutOfStock ? BrandTheme.MutedText : BrandTheme.Text,
+                    TextFormatFlags.Left | TextFormatFlags.Top |
+                    TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+
+                using var priceFont = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold);
+                TextRenderer.DrawText(g, PriceText, priceFont,
+                    new Rectangle(14, Height - 36, Width - 110, 26),
+                    BrandTheme.PrimaryText,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.EndEllipsis);
+
+                // Stock badge, bottom-right pill.
+                using var badgeFont = new Font(BrandTheme.FontFamily, 9F, FontStyle.Bold);
+                var badgeWidth = Math.Min(104, TextRenderer.MeasureText(StockText, badgeFont).Width + 18);
+                var badge = new Rectangle(Width - badgeWidth - 10, Height - 34, badgeWidth, 24);
+                using (var badgePath = BrandTheme.RoundedRect(badge, 12))
+                using (var badgeBrush = new SolidBrush(
+                    BrandTheme.Blend(accent, BrandTheme.Surface, 0.72)))
+                {
+                    g.FillPath(badgeBrush, badgePath);
+                }
+                var badgeFore = StockState switch
+                {
+                    State.OutOfStock => BrandTheme.DangerText,
+                    State.LowStock => BrandTheme.WarningText,
+                    _ => BrandTheme.PrimaryText
+                };
+                TextRenderer.DrawText(g, StockText, badgeFont, badge, badgeFore,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.EndEllipsis);
+            }
         }
 
         #region ViewModel

@@ -129,16 +129,16 @@ namespace MMNextPOS.WinForms
                     switch (group)
                     {
                         case "Stock In":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                             break;
                         case "Stock Out":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                             break;
                         case "Transfer":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryText);
                             break;
                         default:
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                             break;
                     }
                     break;
@@ -157,7 +157,7 @@ namespace MMNextPOS.WinForms
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
-                        e.CellStyle.ForeColor = signed < 0 ? BrandTheme.Danger : BrandTheme.PrimaryDark;
+                        e.CellStyle.ForeColor = signed < 0 ? BrandTheme.DangerText : BrandTheme.PrimaryText;
                     }
                     break;
                 case "LocationId":

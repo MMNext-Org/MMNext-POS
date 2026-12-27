@@ -123,17 +123,17 @@ namespace MMNextPOS.WinForms
                     {
                         case SerialStatus.Available:
                         case SerialStatus.Returned:
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                             break;
                         case SerialStatus.Sold:
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryText);
                             break;
                         case SerialStatus.Damaged:
                         case SerialStatus.Expired:
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                             break;
                         default:
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                             break;
                     }
                     break;
@@ -151,7 +151,7 @@ namespace MMNextPOS.WinForms
                             + (days < 0 ? " ⚠" : days <= 30 ? $" ({days}d) ⚠" : string.Empty);
                         if (days <= 30 && e.CellStyle != null)
                         {
-                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.ForeColor = BrandTheme.DangerText;
                             e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                         }
                     }

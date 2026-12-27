@@ -89,7 +89,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.PrimaryDark },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = BrandTheme.HeadingFont
             }, 0, 0);
             headerLayout.Controls.Add(BrandTheme.CreateAccentBar(), 0, 1);
@@ -187,7 +187,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Cream,
-                Appearance = { ForeColor = BrandTheme.Primary },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
                 Padding = new Padding(4, 10, 0, 0)
             };
@@ -288,7 +288,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.PrimaryDark },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
             }, 0, 0);
             grid.Dock = DockStyle.Fill;
@@ -379,7 +379,7 @@ namespace MMNextPOS.WinForms
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                         if (unpaid > 0)
                         {
-                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.ForeColor = BrandTheme.DangerText;
                             e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                         }
                     }

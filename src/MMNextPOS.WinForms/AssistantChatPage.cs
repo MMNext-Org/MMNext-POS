@@ -144,7 +144,7 @@ namespace MMNextPOS.WinForms
                     FlatStyle = FlatStyle.Flat,
                     UseVisualStyleBackColor = false,
                     BackColor = BrandTheme.Surface,
-                    ForeColor = BrandTheme.Primary,
+                    ForeColor = BrandTheme.PrimaryText,
                     Font = FontHelper.CreateMyanmarFont(10.5F),
                     Padding = new Padding(16, 10, 16, 10),
                     Margin = new Padding(0, 0, 8, 8),

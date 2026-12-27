@@ -97,9 +97,9 @@ namespace MMNextPOS.WinForms
                         location.IsHeadquarter ? "Headquarters" : "Branch / Warehouse");
                     e.FormattingApplied = true;
                     if (location.IsHeadquarter)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                     else
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryText);
                     break;
                 case "TrackedProducts":
                     e.Value = tracked ? stats.Products.ToString("#,##0") : "—";

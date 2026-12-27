@@ -132,7 +132,7 @@ namespace MMNextPOS.WinForms
                         : FormLocalizer.Translate("Never");
                     e.FormattingApplied = true;
                     if (!user.LastLoginAt.HasValue)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                     else if (e.CellStyle != null)
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     break;

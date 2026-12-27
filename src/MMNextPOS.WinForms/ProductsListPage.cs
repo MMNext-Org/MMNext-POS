@@ -143,7 +143,7 @@ namespace MMNextPOS.WinForms
                         e.Value = margin.ToString("0.0") + "%";
                         if (margin < 0 && e.CellStyle != null)
                         {
-                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.ForeColor = BrandTheme.DangerText;
                             e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                         }
                     }
@@ -171,13 +171,13 @@ namespace MMNextPOS.WinForms
                     switch (state)
                     {
                         case "In Stock":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                             break;
                         case "Low Stock":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                             break;
                         case "Out of Stock":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                             break;
                         default:
                             CommercialListUi.StatusBadge(e.CellStyle, "Inactive");
@@ -192,7 +192,7 @@ namespace MMNextPOS.WinForms
                             + (days < 0 ? " ⚠" : days <= 30 ? $" ({days}d) ⚠" : string.Empty);
                         if (days <= 30 && e.CellStyle != null)
                         {
-                            e.CellStyle.ForeColor = BrandTheme.Danger;
+                            e.CellStyle.ForeColor = BrandTheme.DangerText;
                             e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                         }
                     }

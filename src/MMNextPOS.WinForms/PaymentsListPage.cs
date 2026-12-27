@@ -167,13 +167,13 @@ namespace MMNextPOS.WinForms
                     {
                         e.Value = "▼ " + FormLocalizer.Translate("Money In");
                         e.FormattingApplied = true;
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                     }
                     else if (IsMoneyOut(payment))
                     {
                         e.Value = "▲ " + FormLocalizer.Translate("Money Out");
                         e.FormattingApplied = true;
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                     }
                     else
                     {
@@ -225,13 +225,13 @@ namespace MMNextPOS.WinForms
                     switch (payment.Status)
                     {
                         case "Cleared":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                             break;
                         case "Pending":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                             break;
                         case "Bounced":
-                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                            CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                             break;
                         default:
                             CommercialListUi.StatusBadge(e.CellStyle, payment.Status);

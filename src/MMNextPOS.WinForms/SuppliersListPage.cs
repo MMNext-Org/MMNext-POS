@@ -205,7 +205,7 @@ namespace MMNextPOS.WinForms
                     e.FormattingApplied = true;
                     if (e.CellStyle != null && balance != 0)
                     {
-                        e.CellStyle.ForeColor = balance > 0 ? BrandTheme.Danger : BrandTheme.PrimaryDark;
+                        e.CellStyle.ForeColor = balance > 0 ? BrandTheme.DangerText : BrandTheme.PrimaryText;
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                     }
                     break;
@@ -399,7 +399,7 @@ namespace MMNextPOS.WinForms
                     Height = 52,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
                     Font = new Font(BrandTheme.FontFamily, 15F, FontStyle.Bold),
-                    ForeColor = BrandTheme.PrimaryDark,
+                    ForeColor = BrandTheme.PrimaryText,
                     Padding = new Padding(16, 10, 16, 6)
                 };
 
@@ -453,7 +453,7 @@ namespace MMNextPOS.WinForms
                             e.FormattingApplied = true;
                             if (payable > 0 && e.CellStyle != null)
                             {
-                                e.CellStyle.ForeColor = BrandTheme.Danger;
+                                e.CellStyle.ForeColor = BrandTheme.DangerText;
                                 e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                             }
                             break;

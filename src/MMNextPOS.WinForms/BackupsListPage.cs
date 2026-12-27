@@ -115,7 +115,7 @@ namespace MMNextPOS.WinForms
                         : FormLocalizer.Translate("Never Run");
                     e.FormattingApplied = true;
                     if (!backup.LastRunAt.HasValue)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                     else if (e.CellStyle != null)
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     break;
@@ -153,13 +153,13 @@ namespace MMNextPOS.WinForms
             switch (status)
             {
                 case "Success":
-                    CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                    CommercialListUi.Badge(e.CellStyle, BrandTheme.Primary, BrandTheme.PrimaryText);
                     break;
                 case "Failed":
-                    CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                    CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                     break;
                 case "Running":
-                    CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                    CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                     break;
                 default:
                     CommercialListUi.Badge(e.CellStyle, BrandTheme.CreamAlt, BrandTheme.MutedText);

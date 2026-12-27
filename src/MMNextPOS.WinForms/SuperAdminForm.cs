@@ -244,15 +244,15 @@ namespace MMNextPOS.WinForms
                 case "Pass":
                 case "Info":
                 case "Active":
-                    CommercialListUi.Badge(style, BrandTheme.Primary, BrandTheme.PrimaryDark);
+                    CommercialListUi.Badge(style, BrandTheme.Primary, BrandTheme.PrimaryText);
                     break;
                 case "Fail":
                 case "Critical":
                 case "Inactive":
-                    CommercialListUi.Badge(style, BrandTheme.Danger, BrandTheme.Danger);
+                    CommercialListUi.Badge(style, BrandTheme.Danger, BrandTheme.DangerText);
                     break;
                 case "Warning":
-                    CommercialListUi.Badge(style, BrandTheme.Warning);
+                    CommercialListUi.Badge(style, BrandTheme.Warning, BrandTheme.WarningText);
                     break;
                 default:
                     CommercialListUi.Badge(style, BrandTheme.CreamAlt, BrandTheme.MutedText);
@@ -479,12 +479,12 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = CommercialListUi.TouchHeight,
                 Font = new Font(BrandTheme.FontFamily, 13F, FontStyle.Bold),
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.PrimaryText,
                 Margin = new Padding(2, 4, 10, 4),
                 ReadOnly = true
             };
             BrandTheme.StyleInput(_activationCodeEdit);
-            _activationCodeEdit.ForeColor = BrandTheme.Primary;
+            _activationCodeEdit.ForeColor = BrandTheme.PrimaryText;
             form.Controls.Add(_activationCodeEdit, 1, 5);
             form.SetColumnSpan(_activationCodeEdit, 2);
             var copyButton = ToolbarButton("Copy", 130, primary: false);

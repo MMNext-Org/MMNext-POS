@@ -115,7 +115,7 @@ namespace MMNextPOS.WinForms
                         : "—";
                     e.FormattingApplied = true;
                     if (printer.IsDefault)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryDark);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Accent, BrandTheme.PrimaryText);
                     else
                         CommercialListUi.Badge(e.CellStyle, BrandTheme.CreamAlt, BrandTheme.MutedText);
                     break;

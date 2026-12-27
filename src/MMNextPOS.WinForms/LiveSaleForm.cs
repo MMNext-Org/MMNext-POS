@@ -234,7 +234,7 @@ namespace MMNextPOS.WinForms
             _progressBar = new NativeProgressBar
             {
                 Dock = DockStyle.Fill,
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.CreamAlt
             };
 
@@ -285,7 +285,7 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.Primary },
+                Appearance = { Font = BrandTheme.TotalFont, ForeColor = BrandTheme.PrimaryText },
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,

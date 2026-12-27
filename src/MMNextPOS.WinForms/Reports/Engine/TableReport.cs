@@ -85,9 +85,9 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
         private float Scale => Math.Clamp(_template.FontSizePt, 6f, 12f) / 9f;
 
-        private static readonly Color BrandBlue = Color.FromArgb(0, 122, 204);
+        private static readonly Color BrandBlue = Color.FromArgb(27, 122, 67);
         private static readonly Color HeaderBackColor = BrandBlue;
-        private static readonly Color SectionBackColor = Color.FromArgb(220, 235, 247);
+        private static readonly Color SectionBackColor = Color.FromArgb(222, 240, 226);
         private static readonly Color SubtotalBackColor = Color.FromArgb(240, 240, 240);
         private static readonly Color TotalBackColor = Color.FromArgb(225, 225, 225);
         private static readonly Color GridColor = Color.LightGray;

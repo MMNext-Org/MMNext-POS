@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Collections.Generic;
+using System.Linq;
 using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
@@ -29,7 +30,11 @@ namespace MMNextPOS.WinForms
 
         static BrandTheme()
         {
-            ThemeManager.ThemeChanged += _ => RestyleButtons();
+            ThemeManager.ThemeChanged += _ =>
+            {
+                RestyleButtons();
+                RestyleInputs();
+            };
         }
 
         private static void RestyleButtons()
@@ -69,6 +74,10 @@ namespace MMNextPOS.WinForms
         public static Color Border => ThemeManager.Current.Border;
         public static Color Danger => ThemeManager.Current.Danger;
         public static Color Warning => ThemeManager.Current.Warning;
+        /// <summary>Readable primary-colored text on Surface (see ThemePalette).</summary>
+        public static Color PrimaryText => ThemeManager.Current.PrimaryText;
+        public static Color DangerText => ThemeManager.Current.DangerText;
+        public static Color WarningText => ThemeManager.Current.WarningText;
         public static Color Sidebar => ThemeManager.Current.Sidebar;
         public static Color SidebarText => ThemeManager.Current.SidebarText;
         public static Color SidebarSelected => ThemeManager.Current.SidebarSelected;
@@ -81,22 +90,36 @@ namespace MMNextPOS.WinForms
 
         /// <summary>UI font family with Myanmar glyphs (Pyidaungsu bundled, Myanmar Text / Segoe UI fallback).</summary>
         public static string FontFamily => FontHelper.UiFontFamilyName;
-        public static Font TitleFont => new(FontFamily, 18F, FontStyle.Bold);
-        public static Font HeadingFont => new(FontFamily, 13F, FontStyle.Bold);
-        public static Font BodyFont => new(FontFamily, 11F);
+        // Typography scale (Pyidaungsu throughout): one ramp for every
+        // page instead of per-form point sizes.
+        public static Font CaptionFont => new(FontFamily, 9.5F);
+        public static Font CaptionStrongFont => new(FontFamily, 9.5F, FontStyle.Bold);
         public static Font SmallFont => new(FontFamily, 10F);
+        public static Font BodyFont => new(FontFamily, 11F);
+        public static Font BodyStrongFont => new(FontFamily, 11F, FontStyle.Bold);
+        public static Font SubtitleFont => new(FontFamily, 12.5F, FontStyle.Bold);
+        public static Font HeadingFont => new(FontFamily, 14F, FontStyle.Bold);
+        public static Font TitleFont => new(FontFamily, 20F, FontStyle.Bold);
         public static Font KpiValueFont => new(FontFamily, 24F, FontStyle.Bold);
         public static Font TouchButtonFont => new(FontFamily, 12F, FontStyle.Bold);
-        public static Font TotalFont => new(FontFamily, 28F, FontStyle.Bold);
+        public static Font TotalFont => new(FontFamily, 30F, FontStyle.Bold);
 
+        // Spacing scale (4pt grid) + shared component metrics.
+        public const int SpacingXs = 4;
+        public const int SpacingSm = 8;
+        public const int SpacingMd = 12;
         public const int Spacing = 16;
+        public const int SpacingLg = 24;
+        public const int SpacingXl = 32;
         public const int TouchButtonHeight = 52;
         public const int TouchInputHeight = 48;
-        public const int CardPadding = 12;
+        public const int CardPadding = 16;
         public const int NavItemHeight = 48;
-        public const int GridRowHeight = 40;
-        public const int GridHeaderHeight = 46;
-        public const int CornerRadius = 10;
+        public const int GridRowHeight = 42;
+        public const int GridHeaderHeight = 48;
+        public const int CornerRadiusSm = 8;
+        public const int CornerRadius = 12;
+        public const int CornerRadiusLg = 16;
 
         /// <summary>Mix two palette colors; ratio is the share of <paramref name="b"/> (0..1).</summary>
         public static Color Blend(Color a, Color b, double ratio)
@@ -181,29 +204,96 @@ namespace MMNextPOS.WinForms
 
             button.FlatStyle = FlatStyle.Flat;
             button.UseVisualStyleBackColor = false;
+            button.UseCompatibleTextRendering = false;
             button.BackColor = back;
             button.ForeColor = fore;
             button.Cursor = Cursors.Hand;
+            if (button.Padding == Padding.Empty)
+                button.Padding = new Padding(SpacingMd, 0, SpacingMd, 0);
             button.FlatAppearance.BorderSize = borderSize;
             button.FlatAppearance.BorderColor = borderColor;
             button.FlatAppearance.MouseOverBackColor = hover;
             button.FlatAppearance.MouseDownBackColor = pressed;
-            ApplyRoundedCorners(button, 8);
+            ApplyRoundedCorners(button, CornerRadiusSm);
+            AttachButtonState(button);
         }
 
-        /// <summary>Clip a control to rounded corners, re-applied whenever it resizes.</summary>
+        private sealed class ButtonState
+        {
+            public bool Hovered;
+            public bool Pressed;
+        }
+
+        private static readonly ConditionalWeakTable<Button, ButtonState> ButtonStates = new();
+
+        /// <summary>
+        /// Hover/pressed/focus feedback painted over the flat button:
+        /// a soft inset ring on hover, a stronger accent ring while
+        /// pressed or keyboard-focused, so touch and keyboard users
+        /// both see the state. Handlers attach once per button.
+        /// </summary>
+        private static void AttachButtonState(Button button)
+        {
+            if (ButtonStates.TryGetValue(button, out _))
+                return;
+            var state = new ButtonState();
+            ButtonStates.Add(button, state);
+            button.MouseEnter += (s, e) => { state.Hovered = true; button.Invalidate(); };
+            button.MouseLeave += (s, e) => { state.Hovered = false; state.Pressed = false; button.Invalidate(); };
+            button.MouseDown += (s, e) => { state.Pressed = true; button.Invalidate(); };
+            button.MouseUp += (s, e) => { state.Pressed = false; button.Invalidate(); };
+            button.GotFocus += (s, e) => button.Invalidate();
+            button.LostFocus += (s, e) => button.Invalidate();
+            button.Paint += (s, e) =>
+            {
+                if (!button.Enabled || button.Width < 8 || button.Height < 8)
+                    return;
+                var focused = button.Focused;
+                if (!focused && !state.Hovered && !state.Pressed)
+                    return;
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                var ring = new Rectangle(1, 1, button.Width - 3, button.Height - 3);
+                using var path = RoundedRect(ring, CornerRadiusSm);
+                var color = focused || state.Pressed
+                    ? Accent
+                    : Blend(button.BackColor, button.ForeColor, 0.35);
+                using var pen = new Pen(color, focused || state.Pressed ? 2f : 1.25f);
+                e.Graphics.DrawPath(pen, path);
+            };
+        }
+
+        private sealed class RoundedState
+        {
+            public int Radius;
+        }
+
+        private static readonly ConditionalWeakTable<Control, RoundedState> RoundedStates = new();
+
+        /// <summary>
+        /// Clip a control to rounded corners, re-applied whenever it
+        /// resizes. The resize handler attaches once (restyling on a
+        /// theme switch used to stack another handler every time).
+        /// </summary>
         public static void ApplyRoundedCorners(Control control, int radius)
         {
-            void Apply()
+            if (!RoundedStates.TryGetValue(control, out var state))
             {
-                if (control.Width <= radius * 2 || control.Height <= radius * 2)
-                    return;
-                using var path = RoundedRect(new Rectangle(0, 0, control.Width, control.Height), radius);
-                control.Region = new Region(path);
+                state = new RoundedState();
+                RoundedStates.Add(control, state);
+                control.SizeChanged += (s, e) => ApplyRoundedRegion(control, state.Radius);
             }
+            state.Radius = radius;
+            ApplyRoundedRegion(control, radius);
+        }
 
-            control.SizeChanged += (s, e) => Apply();
-            Apply();
+        private static void ApplyRoundedRegion(Control control, int radius)
+        {
+            if (control.Width <= radius * 2 || control.Height <= radius * 2)
+                return;
+            using var path = RoundedRect(new Rectangle(0, 0, control.Width, control.Height), radius);
+            var previous = control.Region;
+            control.Region = new Region(path);
+            previous?.Dispose();
         }
 
         internal static GraphicsPath RoundedRect(Rectangle bounds, int radius)
@@ -228,10 +318,25 @@ namespace MMNextPOS.WinForms
         /// in light and dark themes alike. Font is left to the caller.
         /// </summary>
         private static readonly ConditionalWeakTable<Control, object> StyledInputs = new();
+        private static readonly List<WeakReference<Control>> StyledInputRefs = new();
+
+        private static void RestyleInputs()
+        {
+            for (var i = StyledInputRefs.Count - 1; i >= 0; i--)
+            {
+                if (!StyledInputRefs[i].TryGetTarget(out var input) || input.IsDisposed)
+                {
+                    StyledInputRefs.RemoveAt(i);
+                    continue;
+                }
+                input.ForeColor = Text;
+                input.BackColor = input.Focused ? Blend(Surface, Selection, 0.55) : Surface;
+            }
+        }
 
         public static void StyleInput(Control input)
         {
-            input.BackColor = Surface;
+            input.BackColor = input.Focused ? Blend(Surface, Selection, 0.55) : Surface;
             input.ForeColor = Text;
             switch (input)
             {
@@ -249,7 +354,8 @@ namespace MMNextPOS.WinForms
             if (StyledInputs.TryGetValue(input, out _))
                 return;
             StyledInputs.Add(input, new object());
-            input.Enter += (s, e) => input.BackColor = Blend(Surface, Selection, 0.45);
+            StyledInputRefs.Add(new WeakReference<Control>(input));
+            input.Enter += (s, e) => input.BackColor = Blend(Surface, Selection, 0.55);
             input.Leave += (s, e) => input.BackColor = Surface;
         }
 
@@ -266,6 +372,15 @@ namespace MMNextPOS.WinForms
         {
             foreach (Control control in root.Controls)
             {
+                // One typeface everywhere: keep the control's size/style,
+                // swap any non-brand family (Segoe UI defaults) for
+                // Pyidaungsu so Myanmar glyphs never fall back to boxes.
+                if (control is not DataGridView &&
+                    !string.Equals(control.Font.FontFamily.Name, FontFamily, StringComparison.OrdinalIgnoreCase))
+                {
+                    control.Font = new Font(FontFamily, control.Font.Size, control.Font.Style);
+                }
+
                 switch (control)
                 {
                     case TextBoxBase:
@@ -310,7 +425,7 @@ namespace MMNextPOS.WinForms
                             caption.EndsWith(":", StringComparison.Ordinal) &&
                             !label.Font.Bold)
                         {
-                            label.Font = new Font(FontFamily, 10F, FontStyle.Bold);
+                            label.Font = CaptionStrongFont;
                         }
                         break;
                     case GroupBox group:
@@ -378,39 +493,60 @@ namespace MMNextPOS.WinForms
 
         /// <summary>
         /// Dashboard KPI tile: rounded surface card, accent rule on top,
-        /// muted caption, large value. The caller keeps the value label
-        /// and may recolor it for warning/danger states.
+        /// muted caption, large value and a trend/context line under it.
+        /// The caller keeps the value/trend labels and may recolor them
+        /// for warning/danger states.
         /// </summary>
-        public static CardPanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel)
+        public static CardPanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel) =>
+            CreateKpiCard(title, accent, out valueLabel, out _);
+
+        public static CardPanel CreateKpiCard(
+            string title, Color accent, out NativeLabel valueLabel, out NativeLabel trendLabel,
+            bool showSparkline = false)
         {
             var card = new CardPanel
             {
                 Dock = DockStyle.Fill,
                 Margin = new Padding(6, 4, 6, 4),
-                Padding = new Padding(18, 14, 18, 14)
+                Padding = new Padding(18, 12, 18, 10),
+                AccentColor = accent
             };
 
-            var accentBar = new Panel
+            var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Top,
-                Height = 6,
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = showSparkline ? 5 : 4,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                BackColor = Surface
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 6));   // accent rule
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));  // caption
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // value
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));  // trend / context
+            if (showSparkline)
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+
+            layout.Controls.Add(new Panel
+            {
+                Dock = DockStyle.Fill,
                 BackColor = accent,
                 Margin = Padding.Empty
-            };
-            card.Controls.Add(accentBar);
+            }, 0, 0);
 
-            var titleLabel = new NativeLabel
+            layout.Controls.Add(new NativeLabel
             {
                 Text = title,
-                Font = new Font(FontFamily, 11F, FontStyle.Bold),
+                Font = BodyStrongFont,
                 ForeColor = MutedText,
                 BackColor = Surface,
-                Dock = DockStyle.Top,
-                Height = 30,
-                Padding = new Padding(0, 8, 0, 0),
+                Dock = DockStyle.Fill,
+                Padding = new Padding(0, 6, 0, 0),
+                AutoEllipsis = true,
                 AutoSizeMode = NativeLabelAutoSizeMode.None
-            };
-            card.Controls.Add(titleLabel);
+            }, 0, 1);
 
             valueLabel = new NativeLabel
             {
@@ -422,7 +558,32 @@ namespace MMNextPOS.WinForms
                 AutoEllipsis = true,
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
-            card.Controls.Add(valueLabel);
+            layout.Controls.Add(valueLabel, 0, 2);
+
+            trendLabel = new NativeLabel
+            {
+                Text = string.Empty,
+                Font = CaptionStrongFont,
+                ForeColor = MutedText,
+                BackColor = Surface,
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                AutoSizeMode = NativeLabelAutoSizeMode.None
+            };
+            layout.Controls.Add(trendLabel, 0, 3);
+
+            if (showSparkline)
+            {
+                card.Sparkline = new SparklinePanel
+                {
+                    Dock = DockStyle.Fill,
+                    Margin = new Padding(0, 2, 0, 0),
+                    AccentColor = accent
+                };
+                layout.Controls.Add(card.Sparkline, 0, 4);
+            }
+
+            card.Controls.Add(layout);
             return card;
         }
 
@@ -431,7 +592,7 @@ namespace MMNextPOS.WinForms
         {
             grid.BackgroundColor = Surface;
             grid.BorderStyle = BorderStyle.None;
-            grid.GridColor = Border;
+            grid.GridColor = Blend(Border, Surface, 0.35);
             grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             grid.RowHeadersVisible = false;
@@ -445,9 +606,9 @@ namespace MMNextPOS.WinForms
             {
                 BackColor = ThemeManager.Current.GridHeader,
                 ForeColor = Color.White,
-                Font = new Font(FontFamily, 10F, FontStyle.Bold),
+                Font = new Font(FontFamily, 10.5F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
-                Padding = new Padding(6, 0, 6, 0)
+                Padding = new Padding(10, 0, 10, 0)
             };
             grid.DefaultCellStyle = new DataGridViewCellStyle
             {
@@ -455,7 +616,7 @@ namespace MMNextPOS.WinForms
                 ForeColor = Text,
                 SelectionBackColor = ThemeManager.Current.Selection,
                 SelectionForeColor = Text,
-                Padding = new Padding(6, 0, 6, 0)
+                Padding = new Padding(10, 0, 10, 0)
             };
             grid.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
             {
@@ -468,10 +629,10 @@ namespace MMNextPOS.WinForms
     }
 
     /// <summary>
-    /// Rounded surface card with a palette border and a soft drop
-    /// shadow. Give it padding so children stay clear of the corners;
-    /// the corners show the parent's background, so host it on a solid
-    /// palette background (Cream / BackgroundAlt).
+    /// Rounded surface card with a palette border and a layered soft
+    /// shadow (elevation). Give it padding so children stay clear of
+    /// the corners; the corners show the parent's background, so host
+    /// it on a solid palette background (Cream / BackgroundAlt).
     /// </summary>
     public class CardPanel : Panel
     {
@@ -489,6 +650,12 @@ namespace MMNextPOS.WinForms
 
         public int CornerRadius { get; set; } = BrandTheme.CornerRadius;
 
+        /// <summary>Accent used by KPI cards (rule + sparkline).</summary>
+        public Color AccentColor { get; set; } = BrandTheme.Primary;
+
+        /// <summary>Sparkline hosted by this card, when created with one.</summary>
+        public SparklinePanel? Sparkline { get; internal set; }
+
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             // Corners outside the rounded card show the host background.
@@ -500,13 +667,15 @@ namespace MMNextPOS.WinForms
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            var bounds = new Rectangle(0, 0, Width - 1, Height - 3);
+            var bounds = new Rectangle(0, 0, Width - 1, Height - 4);
 
-            // Soft shadow one step below the card.
-            var shadowBounds = new Rectangle(2, 3, Width - 5, Height - 4);
-            using (var shadowPath = BrandTheme.RoundedRect(shadowBounds, CornerRadius))
-            using (var shadowBrush = new SolidBrush(Color.FromArgb(70, BrandTheme.Border)))
+            // Layered elevation shadow: wide faint halo + tighter core.
+            foreach (var (offset, alpha) in new[] { (4, 26), (2, 44) })
             {
+                var shadowBounds = new Rectangle(
+                    offset / 2, offset, Width - offset - 1, Height - offset - 1);
+                using var shadowPath = BrandTheme.RoundedRect(shadowBounds, CornerRadius);
+                using var shadowBrush = new SolidBrush(Color.FromArgb(alpha, BrandTheme.PrimaryDark));
                 g.FillPath(shadowBrush, shadowPath);
             }
 
@@ -518,6 +687,144 @@ namespace MMNextPOS.WinForms
 
             using var pen = new Pen(BrandTheme.Border);
             g.DrawPath(pen, path);
+        }
+    }
+
+    /// <summary>
+    /// Tiny bar sparkline (e.g. last 7 days of sales on a KPI card).
+    /// Bars are palette-tinted, the latest bar carries the accent;
+    /// values are display-only, never computed here.
+    /// </summary>
+    public class SparklinePanel : Panel
+    {
+        private IReadOnlyList<decimal> _values = Array.Empty<decimal>();
+
+        public SparklinePanel()
+        {
+            BackColor = BrandTheme.Surface;
+            DoubleBuffered = true;
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.ResizeRedraw |
+                ControlStyles.UserPaint,
+                true);
+        }
+
+        public Color AccentColor { get; set; } = BrandTheme.Primary;
+
+        public IReadOnlyList<decimal> Values
+        {
+            get => _values;
+            set
+            {
+                _values = value ?? Array.Empty<decimal>();
+                Invalidate();
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(BackColor);
+            if (_values.Count == 0 || Width < 20 || Height < 10)
+                return;
+
+            var max = Math.Max(1m, _values.Max());
+            var slot = (float)Width / _values.Count;
+            var barWidth = Math.Max(3f, slot * 0.58f);
+            using var baseline = new Pen(BrandTheme.Border);
+            g.DrawLine(baseline, 0, Height - 1, Width, Height - 1);
+
+            for (var i = 0; i < _values.Count; i++)
+            {
+                var ratio = (float)(Math.Max(0m, _values[i]) / max);
+                var barHeight = Math.Max(3f, (Height - 4) * ratio);
+                var x = i * slot + (slot - barWidth) / 2f;
+                var y = Height - 1 - barHeight;
+                var color = i == _values.Count - 1
+                    ? AccentColor
+                    : BrandTheme.Blend(AccentColor, BrandTheme.Surface, 0.55);
+                using var brush = new SolidBrush(color);
+                using var path = BrandTheme.RoundedRect(
+                    new Rectangle((int)x, (int)y, (int)barWidth, (int)barHeight), 3);
+                g.FillPath(brush, path);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Friendly empty state: a simple owner-drawn tray/magnifier
+    /// illustration over the (localized) message label, shown when a
+    /// list or section has no rows.
+    /// </summary>
+    public class EmptyStatePanel : Panel
+    {
+        public EmptyStatePanel(string message)
+        {
+            BackColor = BrandTheme.Surface;
+            DoubleBuffered = true;
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.ResizeRedraw |
+                ControlStyles.UserPaint,
+                true);
+
+            var label = new NativeLabel
+            {
+                Text = message,
+                Font = new Font(BrandTheme.FontFamily, 11.5F),
+                BackColor = BrandTheme.Surface,
+                ForeColor = BrandTheme.MutedText,
+                Dock = DockStyle.Bottom,
+                Height = 64,
+                AutoSizeMode = NativeLabelAutoSizeMode.None,
+                Appearance =
+                {
+                    TextOptions =
+                    {
+                        HAlignment = NativeHorzAlignment.Center,
+                        VAlignment = NativeVertAlignment.Top
+                    }
+                }
+            };
+            Controls.Add(label);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(BackColor);
+            if (Width < 120 || Height < 140)
+                return;
+
+            // Inbox tray with a magnifier, centered above the message.
+            var cx = Width / 2;
+            var cy = Math.Max(64, Height / 2 - 44);
+            var tray = new Rectangle(cx - 52, cy - 30, 104, 62);
+            using (var trayPath = BrandTheme.RoundedRect(tray, 12))
+            using (var trayFill = new SolidBrush(BrandTheme.Blend(BrandTheme.Selection, BrandTheme.Surface, 0.35)))
+            using (var trayPen = new Pen(BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.35), 2f))
+            {
+                g.FillPath(trayFill, trayPath);
+                g.DrawPath(trayPen, trayPath);
+            }
+            using (var slotPen = new Pen(BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.35), 3f))
+            {
+                g.DrawLine(slotPen, cx - 30, cy + 12, cx - 12, cy + 12);
+                g.DrawLine(slotPen, cx + 12, cy + 12, cx + 30, cy + 12);
+            }
+            var lens = new Rectangle(cx - 17, cy - 48, 34, 34);
+            using (var lensFill = new SolidBrush(Color.FromArgb(90, BrandTheme.Accent)))
+            using (var lensPen = new Pen(BrandTheme.PrimaryText, 3f))
+            {
+                g.FillEllipse(lensFill, lens);
+                g.DrawEllipse(lensPen, lens);
+                g.DrawLine(lensPen, cx + 12, cy - 18, cx + 26, cy - 4);
+            }
         }
     }
 
@@ -552,7 +859,7 @@ namespace MMNextPOS.WinForms
                 LinearGradientMode.ForwardDiagonal);
             g.FillRectangle(brush, 0, 0, Width, Height);
             using var accent = new SolidBrush(BrandTheme.Accent);
-            g.FillRectangle(accent, 0, Height - 3, Width, 3);
+            g.FillRectangle(accent, 0, Height - 4, Width, 4);
         }
     }
 }

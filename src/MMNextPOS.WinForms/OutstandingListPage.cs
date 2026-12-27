@@ -259,7 +259,7 @@ namespace MMNextPOS.WinForms
                     e.FormattingApplied = true;
                     if (overdue && e.CellStyle != null)
                     {
-                        e.CellStyle.ForeColor = BrandTheme.Danger;
+                        e.CellStyle.ForeColor = BrandTheme.DangerText;
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
                     }
                     break;
@@ -267,9 +267,9 @@ namespace MMNextPOS.WinForms
                     e.Value = $"{AgeDays(item)} d • {AgeingBucket(AgeDays(item))}";
                     e.FormattingApplied = true;
                     if (overdue)
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.Danger);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Danger, BrandTheme.DangerText);
                     else if (item.Status == "Open")
-                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning);
+                        CommercialListUi.Badge(e.CellStyle, BrandTheme.Warning, BrandTheme.WarningText);
                     else if (e.CellStyle != null)
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                     break;
@@ -277,7 +277,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
-                        if (overdue) e.CellStyle.ForeColor = BrandTheme.Danger;
+                        if (overdue) e.CellStyle.ForeColor = BrandTheme.DangerText;
                     }
                     break;
                 case "Status":
@@ -572,7 +572,7 @@ namespace MMNextPOS.WinForms
                     Height = 48,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
                     Font = new Font(BrandTheme.FontFamily, 15F, FontStyle.Bold),
-                    ForeColor = BrandTheme.PrimaryDark,
+                    ForeColor = BrandTheme.PrimaryText,
                     Padding = new Padding(16, 10, 16, 4)
                 };
                 var balanceLabel = new NativeLabel
@@ -582,7 +582,7 @@ namespace MMNextPOS.WinForms
                     Height = 34,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
                     Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
-                    ForeColor = BrandTheme.Danger,
+                    ForeColor = BrandTheme.DangerText,
                     Padding = new Padding(16, 2, 16, 8)
                 };
 

@@ -179,7 +179,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.PrimaryDark },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = BrandTheme.HeadingFont
             }, 0, 0);
             _badgeLabel = new NativeLabel
@@ -414,7 +414,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 TextAlign = ContentAlignment.MiddleRight,
                 BackColor = BrandTheme.Surface,
-                Appearance = { ForeColor = BrandTheme.Primary },
+                Appearance = { ForeColor = BrandTheme.PrimaryText },
                 Font = new Font(BrandTheme.FontFamily, 20F, FontStyle.Bold)
             };
             grid.Controls.Add(_countedLabel, 0, row);
@@ -581,7 +581,7 @@ namespace MMNextPOS.WinForms
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
             BackColor = BrandTheme.Surface,
-            Appearance = { ForeColor = BrandTheme.PrimaryDark },
+            Appearance = { ForeColor = BrandTheme.PrimaryText },
             Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold)
         };
 
@@ -809,17 +809,17 @@ namespace MMNextPOS.WinForms
             var column = _historyGrid.Columns[e.ColumnIndex].DataPropertyName;
             if (column == "Status")
             {
-                e.CellStyle.ForeColor = row.Status == "Open" ? BrandTheme.Primary : BrandTheme.MutedText;
+                e.CellStyle.ForeColor = row.Status == "Open" ? BrandTheme.PrimaryText : BrandTheme.MutedText;
                 e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
             }
             else if (column == "Variance" && row.Variance.Contains("(Short)"))
             {
-                e.CellStyle.ForeColor = BrandTheme.Danger;
+                e.CellStyle.ForeColor = BrandTheme.DangerText;
                 e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
             }
             else if (column == "Variance" && (row.Variance.Contains("(Over)") || row.Variance.Contains("(Balanced)")))
             {
-                e.CellStyle.ForeColor = BrandTheme.Primary;
+                e.CellStyle.ForeColor = BrandTheme.PrimaryText;
                 e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
             }
         }

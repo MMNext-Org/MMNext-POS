@@ -85,7 +85,7 @@ namespace MMNextPOS.WinForms
                 Text = ThemeManager.Current.Name,
                 Dock = DockStyle.Fill,
                 Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
-                ForeColor = BrandTheme.PrimaryDark,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleLeft
             };

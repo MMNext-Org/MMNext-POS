@@ -262,7 +262,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
-                ForeColor = BrandTheme.Primary,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.85),
                 Padding = new Padding(10, 4, 10, 4),
                 Text = "Checking…"
@@ -510,7 +510,7 @@ namespace MMNextPOS.WinForms
             catch (Exception ex)
             {
                 _routedPrinterLabel.Text = FormLocalizer.TranslateMessage($"Routing check failed: {ex.Message}");
-                _routedPrinterLabel.ForeColor = BrandTheme.Danger;
+                _routedPrinterLabel.ForeColor = BrandTheme.DangerText;
                 _routedPrinterLabel.BackColor =
                     BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.85);
                 SetKpiStatus(_kpiPrinter, "● Failed", BrandTheme.Danger);

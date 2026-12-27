@@ -328,7 +328,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Left,
                 Width = 276,
-                MinimumSize = new System.Drawing.Size(276, 0),
+                MinimumSize = new System.Drawing.Size(220, 0),
                 BorderStyle = BorderStyle.None,
                 Appearance = { BackColor = BrandTheme.Sidebar }
             };
@@ -404,6 +404,25 @@ namespace MMNextPOS.WinForms
             this.Controls.Add(_mainContainer);
             this.Controls.Add(_sidebarPanel);
             this.Controls.Add(statusBar);
+
+            Resize += (s, e) => ApplyResponsiveShell();
+            ApplyResponsiveShell();
+        }
+
+        /// <summary>
+        /// Sidebar and content padding shrink on narrower windows so
+        /// pages keep usable width; full size on wide screens.
+        /// </summary>
+        private void ApplyResponsiveShell()
+        {
+            if (_sidebarPanel == null || _mainContainer == null)
+                return;
+            var sidebarWidth = Width < 1120 ? 228 : Width < 1440 ? 256 : 276;
+            if (_sidebarPanel.Width != sidebarWidth)
+                _sidebarPanel.Width = sidebarWidth;
+            var padding = Width < 1120 ? 10 : 16;
+            if (_mainContainer.Padding.All != padding)
+                _mainContainer.Padding = new Padding(padding);
         }
 
         private void MeasureNavigationItem(object? sender, MeasureItemEventArgs e)
@@ -552,11 +571,20 @@ namespace MMNextPOS.WinForms
                         ? BrandTheme.SidebarSelected
                         : BrandTheme.Blend(BrandTheme.Sidebar, BrandTheme.SidebarSelected, 0.45));
                 e.Graphics.FillPath(pillBrush, path);
+                using (var pillBorder = new System.Drawing.Pen(
+                    selected
+                        ? BrandTheme.Blend(BrandTheme.Accent, BrandTheme.SidebarSelected, 0.35)
+                        : BrandTheme.Blend(BrandTheme.Sidebar, BrandTheme.SidebarText, 0.28)))
+                {
+                    e.Graphics.DrawPath(pillBorder, path);
+                }
                 if (selected)
                 {
+                    var accentBar = new System.Drawing.Rectangle(
+                        pill.X + 3, pill.Y + 9, 4, pill.Height - 18);
+                    using var accentPath = BrandTheme.RoundedRect(accentBar, 2);
                     using var accent = new System.Drawing.SolidBrush(BrandTheme.Accent);
-                    e.Graphics.FillRectangle(accent,
-                        new System.Drawing.Rectangle(pill.X, pill.Y + 8, 4, pill.Height - 16));
+                    e.Graphics.FillPath(accent, accentPath);
                 }
             }
 
@@ -846,13 +874,23 @@ namespace MMNextPOS.WinForms
 
         private void ShowNavigationPage(int index)
         {
-            for (int i = 0; i < _navigationPages.Count; i++)
+            // Suspend layout while swapping pages: no half-painted
+            // intermediate frame on slower shop PCs.
+            _mainContainer.SuspendLayout();
+            try
             {
-                _navigationPages[i].Content.Visible = i == index;
+                for (int i = 0; i < _navigationPages.Count; i++)
+                {
+                    _navigationPages[i].Content.Visible = i == index;
+                }
+                if (index >= 0 && index < _navigationPages.Count)
+                {
+                    _navigationPages[index].Content.BringToFront();
+                }
             }
-            if (index >= 0 && index < _navigationPages.Count)
+            finally
             {
-                _navigationPages[index].Content.BringToFront();
+                _mainContainer.ResumeLayout(true);
             }
         }
 
@@ -971,7 +1009,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Font = new System.Drawing.Font(BrandTheme.FontFamily, 11.5F, System.Drawing.FontStyle.Bold),
-                ForeColor = BrandTheme.PrimaryDark,
+                ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
