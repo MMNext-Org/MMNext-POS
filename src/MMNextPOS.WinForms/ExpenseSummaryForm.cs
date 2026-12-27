@@ -203,7 +203,7 @@ namespace MMNextPOS.WinForms
                 SetWaitCursor(true);
 
                 // Get monthly summary
-                var summary = await _summaryService.GetMonthlySummaryAsync(year, month, CancellationToken).ConfigureAwait(false);
+                var summary = await _summaryService.GetMonthlySummaryAsync(year, month, CancellationToken);
 
                 // Update summary labels
                 _totalLabel.Text = $"Total: {summary.TotalAmount:N2}";
@@ -233,7 +233,7 @@ namespace MMNextPOS.WinForms
         {
             try
             {
-                var yearlyData = await _summaryService.GetYearlySummaryAsync(year, CancellationToken).ConfigureAwait(false);
+                var yearlyData = await _summaryService.GetYearlySummaryAsync(year, CancellationToken);
                 _chart.SetData(yearlyData
                     .Select(m => (m.MonthName, m.TotalAmount, m.TransactionCount))
                     .ToList());

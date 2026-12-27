@@ -1182,7 +1182,7 @@ namespace MMNextPOS.WinForms
             if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
             {
                 // Refresh sales list if needed
-                _salesListPage.LoadAsync().ConfigureAwait(false);
+                _ = _salesListPage.LoadAsync();
             }
         }
 

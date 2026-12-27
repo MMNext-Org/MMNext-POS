@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace MMNextPOS.WinForms
@@ -998,8 +999,14 @@ namespace MMNextPOS.WinForms
         {
             // Editable + type-ahead approximates DevExpress AutoFilter search.
             DropDownStyle = ComboBoxStyle.DropDown;
-            AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            AutoCompleteSource = AutoCompleteSource.ListItems;
+            // AutoComplete is an OLE call and throws ThreadStateException
+            // off an STA thread; degrade to a plain editable combo there
+            // instead of crashing the form that hosts this control.
+            if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+            {
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend;
+                AutoCompleteSource = AutoCompleteSource.ListItems;
+            }
             Properties = new NativeLookUpEditProperties(this);
         }
 

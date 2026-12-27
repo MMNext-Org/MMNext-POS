@@ -24,8 +24,15 @@ namespace MMNextPOS.WinForms
 {
     static class Program
     {
+        // Must stay a synchronous STA entry point: an async Main resumes
+        // on a thread-pool (MTA) thread after its first await, so
+        // Application.Run and every form would run off the STA thread and
+        // OLE calls (ComboBox AutoComplete, file dialogs, clipboard)
+        // throw ThreadStateException. Async startup work below is blocked
+        // on with GetAwaiter().GetResult() instead; there is no
+        // SynchronizationContext yet, so this cannot deadlock.
         [STAThread]
-        static async Task Main()
+        static void Main()
         {
             // Initialise WinForms styles first so a fatal startup error can
             // always be shown in a MessageBox. A WinForms exe has no console,
@@ -234,13 +241,13 @@ namespace MMNextPOS.WinForms
 
                     // Ensure DB schema exists before launching UI
                     var dbInit = serviceProvider.GetRequiredService<DatabaseInitializer>();
-                    await dbInit.InitializeAsync();
+                    dbInit.InitializeAsync().GetAwaiter().GetResult();
 
                     // Seeding the StarReorder report-menu entry is
                     // non-critical: never let it block startup.
                     try
                     {
-                        await ReportMenuInitializer.InitializeAsync(serviceProvider);
+                        ReportMenuInitializer.InitializeAsync(serviceProvider).GetAwaiter().GetResult();
                     }
                     catch (Exception ex)
                     {
@@ -272,7 +279,7 @@ namespace MMNextPOS.WinForms
                     ThemeManager.LoadPersisted();
 
                     // License gate: enforce activation + device binding before login.
-                    if (!EnforceLicenseAsync(serviceProvider).GetAwaiter().GetResult())
+                    if (!EnforceLicense(serviceProvider))
                     {
                         return;
                     }
@@ -281,7 +288,7 @@ namespace MMNextPOS.WinForms
                     // nobody could log in. Create the admin account (and
                     // seed defaults) before the login form. Installs with
                     // existing users skip this entirely.
-                    if (!EnforceFirstRunSetupAsync(serviceProvider).GetAwaiter().GetResult())
+                    if (!EnforceFirstRunSetup(serviceProvider))
                     {
                         return;
                     }
@@ -399,7 +406,7 @@ namespace MMNextPOS.WinForms
         /// the registration form so the user can activate. Returns false if
         /// the user cancels — the caller should exit the application.
         /// </summary>
-        static async Task<bool> EnforceLicenseAsync(IServiceProvider rootProvider)
+        static bool EnforceLicense(IServiceProvider rootProvider)
         {
             const int maxAttempts = 3;
 
@@ -409,7 +416,7 @@ namespace MMNextPOS.WinForms
                 using (var scope = rootProvider.CreateScope())
                 {
                     var guard = scope.ServiceProvider.GetRequiredService<ILicenseGuard>();
-                    status = await guard.CheckAsync().ConfigureAwait(false);
+                    status = guard.CheckAsync().GetAwaiter().GetResult();
                 }
 
                 if (status.IsValid)
@@ -449,13 +456,13 @@ namespace MMNextPOS.WinForms
         /// (fresh install, right after business registration).
         /// Returns false if the user cancels — the caller should exit.
         /// </summary>
-        static async Task<bool> EnforceFirstRunSetupAsync(IServiceProvider rootProvider)
+        static bool EnforceFirstRunSetup(IServiceProvider rootProvider)
         {
             bool needsSetup;
             using (var scope = rootProvider.CreateScope())
             {
                 var setup = scope.ServiceProvider.GetRequiredService<IFirstRunSetupService>();
-                needsSetup = await setup.NeedsSetupAsync().ConfigureAwait(false);
+                needsSetup = setup.NeedsSetupAsync().GetAwaiter().GetResult();
             }
 
             if (!needsSetup)

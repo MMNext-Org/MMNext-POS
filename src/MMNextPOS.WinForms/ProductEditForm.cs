@@ -259,7 +259,7 @@ namespace MMNextPOS.WinForms
 
         private async Task<bool> IsSkuUniqueAsync(int excludeId, CancellationToken cancellationToken = default)
         {
-            var all = await _productService.GetAllAsync(cancellationToken).ConfigureAwait(false);
+            var all = await _productService.GetAllAsync(cancellationToken);
             return !all.Any(p => p.Id != excludeId &&
                 string.Equals(p.Sku, _skuEdit.Text.Trim(), StringComparison.OrdinalIgnoreCase));
         }
@@ -268,7 +268,7 @@ namespace MMNextPOS.WinForms
         {
             var barcode = _barcodeEdit.Text.Trim();
             if (string.IsNullOrWhiteSpace(barcode)) return true;
-            var all = await _productService.GetAllAsync(cancellationToken).ConfigureAwait(false);
+            var all = await _productService.GetAllAsync(cancellationToken);
             return !all.Any(p => p.Id != excludeId &&
                 string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase));
         }

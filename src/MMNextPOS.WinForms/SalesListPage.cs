@@ -611,6 +611,14 @@ namespace MMNextPOS.WinForms
 
         private async Task OpenSaleDialogAsync<TForm>() where TForm : Form
         {
+            // Forms (and OLE-backed controls inside them, e.g. ComboBox
+            // AutoComplete) must be created on the UI/STA thread.
+            if (InvokeRequired)
+            {
+                await (Task)Invoke(new Func<Task>(OpenSaleDialogAsync<TForm>));
+                return;
+            }
+
             using var dialog = _serviceProvider.GetService<TForm>();
             if (dialog != null && dialog.ShowDialog(this) == DialogResult.OK)
                 await LoadAsync();
