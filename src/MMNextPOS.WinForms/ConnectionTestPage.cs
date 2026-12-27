@@ -233,7 +233,7 @@ namespace MMNextPOS.WinForms
             {
                 UseWaitCursor = true;
                 _testButton.Enabled = false;
-                _resultLabel.Text = "Testing connection...";
+                _resultLabel.Text = FormLocalizer.TranslateMessage("Testing connection...");
                 _resultLabel.ForeColor = BrandTheme.MutedText;
                 SetBadge("Testing", BrandTheme.Warning);
 
@@ -242,7 +242,7 @@ namespace MMNextPOS.WinForms
                 _kpiLatency.Text = $"{result.LatencyMs:#,##0} ms";
                 if (result.Success)
                 {
-                    _resultLabel.Text = $"SUCCESS - Connected in {result.LatencyMs}ms. Server version: {result.ServerVersion}";
+                    _resultLabel.Text = FormLocalizer.TranslateMessage($"SUCCESS - Connected in {result.LatencyMs}ms. Server version: {result.ServerVersion}");
                     _resultLabel.ForeColor = BrandTheme.Primary;
                     SetBadge("Connected", BrandTheme.Primary);
                     _kpiServerVersion.Text = result.ServerVersion ?? "—";
@@ -293,7 +293,7 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                _resultLabel.Text = $"Failed to read server info: {ex.Message}";
+                _resultLabel.Text = FormLocalizer.TranslateMessage($"Failed to read server info: {ex.Message}");
                 _resultLabel.ForeColor = BrandTheme.Danger;
             }
             finally

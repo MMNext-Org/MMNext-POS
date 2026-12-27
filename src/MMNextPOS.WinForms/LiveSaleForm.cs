@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -410,7 +411,7 @@ namespace MMNextPOS.WinForms
                 var receiptBytes = stream.ToArray();
                 // Show receipt in a message box (simplified for read-only form)
                 var receiptText = await GenerateReceiptTextAsync(_currentDraft.Id);
-                MessageBox.Show(this, receiptText, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, receiptText, FormLocalizer.Translate("Receipt") + " - " + FormLocalizer.Translate("Sale") + " #" + _currentDraft.Id, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {

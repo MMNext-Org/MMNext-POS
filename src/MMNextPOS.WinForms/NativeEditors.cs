@@ -644,6 +644,22 @@ namespace MMNextPOS.WinForms
             Appearance = new NativeAppearance(this);
         }
 
+        /// <summary>
+        /// The underlying item value, never the localized display text.
+        /// FormLocalizer translates combo items for display through the
+        /// Format event (Myanmar UI), and WinForms would otherwise hand
+        /// that translated text back through Text — pages compare/save
+        /// Text as a logic value ("Active", "CashIn", payment method),
+        /// so it must stay the original English item. Data-bound lookup
+        /// items (objects) keep the normal display-member behaviour.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.AllowNull]
+        public override string Text
+        {
+            get => SelectedItem is string item ? item : base.Text;
+            set => base.Text = value ?? string.Empty;
+        }
+
         public NativeAppearance Appearance { get; }
 
         /// <summary>Stored only; native ComboBox border cannot be restyled.</summary>

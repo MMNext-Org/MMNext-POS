@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.Infrastructure.Repositories;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -342,7 +343,7 @@ namespace MMNextPOS.WinForms
                     _stocktake = null;
                     _allRows = new List<CountRow>();
                     BindGrid();
-                    _statusLabel.Text = "No stocktake in progress. Start a new count — expected quantities snapshot current stock.";
+                    _statusLabel.Text = FormLocalizer.TranslateMessage("No stocktake in progress. Start a new count — expected quantities snapshot current stock.");
                     SetCountingEnabled(false);
                     RefreshSummary();
                     return;
@@ -375,7 +376,7 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                _statusLabel.Text = $"Failed to load stocktake: {ex.Message}";
+                _statusLabel.Text = FormLocalizer.TranslateMessage($"Failed to load stocktake: {ex.Message}");
             }
             finally
             {
@@ -620,7 +621,7 @@ namespace MMNextPOS.WinForms
                 _allRows = new List<CountRow>();
                 BindGrid();
                 SetCountingEnabled(false);
-                _statusLabel.Text = "Stocktake completed. Start a new count when ready.";
+                _statusLabel.Text = FormLocalizer.TranslateMessage("Stocktake completed. Start a new count when ready.");
                 RefreshSummary();
             }
             catch (Exception ex)
@@ -650,7 +651,7 @@ namespace MMNextPOS.WinForms
                 _allRows = new List<CountRow>();
                 BindGrid();
                 SetCountingEnabled(false);
-                _statusLabel.Text = "Stocktake cancelled. Start a new count when ready.";
+                _statusLabel.Text = FormLocalizer.TranslateMessage("Stocktake cancelled. Start a new count when ready.");
                 RefreshSummary();
             }
             catch (Exception ex)

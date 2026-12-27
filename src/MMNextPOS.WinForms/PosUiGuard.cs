@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -67,8 +68,8 @@ namespace MMNextPOS.WinForms
             if (auth == null)
             {
                 MessageBox.Show(owner,
-                    "Manager approval is not available (auth service missing). Action blocked.",
-                    "Manager Approval", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    FormLocalizer.TranslateMessage("Manager approval is not available (auth service missing). Action blocked."),
+                    FormLocalizer.Translate("Manager Approval"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return (false, null);
             }
 

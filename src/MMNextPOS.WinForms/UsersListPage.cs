@@ -83,7 +83,7 @@ namespace MMNextPOS.WinForms
             }
 
             using var dialog = new PinPadDialog(user.Username);
-            dialog.Text = $"Set PIN — {user.Username}";
+            dialog.Text = FormLocalizer.Translate("Set PIN") + " — " + user.Username;
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             if (!string.Equals(dialog.Username, user.Username, StringComparison.OrdinalIgnoreCase))
             {

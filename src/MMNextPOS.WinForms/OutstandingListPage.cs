@@ -335,7 +335,7 @@ namespace MMNextPOS.WinForms
             _grid.DataSource = new SortableBindingList<OutstandingDisplayItem>(items);
             ConfigureColumns();
             NativeGridHelper.BestFitColumns(_grid);
-            _statusLabel.Text = $"{items.Count} outstanding entries";
+            _statusLabel.Text = FormLocalizer.TranslateMessage($"{items.Count} outstanding entries");
             OnSelectionChanged(null, EventArgs.Empty);
         }
 

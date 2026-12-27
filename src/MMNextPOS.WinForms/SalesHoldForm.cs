@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -542,7 +543,7 @@ namespace MMNextPOS.WinForms
 
                 // Generate receipt using the draft data
                 var receipt = GenerateReceiptText();
-                MessageBox.Show(this, receipt, $"Receipt - Sale #{_currentDraft.Id}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, receipt, FormLocalizer.Translate("Receipt") + " - " + FormLocalizer.Translate("Sale") + " #" + _currentDraft.Id, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -682,6 +683,8 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_grid, 0, 0);
             layout.Controls.Add(buttonPanel, 0, 1);
             this.Controls.Add(layout);
+            // Plain Form (not AsyncFormBase): localize explicitly.
+            FormLocalizer.Localize(this);
         }
 
         private void AcceptSelection()

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.WinForms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.WinForms;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -595,7 +596,7 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            _statusLabel.Text = message;
+            _statusLabel.Text = FormLocalizer.TranslateMessage(message);
             _statusLabel.Appearance.ForeColor = isError ? BrandTheme.Danger : BrandTheme.Primary;
         }
     }

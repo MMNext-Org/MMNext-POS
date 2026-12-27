@@ -482,7 +482,7 @@ namespace MMNextPOS.WinForms
         /// <summary>Category combo from the distinct menu ParentCodes, in menu order.</summary>
         private void BuildCategoryFilter()
         {
-            var selected = _categorySelector.Text;
+            var selected = _categorySelector.SelectedItem as string ?? "All Reports";
             _suppressFilterEvents = true;
             try
             {
@@ -512,7 +512,7 @@ namespace MMNextPOS.WinForms
         /// </summary>
         private void ApplyReportFilter(bool loadSelection)
         {
-            var category = _categorySelector.Text;
+            var category = _categorySelector.SelectedItem as string ?? "All Reports";
             var search = _searchBox.Text?.Trim() ?? string.Empty;
             var previousCode = (_reportSelector.SelectedItem as ReportMenuItem)?.Menu.Code;
 
@@ -965,7 +965,7 @@ namespace MMNextPOS.WinForms
         {
             public ReportMenus Menu { get; }
             public ReportMenuItem(ReportMenus menu) { Menu = menu; }
-            public override string ToString() => $"{Menu.Name} ({Menu.Code})";
+            public override string ToString() => $"{FormLocalizer.Translate(Menu.Name)} ({Menu.Code})";
         }
     }
 }

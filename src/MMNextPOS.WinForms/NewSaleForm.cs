@@ -11,6 +11,7 @@ using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.Infrastructure.Repositories;
 using MMNextPOS.WinForms.Reports;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -1613,7 +1614,7 @@ namespace MMNextPOS.WinForms
                 var receiptText = GenerateReceiptText();
                 var message = receiptText + Environment.NewLine + Environment.NewLine +
                               $"PDF saved to: {pdfPath}";
-                MessageBox.Show(this, message, $"Receipt - Sale #{saleIdToPrint}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, message, FormLocalizer.Translate("Receipt") + " - " + FormLocalizer.Translate("Sale") + " #" + saleIdToPrint, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {

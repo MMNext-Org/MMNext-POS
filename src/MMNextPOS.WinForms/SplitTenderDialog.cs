@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -310,7 +311,7 @@ namespace MMNextPOS.WinForms
             if (Result == null)
             {
                 _summaryLabel.Text = $"Remaining: {_totalDue:N2} Ks";
-                _errorLabel.Text = "Add at least one tender.";
+                _errorLabel.Text = FormLocalizer.TranslateMessage("Add at least one tender.");
                 _okButton.Enabled = false;
                 return;
             }

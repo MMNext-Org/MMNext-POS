@@ -1015,6 +1015,8 @@ namespace MMNextPOS.WinForms
             layout.Controls.Add(_grid, 0, 0);
             layout.Controls.Add(buttonPanel, 0, 1);
             this.Controls.Add(layout);
+            // Plain Form (not AsyncFormBase): localize explicitly.
+            FormLocalizer.Localize(this);
         }
 
         private void AcceptSelection()

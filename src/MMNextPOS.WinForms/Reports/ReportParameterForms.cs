@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms.Reports
 {
@@ -112,6 +113,8 @@ namespace MMNextPOS.WinForms.Reports
             // Derived parameter controls exist by now; give any the form
             // left unstyled the palette defaults.
             BrandTheme.ApplyDefaultControlStyles(this);
+            // Plain Form (not AsyncFormBase): localize explicitly.
+            FormLocalizer.Localize(this);
         }
 
         protected static Label CreateLabel(string text) => new()
@@ -208,7 +211,7 @@ namespace MMNextPOS.WinForms.Reports
 
             if (fromDate > toDate)
             {
-                MessageBox.Show(this, "From date cannot be after To date.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, FormLocalizer.TranslateMessage("From date cannot be after To date."), FormLocalizer.Translate("Validation Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
 
@@ -274,7 +277,7 @@ namespace MMNextPOS.WinForms.Reports
             {
                 if (string.IsNullOrWhiteSpace(_entityCodeEdit.Text))
                 {
-                    MessageBox.Show(this, "Please enter a code/number.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, FormLocalizer.TranslateMessage("Please enter a code/number."), FormLocalizer.Translate("Validation Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 }
 
@@ -292,7 +295,7 @@ namespace MMNextPOS.WinForms.Reports
             {
                 if (_entityLookup.SelectedValue == null)
                 {
-                    MessageBox.Show(this, "Please select an entity.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, FormLocalizer.TranslateMessage("Please select an entity."), FormLocalizer.Translate("Validation Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 }
 

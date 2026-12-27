@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -205,7 +206,7 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                _errorLabel.Text = $"Approval failed: {ex.Message}";
+                _errorLabel.Text = FormLocalizer.TranslateMessage($"Approval failed: {ex.Message}");
             }
             finally
             {

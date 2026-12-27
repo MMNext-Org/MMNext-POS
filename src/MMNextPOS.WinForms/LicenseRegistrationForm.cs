@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -310,7 +311,7 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            _statusLabel.Text = message ?? string.Empty;
+            _statusLabel.Text = FormLocalizer.TranslateMessage(message ?? string.Empty);
             _statusLabel.Appearance.ForeColor = isError ? BrandTheme.Danger : BrandTheme.Primary;
         }
 

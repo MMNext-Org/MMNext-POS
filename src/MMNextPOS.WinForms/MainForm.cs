@@ -1145,8 +1145,13 @@ namespace MMNextPOS.WinForms
                     await _themeService.ApplyThemeAsync(defaultTheme);
                 }
 
-                // Apply default language (set thread culture AND drive the UI translation service)
-                var defaultLanguage = await _languageService.GetDefaultAsync();
+                // Apply default language (set thread culture AND drive the UI
+                // translation service). A language the user toggled on this
+                // device wins over the database default, so the Account
+                // toggle is not undone on every login.
+                var defaultLanguage = FormLocalizer.HasPersistedPreference
+                    ? null
+                    : await _languageService.GetDefaultAsync();
                 if (defaultLanguage != null && !string.IsNullOrEmpty(defaultLanguage.CultureCode))
                 {
                     try
@@ -1203,19 +1208,12 @@ namespace MMNextPOS.WinForms
                 : LanguageType.English;
 
             _translationService.SetLanguage(next);
+            // Persist per device so the next start (login included)
+            // opens in the same language; also sets thread culture.
+            FormLocalizer.SavePersistedLanguage(next);
             if (_languageButton != null)
             {
                 _languageButton.Text = next == LanguageType.Myanmar ? "Language: မြန်မာ" : "Language: English";
-            }
-
-            try
-            {
-                var culture = new System.Globalization.CultureInfo(next == LanguageType.Myanmar ? "my-MM" : "en-US");
-                System.Threading.Thread.CurrentThread.CurrentUICulture = culture;
-            }
-            catch
-            {
-                // If the culture isn't available on this machine, keep UI text localized only.
             }
         }
 

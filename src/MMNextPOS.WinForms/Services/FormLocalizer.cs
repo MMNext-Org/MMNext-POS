@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
@@ -25,7 +26,12 @@ namespace MMNextPOS.WinForms.Services
         private sealed class ControlState
         {
             public string Text = string.Empty;
+            // Last text this localizer itself applied, so text the app
+            // sets later (dynamic status/KPI captions) is recognised as a
+            // new original instead of being reverted on re-localize.
+            public string? AppliedText;
             public string? NullText;
+            public string? ToolTip;
             public Font? Font;
         }
 
@@ -56,6 +62,75 @@ namespace MMNextPOS.WinForms.Services
 
         private static void OnServiceLanguageChanged() => LanguageChanged?.Invoke();
 
+        /// <summary>True when the user picked a language on this device before.</summary>
+        public static bool HasPersistedPreference { get; private set; }
+
+        private static string PersistPath() => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "MMNextPOS", "language.txt");
+
+        /// <summary>
+        /// Apply the persisted UI language before the login form.
+        /// Myanmar is the default for a fresh install (the shops this POS
+        /// is built for work in Myanmar); English stays one toggle away
+        /// in Settings &gt; Account and that choice then persists.
+        /// </summary>
+        public static void LoadPersistedLanguage()
+        {
+            if (_service == null) return;
+            var language = LanguageType.Myanmar;
+            try
+            {
+                var path = PersistPath();
+                if (File.Exists(path))
+                {
+                    HasPersistedPreference = true;
+                    language = string.Equals(
+                        File.ReadAllText(path).Trim(), "en",
+                        StringComparison.OrdinalIgnoreCase)
+                        ? LanguageType.English
+                        : LanguageType.Myanmar;
+                }
+            }
+            catch
+            {
+                // A missing/corrupt preference must never block startup.
+            }
+            _service.SetLanguage(language);
+            ApplyCulture(language);
+        }
+
+        /// <summary>Remember the user's language choice on this device.</summary>
+        public static void SavePersistedLanguage(LanguageType language)
+        {
+            HasPersistedPreference = true;
+            try
+            {
+                var path = PersistPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, language == LanguageType.Myanmar ? "my" : "en");
+            }
+            catch
+            {
+                // Preference persistence is best-effort.
+            }
+            ApplyCulture(language);
+        }
+
+        private static void ApplyCulture(LanguageType language)
+        {
+            try
+            {
+                var culture = new System.Globalization.CultureInfo(
+                    language == LanguageType.Myanmar ? "my-MM" : "en-US");
+                System.Threading.Thread.CurrentThread.CurrentUICulture = culture;
+            }
+            catch
+            {
+                // Culture unavailable on this machine: UI text still localizes.
+            }
+        }
+
         /// <summary>Translate one string for the current language (owner-drawn text, menu captions).</summary>
         public static string Translate(string text) =>
             TryTranslate(text, out var translated) ? translated : text;
@@ -75,7 +150,8 @@ namespace MMNextPOS.WinForms.Services
             string[] prefixes =
             {
                 "Failed to load data: ", "Export failed: ", "Exported to ",
-                "Failed: ", "Error: ", "Recent backups:", "Recent migration steps:"
+                "Failed: ", "Error: ", "Recent backups:", "Recent migration steps:",
+                "Registration failed: ", "Setup failed: "
             };
             foreach (var prefix in prefixes)
             {
@@ -94,6 +170,36 @@ namespace MMNextPOS.WinForms.Services
             {
                 return string.Format(template,
                     Translate(deleteMatch.Groups[1].Value), deleteMatch.Groups[2].Value);
+            }
+
+            // Dynamic templates: the variable part (id, path, exception
+            // detail) is kept, the English frame around it translates.
+            (string Pattern, string Key)[] templates =
+            {
+                (@"^Failed to (.+?): (.+)$", "FailedToTemplate"),
+                (@"^(.+?) failed: (.+)$", "FailedTemplate"),
+                (@"^(?:Report exported|Exported) to (.+)$", "ExportedToTemplate"),
+                (@"^Delete outstanding entry (.+?)\?$", "DeleteEntryTemplate"),
+                (@"^No product found matching '(.+?)'\.$", "NoProductMatchTemplate"),
+                (@"^Import (\d+) (customers|suppliers) into the database\?$", "ImportConfirmTemplate"),
+                (@"^Import complete: (\d+) imported, (\d+) skipped \(duplicates\)\.$", "ImportCompleteTemplate"),
+                (@"^Stock movement (.+?) saved successfully!$", "SavedSuccessfullyTemplate"),
+                (@"^Loaded (\d+) (customer|supplier)\(s\) from file\.$", "LoadedFromFileTemplate"),
+                (@"^(\d+) outstanding entries$", "OutstandingEntriesTemplate"),
+                (@"^SUCCESS - Connected in (.+?)ms\. Server version: (.+)$", "ConnectedTemplate"),
+                (@"^Error loading history: (.+)$", "ErrorLoadingHistoryTemplate"),
+                (@"^Error parsing file: (.+)$", "ErrorParsingFileTemplate"),
+            };
+            foreach (var (pattern, key) in templates)
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(message, pattern);
+                if (match.Success && _service.TryGetText(key, out var frame))
+                {
+                    var args = new object[match.Groups.Count - 1];
+                    for (var i = 1; i < match.Groups.Count; i++)
+                        args[i - 1] = Translate(match.Groups[i].Value);
+                    return string.Format(frame, args);
+                }
             }
             return message;
         }
@@ -119,6 +225,26 @@ namespace MMNextPOS.WinForms.Services
                 if (child is DataGridView nativeGrid)
                 {
                     LocalizeNativeGridColumns(nativeGrid, myanmar);
+                    HookGridCellFormatting(nativeGrid);
+                    nativeGrid.Refresh();
+                }
+                if (child is ToolStrip toolStrip)
+                {
+                    LocalizeToolStripItems(toolStrip.Items, myanmar);
+                }
+                if (child is ComboBox combo)
+                {
+                    HookComboFormatting(combo);
+                    combo.Refresh();
+                }
+                else if (child is ListBox listBox && listBox.DrawMode == DrawMode.Normal)
+                {
+                    HookListBoxFormatting(listBox);
+                    listBox.Refresh();
+                }
+                if (child.ContextMenuStrip != null)
+                {
+                    LocalizeToolStripItems(child.ContextMenuStrip.Items, myanmar);
                 }
                 if (child.HasChildren)
                 {
@@ -148,19 +274,35 @@ namespace MMNextPOS.WinForms.Services
 
         private static void LocalizeControl(Control control, bool myanmar, bool isForm)
         {
+            var state = _state.GetValue(control, c =>
+            {
+                var st = new ControlState { Text = c.Text, Font = c.Font };
+                st.NullText = GetNullText(c);
+                st.ToolTip = GetToolTip(c);
+                return st;
+            });
+
+            // The app changed the caption itself since we last localized
+            // (dynamic status/KPI text): adopt it as the new original so
+            // re-localizing translates it instead of reverting it. Text
+            // the user typed into an editor is data, never a caption.
+            if (!IsTextEditor(control) &&
+                state.AppliedText != null &&
+                control.Text != state.AppliedText &&
+                control.Text != state.Text)
+            {
+                state.Text = control.Text;
+            }
+
             if (myanmar)
             {
-                var state = _state.GetValue(control, c =>
+                if (!IsTextEditor(control))
                 {
-                    var s = new ControlState { Text = c.Text, Font = c.Font };
-                    s.NullText = GetNullText(c);
-                    return s;
-                });
-
-                if (TryTranslate(state.Text, out var translated))
-                {
-                    control.Text = translated;
+                    control.Text = TryTranslate(state.Text, out var translated)
+                        ? translated
+                        : state.Text;
                 }
+                state.AppliedText = control.Text;
 
                 if (!string.IsNullOrEmpty(state.NullText) &&
                     TryTranslate(state.NullText!, out var translatedPrompt))
@@ -168,23 +310,164 @@ namespace MMNextPOS.WinForms.Services
                     SetNullText(control, translatedPrompt);
                 }
 
+                if (!string.IsNullOrEmpty(state.ToolTip) &&
+                    TryTranslate(state.ToolTip!, out var translatedTip))
+                {
+                    SetToolTip(control, translatedTip);
+                }
+
                 if (state.Font != null && !isForm)
                 {
                     control.Font = GetMyanmarFont(state.Font.Size, state.Font.Style);
                 }
             }
-            else if (_state.TryGetValue(control, out var state))
+            else
             {
-                control.Text = state.Text;
+                if (!IsTextEditor(control))
+                {
+                    control.Text = state.Text;
+                }
+                state.AppliedText = control.Text;
                 if (state.NullText != null)
                 {
                     SetNullText(control, state.NullText);
+                }
+                if (state.ToolTip != null)
+                {
+                    SetToolTip(control, state.ToolTip);
                 }
                 if (state.Font != null)
                 {
                     control.Font = state.Font;
                 }
             }
+        }
+
+        /// <summary>Editors hold user data in Text; only their placeholder localizes.</summary>
+        private static bool IsTextEditor(Control control) =>
+            control is TextBoxBase || control is ComboBox ||
+            control is DateTimePicker || control is NumericUpDown;
+
+        private static string? GetToolTip(Control control)
+        {
+            var property = control.GetType().GetProperty("ToolTip");
+            return property?.PropertyType == typeof(string)
+                ? property.GetValue(control) as string
+                : null;
+        }
+
+        private static void SetToolTip(Control control, string? value)
+        {
+            var property = control.GetType().GetProperty("ToolTip");
+            if (property?.PropertyType == typeof(string) && property.CanWrite)
+            {
+                property.SetValue(control, value);
+            }
+        }
+
+        // ToolStrip items are Components, not Controls: own originals store.
+        private static readonly ConditionalWeakTable<ToolStripItem, ControlState> _toolStripState = new();
+
+        private static void LocalizeToolStripItems(ToolStripItemCollection items, bool myanmar)
+        {
+            foreach (ToolStripItem item in items)
+            {
+                var state = _toolStripState.GetValue(item,
+                    i => new ControlState { Text = i.Text ?? string.Empty, ToolTip = i.ToolTipText });
+                if (myanmar)
+                {
+                    if (TryTranslate(state.Text, out var translated)) item.Text = translated;
+                    if (!string.IsNullOrEmpty(state.ToolTip) &&
+                        TryTranslate(state.ToolTip!, out var tip)) item.ToolTipText = tip;
+                }
+                else
+                {
+                    item.Text = state.Text;
+                    item.ToolTipText = state.ToolTip;
+                }
+                if (item is ToolStripDropDownItem dropDown)
+                {
+                    LocalizeToolStripItems(dropDown.DropDownItems, myanmar);
+                }
+            }
+        }
+
+        // Combo/ListBox items are often logic values ("CashIn", filter
+        // names) compared by the pages, so the items themselves must not
+        // change. The Format event only changes what is displayed.
+        private static readonly HashSet<Control> _hookedListControls = new();
+
+        private static void HookComboFormatting(ComboBox combo)
+        {
+            if (!_hookedListControls.Add(combo)) return;
+            combo.FormattingEnabled = true;
+            combo.Format += (_, e) =>
+            {
+                if (e.ListItem is string item &&
+                    _service?.CurrentLanguage == LanguageType.Myanmar &&
+                    TryTranslate(item, out var translated))
+                {
+                    e.Value = translated;
+                }
+            };
+            combo.Disposed += (_, _) => _hookedListControls.Remove(combo);
+        }
+
+        private static void HookListBoxFormatting(ListBox listBox)
+        {
+            if (!_hookedListControls.Add(listBox)) return;
+            listBox.FormattingEnabled = true;
+            listBox.Format += (_, e) =>
+            {
+                if (e.ListItem is string item &&
+                    _service?.CurrentLanguage == LanguageType.Myanmar &&
+                    TryTranslate(item, out var translated))
+                {
+                    e.Value = translated;
+                }
+            };
+            listBox.Disposed += (_, _) => _hookedListControls.Remove(listBox);
+        }
+
+        // Grid badge/status cells hold English status words ("Completed",
+        // "In Stock", "Cash"). Translate the displayed value only, and
+        // only in status/type/method-style columns so shop data (product
+        // or customer names that happen to match a dictionary key) is
+        // never rewritten.
+        private static readonly HashSet<DataGridView> _hookedGrids = new();
+
+        private static void HookGridCellFormatting(DataGridView grid)
+        {
+            if (!_hookedGrids.Add(grid)) return;
+            grid.CellFormatting += (_, e) =>
+            {
+                if (_service?.CurrentLanguage != LanguageType.Myanmar) return;
+                if (e.Value is not string value || string.IsNullOrWhiteSpace(value)) return;
+                if (e.ColumnIndex < 0 || e.ColumnIndex >= grid.Columns.Count) return;
+                var property = grid.Columns[e.ColumnIndex].DataPropertyName ?? string.Empty;
+                if (!IsBadgeColumn(property)) return;
+                if (TryTranslate(value.Trim(), out var translated))
+                {
+                    e.Value = translated;
+                    e.FormattingApplied = true;
+                }
+            };
+            grid.Disposed += (_, _) => _hookedGrids.Remove(grid);
+        }
+
+        private static bool IsBadgeColumn(string property)
+        {
+            string[] markers =
+            {
+                "Status", "Badge", "Type", "Method", "Direction", "Segment",
+                "State", "Kind", "Mode", "Frequency", "Connection", "BalanceCheck"
+            };
+            foreach (var marker in markers)
+            {
+                if (property.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>Placeholder (NullText) of a native editor, if it has one.</summary>
@@ -195,6 +478,8 @@ namespace MMNextPOS.WinForms.Services
             NativeLookUpEdit edit => edit.Properties.NullText,
             NativeComboBoxEdit edit => edit.Properties.NullText,
             NativeDateEdit edit => edit.Properties.NullText,
+            NativeSpinEdit edit => edit.Properties.NullValuePrompt,
+            TextBox textBox => textBox.PlaceholderText,
             _ => null
         };
 
@@ -207,6 +492,8 @@ namespace MMNextPOS.WinForms.Services
                 case NativeLookUpEdit edit: edit.Properties.NullText = value; break;
                 case NativeComboBoxEdit edit: edit.Properties.NullText = value; break;
                 case NativeDateEdit edit: edit.Properties.NullText = value; break;
+                case NativeSpinEdit edit: edit.Properties.NullValuePrompt = value; break;
+                case TextBox textBox: textBox.PlaceholderText = value ?? string.Empty; break;
             }
         }
 
@@ -229,6 +516,10 @@ namespace MMNextPOS.WinForms.Services
         {
             result = original;
             if (_service == null || string.IsNullOrWhiteSpace(original)) return false;
+
+            // Exact match on the untrimmed original first: a few keys
+            // legitimately end with a space (hint sentences).
+            if (_service.TryGetText(original, out result)) return true;
 
             var text = original.Trim();
             if (text.Length == 0) return false;

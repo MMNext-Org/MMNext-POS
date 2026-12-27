@@ -234,6 +234,10 @@ namespace MMNextPOS.WinForms
                     // Wire the singleton translation service into the UI localization layer
                     // so every AsyncFormBase-derived form localizes automatically.
                     FormLocalizer.Initialize(serviceProvider.GetRequiredService<ITranslationService>());
+                    // Myanmar by default; a persisted toggle choice wins.
+                    // Applied before the login form so the whole app,
+                    // login included, starts in the chosen language.
+                    FormLocalizer.LoadPersistedLanguage();
 
                     // Wire the active theme into the native ThemeApplier so
                     // ThemeService.ApplyThemeAsync actually changes the shell appearance.
@@ -388,7 +392,7 @@ namespace MMNextPOS.WinForms
             {
                 MessageBox.Show(
                     message,
-                    "MMNext POS — Startup Error",
+                    FormLocalizer.Translate("MMNext POS — Startup Error"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -435,7 +439,7 @@ namespace MMNextPOS.WinForms
                 {
                     MessageBox.Show(
                         status.Message,
-                        "MMNext POS — License Required",
+                        FormLocalizer.Translate("MMNext POS — License Required"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     return false;
@@ -443,8 +447,8 @@ namespace MMNextPOS.WinForms
             }
 
             MessageBox.Show(
-                "License activation did not succeed after multiple attempts. The application will now exit.",
-                "MMNext POS — License Required",
+                FormLocalizer.TranslateMessage("License activation did not succeed after multiple attempts. The application will now exit."),
+                FormLocalizer.Translate("MMNext POS — License Required"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
             return false;
@@ -478,9 +482,8 @@ namespace MMNextPOS.WinForms
             if (result != DialogResult.OK)
             {
                 MessageBox.Show(
-                    "An admin account is required before you can log in. " +
-                    "The application will now exit; run it again to finish setup.",
-                    "MMNext POS — Setup Required",
+                    FormLocalizer.TranslateMessage("An admin account is required before you can log in. The application will now exit; run it again to finish setup."),
+                    FormLocalizer.Translate("MMNext POS — Setup Required"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 return false;

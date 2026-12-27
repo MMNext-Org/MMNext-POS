@@ -10,6 +10,7 @@ using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms;
 using MySqlConnector;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -535,7 +536,7 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
-            _statusLabel.Text = message;
+            _statusLabel.Text = FormLocalizer.TranslateMessage(message);
             _statusLabel.Appearance.ForeColor = isError ? BrandTheme.Danger : BrandTheme.Primary;
         }
     }

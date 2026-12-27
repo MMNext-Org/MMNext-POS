@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -229,7 +230,7 @@ namespace MMNextPOS.WinForms
             else
             {
                 _historyGrid.DataSource = null;
-                _historyTotalLabel.Text = "No sales history.";
+                _historyTotalLabel.Text = FormLocalizer.TranslateMessage("No sales history.");
             }
         }
 
@@ -287,7 +288,7 @@ namespace MMNextPOS.WinForms
             {
                 _historyGrid?.BeginInvoke(new Action(() =>
                 {
-                    _historyTotalLabel.Text = $"Error loading history: {ex.Message}";
+                    _historyTotalLabel.Text = FormLocalizer.TranslateMessage($"Error loading history: {ex.Message}");
                 }));
             }
         }

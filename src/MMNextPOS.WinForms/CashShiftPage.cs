@@ -730,7 +730,7 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                _statusLabel.Text = $"Failed to load shift: {ex.Message}";
+                _statusLabel.Text = FormLocalizer.TranslateMessage($"Failed to load shift: {ex.Message}");
             }
             finally
             {

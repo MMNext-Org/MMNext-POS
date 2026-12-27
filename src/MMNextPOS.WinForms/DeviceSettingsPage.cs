@@ -509,7 +509,7 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                _routedPrinterLabel.Text = $"Routing check failed: {ex.Message}";
+                _routedPrinterLabel.Text = FormLocalizer.TranslateMessage($"Routing check failed: {ex.Message}");
                 _routedPrinterLabel.ForeColor = BrandTheme.Danger;
                 _routedPrinterLabel.BackColor =
                     BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.85);
