@@ -1,12 +1,19 @@
 using System;
 using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
 {
     public partial class PurchaseReturnEditForm : EditFormBase
     {
+        private readonly IPurchaseService? _purchaseService;
+        private readonly ISupplierService? _supplierService;
+
         private PurchaseReturn _purchaseReturn = null!;
         private bool _isNew = true;
 
@@ -18,15 +25,54 @@ namespace MMNextPOS.WinForms
         private NativeMemoEdit _reasonEdit = null!;
         private NativeComboBoxEdit _statusCombo = null!;
 
-        public PurchaseReturnEditForm() : this(new PurchaseReturn()) { }
+        // Single public constructor (multiple service constructors are
+        // ambiguous for DI ValidateOnBuild). Resolved from DI by
+        // PurchaseReturnsListPage; services populate the
+        // Original Purchase / Supplier lookups (previously left empty, so
+        // neither required field could ever be selected).
+        public PurchaseReturnEditForm(IPurchaseService purchaseService, ISupplierService supplierService)
+            : this(new PurchaseReturn(), purchaseService, supplierService) { }
 
-        public PurchaseReturnEditForm(PurchaseReturn purchaseReturn)
+        private PurchaseReturnEditForm(
+            PurchaseReturn purchaseReturn,
+            IPurchaseService? purchaseService,
+            ISupplierService? supplierService)
         {
             _purchaseReturn = purchaseReturn ?? new PurchaseReturn();
+            _purchaseService = purchaseService;
+            _supplierService = supplierService;
             _isNew = _purchaseReturn.Id == 0;
 
             InitializeComponent();
             LoadEntityData(_purchaseReturn);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _ = RunAsync(PopulateLookupsAsync);
+        }
+
+        private async Task PopulateLookupsAsync(CancellationToken cancellationToken)
+        {
+            if (_purchaseService != null)
+            {
+                var selected = _purchaseLookup.EditValue;
+                var purchases = await _purchaseService.GetAllAsync(cancellationToken);
+                _purchaseLookup.Properties.DataSource = purchases
+                    .OrderByDescending(p => p.PurchaseDate).ToList();
+                if (selected != null) _purchaseLookup.EditValue = selected;
+            }
+
+            if (_supplierService != null)
+            {
+                var selected = _supplierLookup.EditValue;
+                var suppliers = await _supplierService.GetAllAsync(cancellationToken);
+                _supplierLookup.Properties.DataSource = suppliers.OrderBy(s => s.Name).ToList();
+                if (selected != null) _supplierLookup.EditValue = selected;
+            }
+
+            ValidateForm();
         }
 
         private void InitializeComponent()
@@ -79,7 +125,7 @@ namespace MMNextPOS.WinForms
 
             // Supplier
             mainLayout.Controls.Add(CreateLabel("Supplier *:"), 0, 2);
-            var _supplierLookup = new NativeLookUpEdit
+            _supplierLookup = new NativeLookUpEdit
             {
                 Dock = DockStyle.Fill,
                 Properties =
@@ -93,11 +139,12 @@ namespace MMNextPOS.WinForms
                     SearchMode = NativeSearchMode.AutoFilter
                 }
             };
+            _supplierLookup.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_supplierLookup, 1, 2);
 
             // Return Date
             mainLayout.Controls.Add(CreateLabel("Return Date *:"), 0, 3);
-            var _returnDateEdit = new NativeDateEdit
+            _returnDateEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
                 EditValue = DateTime.Today,
@@ -107,6 +154,7 @@ namespace MMNextPOS.WinForms
                     CalendarView = NativeCalendarView.Classic
                 }
             };
+            _returnDateEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_returnDateEdit, 1, 3);
 
             // Total Amount
@@ -136,32 +184,12 @@ namespace MMNextPOS.WinForms
                 }
             };
             _statusCombo.SelectedIndex = 0;
-            mainLayout.Controls.Add(_statusCombo, 1, 7);
+            mainLayout.Controls.Add(_statusCombo, 1, 6);
 
             // Notes
-            mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 8);
+            mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 7);
             var notesEdit = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
-            mainLayout.Controls.Add(notesEdit, 1, 8);
-
-            // Notes
-            mainLayout.Controls.Add(CreateLabel("Notes:"), 0, 9);
-            var notesEdit2 = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { AutoHeight = false, MaxLength = 500 } };
-            mainLayout.Controls.Add(notesEdit2, 1, 9);
-
-            // Status
-            mainLayout.Controls.Add(CreateLabel("Status:"), 0, 10);
-            var _statusCombo2 = new NativeComboBoxEdit
-            {
-                Dock = DockStyle.Fill,
-                Properties =
-                {
-                    AutoHeight = false,
-                    TextEditStyle = NativeTextEditStyle.DisableTextEditor,
-                    Items = { "Active", "Cancelled" }
-                }
-            };
-            _statusCombo2.SelectedIndex = 0;
-            mainLayout.Controls.Add(_statusCombo2, 1, 10);
+            mainLayout.Controls.Add(notesEdit, 1, 7);
 
             ContentPanel.Controls.Add(mainLayout);
 
@@ -177,13 +205,13 @@ namespace MMNextPOS.WinForms
             if (string.IsNullOrWhiteSpace(_returnNoEdit.Text))
                 isValid = false;
 
-            if (_purchaseLookup.EditValue == null)
+            if (_purchaseLookup?.EditValue == null)
                 isValid = false;
 
-            if (_supplierLookup.EditValue == null)
+            if (_supplierLookup?.EditValue == null)
                 isValid = false;
 
-            if (_returnDateEdit.EditValue == null)
+            if (_returnDateEdit?.EditValue == null)
                 isValid = false;
 
             _okButton.Enabled = isValid;
@@ -193,12 +221,15 @@ namespace MMNextPOS.WinForms
         public override void LoadEntityData(object entity)
         {
             var pr = (PurchaseReturn)entity;
+            _purchaseReturn = pr;
             _returnNoEdit.Text = pr.ReturnNo;
 
-            if (_purchaseLookup.Properties.DataSource != null)
+            // Set unconditionally: the lookup keeps the value pending until
+            // PopulateLookupsAsync assigns its data source on show.
+            if (pr.PurchaseId > 0)
                 _purchaseLookup.EditValue = pr.PurchaseId;
 
-            if (_supplierLookup.Properties.DataSource != null)
+            if (pr.SupplierId > 0)
                 _supplierLookup.EditValue = pr.SupplierId;
 
             _returnDateEdit.EditValue = pr.ReturnDate;

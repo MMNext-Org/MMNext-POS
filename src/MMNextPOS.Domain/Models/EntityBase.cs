@@ -6,10 +6,13 @@ namespace MMNextPOS.Domain.Models
     /// <summary>
     /// Base class for all domain entities. Provides identity and audit fields.
     /// </summary>
-    public abstract class EntityBase
+    public abstract class EntityBase : ITenantEntity
     {
         [Key]
         public int Id { get; set; }
+
+        /// <summary>Owning tenant (Company.Id). Existing installs use the default tenant.</summary>
+        public int TenantId { get; set; } = TenantConstants.DefaultTenantId;
 
         /// <summary>UTC timestamp of creation.</summary>
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

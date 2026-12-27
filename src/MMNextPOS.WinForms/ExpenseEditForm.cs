@@ -1,12 +1,20 @@
 using System;
 using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 
 namespace MMNextPOS.WinForms
 {
     public partial class ExpenseEditForm : EditFormBase
     {
+        private readonly IExpenseTypeService? _expenseTypeService;
+        private readonly ILocationService? _locationService;
+        private readonly IUserService? _userService;
+
         private Expense _expense = null!;
         private bool _isNew = true;
 
@@ -19,15 +27,66 @@ namespace MMNextPOS.WinForms
         private NativeMemoEdit _notesEdit = null!;
         private NativeComboBoxEdit _statusCombo = null!;
 
-        public ExpenseEditForm() : this(new Expense()) { }
+        // Single public constructor (multiple service constructors are
+        // ambiguous for DI ValidateOnBuild). Resolved from DI by
+        // ExpensesListPage; services populate the
+        // Expense Type / Location / Paid By lookups (previously left empty,
+        // so the required Expense Type could never be selected).
+        public ExpenseEditForm(
+            IExpenseTypeService expenseTypeService,
+            ILocationService locationService,
+            IUserService userService)
+            : this(new Expense(), expenseTypeService, locationService, userService) { }
 
-        public ExpenseEditForm(Expense expense)
+        private ExpenseEditForm(
+            Expense expense,
+            IExpenseTypeService? expenseTypeService,
+            ILocationService? locationService,
+            IUserService? userService)
         {
             _expense = expense ?? new Expense();
+            _expenseTypeService = expenseTypeService;
+            _locationService = locationService;
+            _userService = userService;
             _isNew = _expense.Id == 0;
 
             InitializeComponent();
             LoadEntityData(_expense);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _ = RunAsync(PopulateLookupsAsync);
+        }
+
+        private async Task PopulateLookupsAsync(CancellationToken cancellationToken)
+        {
+            if (_expenseTypeService != null)
+            {
+                var selected = _expenseTypeLookup.EditValue;
+                var types = await _expenseTypeService.GetAllAsync(cancellationToken);
+                _expenseTypeLookup.Properties.DataSource = types.OrderBy(t => t.Name).ToList();
+                if (selected != null) _expenseTypeLookup.EditValue = selected;
+            }
+
+            if (_locationService != null)
+            {
+                var selected = _locationLookup.EditValue;
+                var locations = await _locationService.GetAllAsync(cancellationToken);
+                _locationLookup.Properties.DataSource = locations.OrderBy(l => l.Name).ToList();
+                if (selected != null) _locationLookup.EditValue = selected;
+            }
+
+            if (_userService != null)
+            {
+                var selected = _paidByLookup.EditValue;
+                var users = await _userService.GetAllAsync(cancellationToken);
+                _paidByLookup.Properties.DataSource = users.OrderBy(u => u.Username).ToList();
+                if (selected != null) _paidByLookup.EditValue = selected;
+            }
+
+            ValidateForm();
         }
 
         private void InitializeComponent()
@@ -75,6 +134,7 @@ namespace MMNextPOS.WinForms
                     SearchMode = NativeSearchMode.AutoFilter
                 }
             };
+            _expenseTypeLookup.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_expenseTypeLookup, 1, 1);
 
             // Date
@@ -89,6 +149,7 @@ namespace MMNextPOS.WinForms
                     CalendarView = NativeCalendarView.Classic
                 }
             };
+            _expenseDateEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_expenseDateEdit, 1, 2);
 
             // Amount
@@ -98,6 +159,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Properties = { AutoHeight = false, MinValue = 0, MaxValue = 999999999, IsFloatValue = true, Increment = 0.01m }
             };
+            _amountEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_amountEdit, 1, 3);
 
             // Location
@@ -186,13 +248,13 @@ namespace MMNextPOS.WinForms
             if (string.IsNullOrWhiteSpace(_expenseNoEdit.Text))
                 isValid = false;
 
-            if (_expenseTypeLookup.EditValue == null)
+            if (_expenseTypeLookup?.EditValue == null)
                 isValid = false;
 
-            if (_expenseDateEdit.EditValue == null)
+            if (_expenseDateEdit?.EditValue == null)
                 isValid = false;
 
-            if (_amountEdit.Value <= 0m)
+            if (_amountEdit == null || _amountEdit.Value <= 0m)
                 isValid = false;
 
             _okButton.Enabled = isValid;
@@ -202,6 +264,7 @@ namespace MMNextPOS.WinForms
         public override void LoadEntityData(object entity)
         {
             var expense = (Expense)entity;
+            _expense = expense;
             _expenseNoEdit.Text = expense.ExpenseNo;
 
             if (expense.ExpenseTypeId > 0)
@@ -211,6 +274,9 @@ namespace MMNextPOS.WinForms
             _amountEdit.Value = expense.Amount;
             if (expense.LocationId.HasValue)
                 _locationLookup.EditValue = expense.LocationId.Value;
+
+            if (expense.CreatedByUserId.HasValue)
+                _paidByLookup.EditValue = expense.CreatedByUserId.Value;
 
             _statusCombo.Text = expense.Status;
 
@@ -226,7 +292,8 @@ namespace MMNextPOS.WinForms
             expense.ExpenseTypeId = _expenseTypeLookup.EditValue == null ? 0 : Convert.ToInt32(_expenseTypeLookup.EditValue);
             expense.ExpenseDate = _expenseDateEdit.DateTime;
             expense.Amount = _amountEdit.Value;
-            expense.LocationId = _locationLookup.EditValue == null ? (int?)null : (int?)_locationLookup.EditValue;
+            expense.LocationId = _locationLookup.EditValue == null ? (int?)null : Convert.ToInt32(_locationLookup.EditValue);
+            expense.CreatedByUserId = _paidByLookup.EditValue == null ? (int?)null : Convert.ToInt32(_paidByLookup.EditValue);
             expense.Status = _statusCombo.Text;
             expense.Notes = string.IsNullOrWhiteSpace(_notesEdit.Text) ? null : _notesEdit.Text.Trim();
         }

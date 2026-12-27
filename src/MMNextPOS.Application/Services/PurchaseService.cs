@@ -23,6 +23,7 @@ namespace MMNextPOS.Application.Services
         private readonly IInvoiceNumberGenerator _invoiceNumberGenerator;
         private readonly IOutstandingService _outstandingService;
         private readonly IPaymentService _paymentService;
+        private readonly IProductLocationStockRepository? _locationStockRepo;
 
         public PurchaseService(
             IPurchaseRepository repo,
@@ -35,7 +36,8 @@ namespace MMNextPOS.Application.Services
             IStockMovementService stockMovementService,
             IInvoiceNumberGenerator invoiceNumberGenerator,
             IOutstandingService outstandingService,
-            IPaymentService paymentService)
+            IPaymentService paymentService,
+            IProductLocationStockRepository? locationStockRepo = null)
         {
             _repo = repo ?? throw new ArgumentNullException(nameof(repo));
             _detailRepo = detailRepo ?? throw new ArgumentNullException(nameof(detailRepo));
@@ -48,6 +50,7 @@ namespace MMNextPOS.Application.Services
             _invoiceNumberGenerator = invoiceNumberGenerator ?? throw new ArgumentNullException(nameof(invoiceNumberGenerator));
             _outstandingService = outstandingService ?? throw new ArgumentNullException(nameof(outstandingService));
             _paymentService = paymentService ?? throw new ArgumentNullException(nameof(paymentService));
+            _locationStockRepo = locationStockRepo;
         }
 
         public Task<Purchase?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -187,6 +190,9 @@ namespace MMNextPOS.Application.Services
                 //    "insufficient stock" failure mode for purchases.
                 foreach (var d in rounded)
                 {
+                    await LocationStockHelper.AdjustInboundAsync(
+                        _locationStockRepo, d.ProductId, purchase.LocationId, d.Quantity, cancellationToken)
+                        .ConfigureAwait(false);
                     var ok = await _productRepo.TryIncrementStockAsync(d.ProductId, d.Quantity, 1, "Purchase", cancellationToken).ConfigureAwait(false);
                     if (!ok)
                     {

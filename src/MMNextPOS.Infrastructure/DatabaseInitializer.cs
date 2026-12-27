@@ -32,6 +32,19 @@ namespace MMNextPOS.Infrastructure
             Console.WriteLine("[DatabaseInitializer] Starting database initialization...");
             _logger.LogInformation("Starting database initialization...");
 
+            // Retry transient connection failures (MySQL still starting,
+            // pooled-connection SSL reset race) up to 3 attempts before
+            // giving up and showing the startup error dialog.
+            await TransientConnectionRetry.ExecuteAsync(
+                InitializeOnceAsync,
+                onRetry: (attempt, ex) => _logger.LogWarning(ex,
+                    "Database initialization attempt {Attempt} failed with a transient error; retrying",
+                    attempt),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task InitializeOnceAsync(CancellationToken cancellationToken)
+        {
             try
             {
                 // Validate current schema state before migrations

@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using MMNextPOS.Application.Services;
 using MMNextPOS.WinForms;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -26,6 +27,7 @@ namespace MMNextPOS.WinForms
         private NativeButton _changeButton = null!;
         private NativeButton _cancelButton = null!;
         private NativeLabel _statusLabel = null!;
+        private bool _busy;
 
         public ChangePasswordForm(
             IUserService userService,
@@ -56,7 +58,8 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
-                Padding = new Padding(40, 30, 40, 30)
+                BackColor = BrandTheme.Cream,
+                Padding = new Padding(36, 28, 36, 24)
             };
             this.Controls.Add(_mainPanel);
 
@@ -71,13 +74,13 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // 0 title
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // 1 subtitle
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));   // 2 spacer
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 3 current password label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));   // 3 current password label
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 4 current password edit
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 5 spacer
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 6 new password label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));   // 6 new password label
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 7 new password edit
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 8 spacer
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 9 confirm password label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));   // 9 confirm password label
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 10 confirm password edit
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));   // 11 spacer
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));   // 12 change button
@@ -92,7 +95,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center } },
-                Font = new System.Drawing.Font("Segoe UI", 20F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.TitleFont
             };
             layout.Controls.Add(_titleLabel, 0, 0);
 
@@ -102,8 +105,8 @@ namespace MMNextPOS.WinForms
                 Text = "Enter your current and new password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Gray },
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.MutedText },
+                Font = BrandTheme.SmallFont
             };
             layout.Controls.Add(_subtitleLabel, 0, 1);
 
@@ -121,7 +124,7 @@ namespace MMNextPOS.WinForms
                 Text = "Current Password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallStrongFont
             };
             layout.Controls.Add(currentPasswordLabel, 0, 3);
 
@@ -130,10 +133,11 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.BodyFont,
                 Properties =
                 {
                     AutoHeight = false,
+                    MaxLength = 100,
                     PasswordChar = '●',
                     Padding = new Padding(10, 0, 10, 0),
                     NullValuePrompt = "Enter current password",
@@ -158,7 +162,7 @@ namespace MMNextPOS.WinForms
                 Text = "New Password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallStrongFont
             };
             layout.Controls.Add(newPasswordLabel, 0, 6);
 
@@ -167,10 +171,11 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.BodyFont,
                 Properties =
                 {
                     AutoHeight = false,
+                    MaxLength = 100,
                     PasswordChar = '●',
                     Padding = new Padding(10, 0, 10, 0),
                     NullValuePrompt = "Enter new password (min 6 characters)",
@@ -195,7 +200,7 @@ namespace MMNextPOS.WinForms
                 Text = "Confirm New Password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallStrongFont
             };
             layout.Controls.Add(confirmPasswordLabel, 0, 9);
 
@@ -204,10 +209,11 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.BodyFont,
                 Properties =
                 {
                     AutoHeight = false,
+                    MaxLength = 100,
                     PasswordChar = '●',
                     Padding = new Padding(10, 0, 10, 0),
                     NullValuePrompt = "Confirm new password",
@@ -231,14 +237,15 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Change Password",
                 Dock = DockStyle.Fill,
-                Height = 44,
-                Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont,
                 Appearance =
                 {
-                    BackColor = System.Drawing.Color.FromArgb(0, 122, 204),
-                    ForeColor = System.Drawing.Color.White
+                    BackColor = BrandTheme.Primary,
+                    ForeColor = BrandTheme.OnPrimary
                 }
             };
+            BrandTheme.StylePrimaryButton(_changeButton);
             _changeButton.Click += OnChangeClick;
             layout.Controls.Add(_changeButton, 0, 12);
 
@@ -247,15 +254,16 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Cancel",
                 Dock = DockStyle.Fill,
-                Height = 40,
-                Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont,
                 Appearance =
                 {
                     BackColor = System.Drawing.Color.Transparent,
-                    ForeColor = System.Drawing.Color.FromArgb(100, 100, 100)
+                    ForeColor = BrandTheme.MutedText
                 },
                 ButtonStyle = NativeBorderStyle.Simple
             };
+            BrandTheme.StyleGhostButton(_cancelButton);
             _cancelButton.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             layout.Controls.Add(_cancelButton, 0, 13);
 
@@ -273,8 +281,8 @@ namespace MMNextPOS.WinForms
                 Text = "",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = System.Drawing.Color.Red },
-                Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.DangerText },
+                Font = BrandTheme.SmallFont
             };
             layout.Controls.Add(_statusLabel, 0, 15);
 
@@ -291,7 +299,7 @@ namespace MMNextPOS.WinForms
                 e.SuppressKeyPress = true;
                 OnChangeClick(_changeButton, EventArgs.Empty);
             }
-            else if (e.KeyCode == Keys.Escape)
+            else if (e.KeyCode == Keys.Escape && !_busy)
             {
                 this.DialogResult = DialogResult.Cancel;
             }
@@ -299,18 +307,20 @@ namespace MMNextPOS.WinForms
 
         private async void OnChangeClick(object? sender, EventArgs e)
         {
+            if (_busy)
+                return;
             var currentPassword = _currentPasswordEdit.Text;
             var newPassword = _newPasswordEdit.Text;
             var confirmPassword = _confirmPasswordEdit.Text;
 
-            if (string.IsNullOrWhiteSpace(currentPassword))
+            if (currentPassword.Length == 0)
             {
                 ShowStatus("Please enter your current password", true);
                 _currentPasswordEdit.Focus();
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(newPassword))
+            if (newPassword.Length == 0)
             {
                 ShowStatus("Please enter a new password", true);
                 _newPasswordEdit.Focus();
@@ -338,6 +348,7 @@ namespace MMNextPOS.WinForms
                 return;
             }
 
+            _busy = true;
             _changeButton.Enabled = false;
             _cancelButton.Enabled = false;
             _currentPasswordEdit.Enabled = false;
@@ -347,60 +358,78 @@ namespace MMNextPOS.WinForms
 
             try
             {
-                await RunAsync(async ct =>
-                {
-                    if (!_userSession.IsAuthenticated)
-                        throw new InvalidOperationException("No authenticated user");
+                // Direct await, not RunAsync: RunAsync swallows the
+                // exception into its own error dialog, so a wrong
+                // current password still fell through to the success
+                // message and DialogResult.OK below.
+                if (!_userSession.IsAuthenticated || _userSession.CurrentUser == null)
+                    throw new InvalidOperationException("No authenticated user");
 
-                    var success = await _userService.ChangePasswordAsync(
-                        _userSession.CurrentUser!.Id,
-                        currentPassword,
-                        newPassword,
-                        ct);
+                var success = await _userService.ChangePasswordAsync(
+                    _userSession.CurrentUser.Id,
+                    currentPassword,
+                    newPassword,
+                    CancellationToken);
 
-                    if (!success)
-                        throw new UnauthorizedAccessException("Current password is incorrect");
-                });
+                if (!success)
+                    throw new UnauthorizedAccessException("Current password is incorrect");
 
-                // Success
+                if (IsDisposed)
+                    return;
                 ShowStatus("Password changed successfully!", false);
-                await Task.Delay(1000);
-                this.DialogResult = DialogResult.OK;
+                await Task.Delay(1000, CancellationToken);
+                if (!IsDisposed)
+                    this.DialogResult = DialogResult.OK;
+            }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
             }
             catch (ArgumentException ex)
             {
-                ShowStatus(ex.Message, true);
+                if (!IsDisposed)
+                    ShowStatus(ex.Message, true);
             }
             catch (UnauthorizedAccessException ex)
             {
-                ShowStatus(ex.Message, true);
-                _currentPasswordEdit.Text = "";
-                _currentPasswordEdit.Focus();
+                if (!IsDisposed)
+                {
+                    ShowStatus(ex.Message, true);
+                    _currentPasswordEdit.Text = "";
+                    _currentPasswordEdit.Focus();
+                }
             }
             catch (Exception ex)
             {
-                ShowStatus($"Failed to change password: {ex.Message}", true);
+                if (!IsDisposed)
+                    ShowStatus($"Failed to change password: {ex.Message}", true);
             }
             finally
             {
-                _changeButton.Enabled = true;
-                _cancelButton.Enabled = true;
-                _currentPasswordEdit.Enabled = true;
-                _newPasswordEdit.Enabled = true;
-                _confirmPasswordEdit.Enabled = true;
+                _busy = false;
+                if (!IsDisposed)
+                {
+                    _changeButton.Enabled = true;
+                    _cancelButton.Enabled = true;
+                    _currentPasswordEdit.Enabled = true;
+                    _newPasswordEdit.Enabled = true;
+                    _confirmPasswordEdit.Enabled = true;
+                }
             }
         }
 
         private void ShowStatus(string message, bool isError)
         {
+            if (IsDisposed)
+                return;
             if (InvokeRequired)
             {
                 Invoke(new Action<string, bool>(ShowStatus), message, isError);
                 return;
             }
 
-            _statusLabel.Text = message;
-            _statusLabel.Appearance.ForeColor = isError ? System.Drawing.Color.Red : System.Drawing.Color.Green;
+            _statusLabel.Text = FormLocalizer.TranslateMessage(message);
+            _statusLabel.Appearance.ForeColor = isError ? BrandTheme.DangerText : BrandTheme.PrimaryText;
         }
     }
 }

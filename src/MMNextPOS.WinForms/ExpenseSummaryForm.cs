@@ -108,14 +108,14 @@ namespace MMNextPOS.WinForms
             headerLayout.Controls.Add(_monthCombo, 3, 0);
 
             // Summary Labels
-            _totalLabel = new NativeLabel { Text = "Total: 0.00", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 0, 0), Appearance = { Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.DarkBlue }, AutoSizeMode = NativeLabelAutoSizeMode.None };
+            _totalLabel = new NativeLabel { Text = "Total: 0.00", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 0, 0), Appearance = { Font = BrandTheme.SubtitleFont, ForeColor = Color.DarkBlue }, AutoSizeMode = NativeLabelAutoSizeMode.None };
             headerLayout.Controls.Add(_totalLabel, 4, 0);
 
             _refreshButton = new NativeButton
             {
                 Text = "Refresh",
                 Dock = DockStyle.Fill,
-                Height = 35,
+                Height = 48,
                 Margin = new Padding(10, 10, 0, 0)
             };
             _refreshButton.Click += async (_, _) => await RefreshSummary();
@@ -144,7 +144,7 @@ namespace MMNextPOS.WinForms
 
             _countLabel = new NativeLabel { Text = "Transactions: 0", Dock = DockStyle.Fill, Padding = new Padding(5, 5, 0, 0), AutoSizeMode = NativeLabelAutoSizeMode.None };
             _avgLabel = new NativeLabel { Text = "Avg/Transaction: 0.00", Dock = DockStyle.Fill, Padding = new Padding(5, 5, 0, 0), AutoSizeMode = NativeLabelAutoSizeMode.None };
-            var exportButton = new NativeButton { Text = "Export to CSV", Dock = DockStyle.Fill, Height = 30 };
+            var exportButton = new NativeButton { Text = "Export to CSV", Dock = DockStyle.Fill, Height = 48 };
             exportButton.Click += OnExportCsv;
 
             gridHeaderLayout.Controls.Add(_countLabel, 0, 0);
@@ -203,7 +203,7 @@ namespace MMNextPOS.WinForms
                 SetWaitCursor(true);
 
                 // Get monthly summary
-                var summary = await _summaryService.GetMonthlySummaryAsync(year, month, CancellationToken).ConfigureAwait(false);
+                var summary = await _summaryService.GetMonthlySummaryAsync(year, month, CancellationToken);
 
                 // Update summary labels
                 _totalLabel.Text = $"Total: {summary.TotalAmount:N2}";
@@ -233,7 +233,7 @@ namespace MMNextPOS.WinForms
         {
             try
             {
-                var yearlyData = await _summaryService.GetYearlySummaryAsync(year, CancellationToken).ConfigureAwait(false);
+                var yearlyData = await _summaryService.GetYearlySummaryAsync(year, CancellationToken);
                 _chart.SetData(yearlyData
                     .Select(m => (m.MonthName, m.TotalAmount, m.TransactionCount))
                     .ToList());
@@ -302,7 +302,7 @@ namespace MMNextPOS.WinForms
         public ExpenseChartPanel()
         {
             DoubleBuffered = true;
-            BackColor = Color.White;
+            BackColor = BrandTheme.Surface;
         }
 
         public void SetData(List<(string Month, decimal Amount, int Count)> data)
@@ -315,9 +315,9 @@ namespace MMNextPOS.WinForms
         {
             base.OnPaint(e);
             var g = e.Graphics;
-            using var titleFont = new Font("Segoe UI", 14, FontStyle.Bold);
-            using var font = new Font("Segoe UI", 8);
-            using var textBrush = new SolidBrush(Color.Black);
+            using var titleFont = BrandTheme.HeadingFont;
+            using var font = BrandTheme.CaptionFont;
+            using var textBrush = new SolidBrush(BrandTheme.Text);
             var title = "Monthly Expense Trend";
             var titleSize = g.MeasureString(title, titleFont);
             g.DrawString(title, titleFont, textBrush, (Width - titleSize.Width) / 2, 4);
@@ -334,7 +334,13 @@ namespace MMNextPOS.WinForms
             decimal maxAmount = Math.Max(1m, _data.Max(d => d.Amount));
             int maxCount = Math.Max(1, _data.Max(d => d.Count));
 
-            using var axisPen = new Pen(Color.Gray);
+            using var axisPen = new Pen(BrandTheme.Border);
+            using var gridPen = new Pen(BrandTheme.Blend(BrandTheme.Border, BrandTheme.Surface, 0.45));
+            for (var step = 1; step <= 4; step++)
+            {
+                var gridY = top + plotH - plotH * step / 4f;
+                g.DrawLine(gridPen, left, gridY, left + plotW, gridY);
+            }
             g.DrawLine(axisPen, left, top, left, top + plotH);
             g.DrawLine(axisPen, left, top + plotH, left + plotW, top + plotH);
             g.DrawString(maxAmount.ToString("N0"), font, textBrush, 2, top);
@@ -344,16 +350,21 @@ namespace MMNextPOS.WinForms
 
             float slot = (float)plotW / _data.Count;
             float barW = Math.Max(4, slot * 0.55f);
-            using var barBrush = new SolidBrush(Color.FromArgb(0, 122, 204));
-            using var linePen = new Pen(Color.FromArgb(255, 107, 53), 2);
-            using var markerBrush = new SolidBrush(Color.FromArgb(255, 107, 53));
+            using var barBrush = new SolidBrush(BrandTheme.Primary);
+            using var linePen = new Pen(BrandTheme.Warning, 2.5f);
+            using var markerBrush = new SolidBrush(BrandTheme.Warning);
             PointF? previous = null;
 
             for (int i = 0; i < _data.Count; i++)
             {
                 float cx = left + slot * i + slot / 2;
-                float barH = (float)(_data[i].Amount / maxAmount) * plotH;
-                g.FillRectangle(barBrush, cx - barW / 2, top + plotH - barH, barW, barH);
+                float barH = Math.Max(3f, (float)(_data[i].Amount / maxAmount) * plotH);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var barPath = BrandTheme.RoundedRect(
+                    new Rectangle((int)(cx - barW / 2), (int)(top + plotH - barH), (int)barW, (int)barH), 4))
+                {
+                    g.FillPath(barBrush, barPath);
+                }
                 var value = _data[i].Amount.ToString("N0");
                 var valueSize = g.MeasureString(value, font);
                 g.DrawString(value, font, textBrush, cx - valueSize.Width / 2, top + plotH - barH - valueSize.Height);

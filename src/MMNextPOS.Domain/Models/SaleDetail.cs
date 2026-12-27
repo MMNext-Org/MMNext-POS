@@ -6,10 +6,12 @@ namespace MMNextPOS.Domain.Models
     /// <summary>
     /// Represents a line item of a sale.
     /// </summary>
-    public class SaleDetail
+    public class SaleDetail : ITenantEntity
     {
         [Key]
         public int Id { get; set; }
+
+        public int TenantId { get; set; } = TenantConstants.DefaultTenantId;
 
         [Required]
         public int SaleId { get; set; }

@@ -56,4 +56,11 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Brand logo (Leo-supplied artwork), embedded so every form can
+         show the real logo without a loose file next to the exe. -->
+    <EmbeddedResource Include="Assets\logo.b64" />
+    <None Include="app.ico" />
+  </ItemGroup>
+
 </Project>

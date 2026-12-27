@@ -8,6 +8,7 @@ using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using System.ComponentModel; // Added for BindingList
 using System.Drawing;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -67,14 +68,14 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_grid, 0, 1);
 
             // Error summary
-            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
+            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.88) } } };
             mainLayout.Controls.Add(_errorMemo, 0, 2);
 
             // Buttons
             var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
-            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
+            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 48 };
             btnImport.Click += BtnImport_Click;
-            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
+            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 48 };
             btnCancel.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             buttonPanel.Controls.Add(btnImport);
             buttonPanel.Controls.Add(btnCancel);
@@ -105,7 +106,7 @@ namespace MMNextPOS.WinForms
             try
             {
                 var lines = File.ReadAllLines(filePath);
-                if (lines.Length < 2) { _errorMemo.Text = "File is empty or has only a header."; return; }
+                if (lines.Length < 2) { _errorMemo.Text = FormLocalizer.TranslateMessage("File is empty or has only a header."); return; }
 
                 // Try to detect if first line is header
                 var firstLine = lines[0].Trim();
@@ -132,11 +133,11 @@ namespace MMNextPOS.WinForms
 
                 _grid.DataSource = _rows;
                 NativeGridHelper.BestFitColumns(_grid);
-                _errorMemo.Text = $"Loaded {_rows.Count} customer(s) from file.";
+                _errorMemo.Text = FormLocalizer.TranslateMessage($"Loaded {_rows.Count} customer(s) from file.");
             }
             catch (Exception ex)
             {
-                _errorMemo.Text = $"Error parsing file: {ex.Message}";
+                _errorMemo.Text = FormLocalizer.TranslateMessage($"Error parsing file: {ex.Message}");
                 _rows.Clear();
                 _grid.DataSource = null;
             }
@@ -256,14 +257,14 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_grid, 0, 1);
 
             // Error summary
-            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = Color.FromArgb(255, 240, 240) } } };
+            _errorMemo = new NativeMemoEdit { Dock = DockStyle.Fill, Properties = { ReadOnly = true, Appearance = { BackColor = BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.88) } } };
             mainLayout.Controls.Add(_errorMemo, 0, 2);
 
             // Buttons
             var buttonPanel = new NativePanel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
-            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 30 };
+            var btnImport = new NativeButton { Text = "Import", Location = new Point(10, 10), Width = 100, Height = 48 };
             btnImport.Click += BtnImport_Click;
-            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 30 };
+            var btnCancel = new NativeButton { Text = "Cancel", Location = new Point(130, 10), Width = 100, Height = 48 };
             btnCancel.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             buttonPanel.Controls.Add(btnImport);
             buttonPanel.Controls.Add(btnCancel);
@@ -294,7 +295,7 @@ namespace MMNextPOS.WinForms
             try
             {
                 var lines = File.ReadAllLines(filePath);
-                if (lines.Length < 2) { _errorMemo.Text = "File is empty or has only a header."; return; }
+                if (lines.Length < 2) { _errorMemo.Text = FormLocalizer.TranslateMessage("File is empty or has only a header."); return; }
 
                 // Detect if first line is header
                 var firstLine = lines[0].Trim();
@@ -322,11 +323,11 @@ namespace MMNextPOS.WinForms
 
                 _grid.DataSource = _rows;
                 NativeGridHelper.BestFitColumns(_grid);
-                _errorMemo.Text = $"Loaded {_rows.Count} supplier(s) from file.";
+                _errorMemo.Text = FormLocalizer.TranslateMessage($"Loaded {_rows.Count} supplier(s) from file.");
             }
             catch (Exception ex)
             {
-                _errorMemo.Text = $"Error parsing file: {ex.Message}";
+                _errorMemo.Text = FormLocalizer.TranslateMessage($"Error parsing file: {ex.Message}");
                 _rows.Clear();
                 _grid.DataSource = null;
             }

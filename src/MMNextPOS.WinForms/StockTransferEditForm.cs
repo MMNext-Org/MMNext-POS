@@ -119,9 +119,9 @@ namespace MMNextPOS.WinForms
             detailPanel.Controls.Add(_detailsGrid, 0, 0);
 
             var buttonPanel = new NativePanel { Dock = DockStyle.Fill };
-            _addDetailButton = new NativeButton { Text = "Add", Dock = DockStyle.Top, Width = 100, Height = 35 };
+            _addDetailButton = new NativeButton { Text = "Add", Dock = DockStyle.Top, Width = 100, Height = 48 };
             _addDetailButton.Click += OnAddDetailAsync;
-            _removeDetailButton = new NativeButton { Text = "Remove", Dock = DockStyle.Top, Width = 100, Height = 35 };
+            _removeDetailButton = new NativeButton { Text = "Remove", Dock = DockStyle.Top, Width = 100, Height = 48 };
             _removeDetailButton.Click += OnRemoveDetail;
             buttonPanel.Controls.Add(_addDetailButton);
             buttonPanel.Controls.Add(_removeDetailButton);

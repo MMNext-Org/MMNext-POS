@@ -43,16 +43,23 @@ namespace MMNextPOS.WinForms.Tests
             thread.Join();
         }
 
-        private static IServiceProvider CreateServiceProvider()
+        private static IServiceProvider CreateServiceProvider(IUserSession? session = null)
         {
             var services = new ServiceCollection();
 
             // Core session / navigation
-            var userSessionMock = new Mock<IUserSession>();
-            userSessionMock.SetupGet(s => s.IsAuthenticated).Returns(true);
-            userSessionMock.SetupGet(s => s.CurrentUser).Returns(new User { Username = "admin", FullName = "Admin User" });
-            userSessionMock.SetupGet(s => s.Roles).Returns(new List<Role> { new Role { Name = "Admin" } });
-            services.AddSingleton(userSessionMock.Object);
+            if (session != null)
+            {
+                services.AddSingleton(session);
+            }
+            else
+            {
+                var userSessionMock = new Mock<IUserSession>();
+                userSessionMock.SetupGet(s => s.IsAuthenticated).Returns(true);
+                userSessionMock.SetupGet(s => s.CurrentUser).Returns(new User { Username = "admin", FullName = "Admin User" });
+                userSessionMock.SetupGet(s => s.Roles).Returns(new List<Role> { new Role { Name = "Admin" } });
+                services.AddSingleton(userSessionMock.Object);
+            }
             services.AddSingleton(Mock.Of<IMainNavigationService>());
 
             // Application services (mocked)
@@ -107,6 +114,7 @@ namespace MMNextPOS.WinForms.Tests
 
             // Report service
             services.AddSingleton(Mock.Of<IReportService>());
+            services.AddSingleton(Mock.Of<IBurmeseAssistantService>());
 
             // Auth / licensing
             services.AddSingleton(Mock.Of<ITurnstileVerificationService>());
@@ -126,6 +134,23 @@ namespace MMNextPOS.WinForms.Tests
             services.AddTransient<MigrationsListPage>();
             services.AddTransient<SuperAdminForm>();
             services.AddTransient<ConnectionTestPage>();
+
+            // POS standards screens resolved by MainForm.InitializeListPages()
+            services.AddSingleton(Mock.Of<ICashShiftRepository>());
+            services.AddSingleton(Mock.Of<ICashMovementRepository>());
+            services.AddSingleton(Mock.Of<ISaleRepository>());
+            services.AddSingleton(Mock.Of<IPaymentRepository>());
+            services.AddSingleton(Mock.Of<IUserRepository>());
+            services.AddSingleton<ICashShiftService>(new CashShiftService());
+            services.AddSingleton(Mock.Of<IStocktakeRepository>());
+            services.AddSingleton(Mock.Of<IStocktakeLineRepository>());
+            services.AddSingleton<IStocktakeService>(new StocktakeService());
+            services.AddSingleton(Mock.Of<IProductRepository>());
+            services.AddSingleton<IPaymentBreakdownService>(new PaymentBreakdownService());
+            services.AddSingleton(Mock.Of<IPosAuthService>());
+            services.AddTransient<CashShiftPage>();
+            services.AddTransient<StocktakePage>();
+            services.AddTransient<PaymentBreakdownPage>();
 
             var fingerprintMock = new Mock<IDeviceFingerprintService>();
             fingerprintMock
@@ -343,6 +368,57 @@ namespace MMNextPOS.WinForms.Tests
                     // With status == "All" (the default), no status filtering is applied → all rows returned.
                     Assert.Equal(3, result.Count());
                     Assert.All(result, s => Assert.Contains(s.Status, new[] { "Completed", "Voided", "Draft" }));
+                }
+                finally
+                {
+                    form.Dispose();
+                }
+            });
+        }
+
+        [Fact]
+        public void SalesListPage_CashierSeesOnlyOwnSales()
+        {
+            RunSta(() =>
+            {
+                var sessionMock = new Mock<IUserSession>();
+                sessionMock.SetupGet(s => s.IsAuthenticated).Returns(true);
+                sessionMock.SetupGet(s => s.CurrentUser)
+                    .Returns(new User { Id = 7, Username = "cashier1", FullName = "Cashier One" });
+                sessionMock.SetupGet(s => s.Roles)
+                    .Returns(new List<Role> { new Role { Code = "Cashier", Name = "Cashier" } });
+                var sp = CreateServiceProvider(sessionMock.Object);
+                var salesService = sp.GetRequiredService<ISalesService>();
+                var saleTempService = sp.GetRequiredService<ISaleTempService>();
+
+                var allSales = new List<Sale>
+                {
+                    new Sale { Id = 1, Status = "Completed", CreatedBy = 7 },
+                    new Sale { Id = 2, Status = "Completed", CreatedBy = 8 },
+                    new Sale { Id = 3, Status = "Completed", CreatedBy = null },
+                };
+                Mock.Get(salesService)
+                    .Setup(s => s.GetAllAsync(
+                        It.IsAny<DateTime?>(),
+                        It.IsAny<DateTime?>(),
+                        It.IsAny<int?>(),
+                        It.IsAny<string?>(),
+                        It.IsAny<int?>(),
+                        It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(allSales);
+
+                var form = new SalesListPage(salesService, saleTempService, sp);
+                try
+                {
+                    var method = form.GetType().GetMethod("GetItemsAsync",
+                        BindingFlags.NonPublic | BindingFlags.Instance,
+                        null, new[] { typeof(CancellationToken) }, null);
+                    Assert.NotNull(method);
+                    var task = (Task<IEnumerable<Sale>>)method!.Invoke(form, new object[] { CancellationToken.None })!;
+                    var result = task.GetAwaiter().GetResult().ToList();
+
+                    Assert.Single(result);
+                    Assert.Equal(1, result[0].Id);
                 }
                 finally
                 {
@@ -701,7 +777,8 @@ namespace MMNextPOS.WinForms.Tests
                     sp.GetRequiredService<IThemeService>(),
                     sp.GetRequiredService<ILanguageService>(),
                     sp.GetRequiredService<ITranslationService>(),
-                    sp.GetRequiredService<IReportService>()
+                    sp.GetRequiredService<IReportService>(),
+                    sp.GetRequiredService<IBurmeseAssistantService>()
                 );
                 Assert.False(form.IsDisposed);
                 form.Dispose();
@@ -846,6 +923,28 @@ namespace MMNextPOS.WinForms.Tests
                 var clientRect = new Rectangle(0, 0, form.Size.Width, form.Size.Height);
                 AssertControlsWithinBounds(form, "NewSaleForm", clientRect);
                 form.Dispose();
+            });
+        }
+
+        [Fact]
+        public void PosStandardsScreens_ConstructionDoesNotThrow()
+        {
+            RunSta(() =>
+            {
+                var sp = CreateServiceProvider();
+                using var split = new SplitTenderDialog(new SplitPaymentService(), 10000m, allowCredit: true);
+                Assert.False(split.IsDisposed);
+                using var pinPad = new PinPadDialog("cashier1");
+                Assert.Equal("cashier1", pinPad.Username);
+                using var approval = new ManagerApprovalDialog(
+                    sp.GetRequiredService<IPosAuthService>(), PosPermissions.SaleVoid, "Void sale #1");
+                Assert.False(approval.IsDisposed);
+                using var shiftPage = sp.GetRequiredService<CashShiftPage>();
+                Assert.False(shiftPage.IsDisposed);
+                using var stocktakePage = sp.GetRequiredService<StocktakePage>();
+                Assert.False(stocktakePage.IsDisposed);
+                using var paymentPage = sp.GetRequiredService<PaymentBreakdownPage>();
+                Assert.False(paymentPage.IsDisposed);
             });
         }
 

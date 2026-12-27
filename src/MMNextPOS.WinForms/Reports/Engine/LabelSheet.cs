@@ -167,7 +167,7 @@ namespace MMNextPOS.WinForms.Reports.Engine
 
             using var titleFont = FontHelper.CreateMyanmarFontBold(14f);
             using var metaFont = FontHelper.CreateMyanmarFont(8f);
-            using var titleBrush = new SolidBrush(Color.FromArgb(0, 122, 204));
+            using var titleBrush = new SolidBrush(Color.FromArgb(27, 122, 67));
 
             graphics.DrawString(_template.Title, titleFont, titleBrush,
                 new RectangleF(x, PageSetup.MarginMm, width * 0.6f, 8f),

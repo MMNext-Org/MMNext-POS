@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MySqlConnector;
+using MMNextPOS.Infrastructure;
 
 namespace MMNextPOS.Application.Services
 {
@@ -84,7 +85,7 @@ namespace MMNextPOS.Application.Services
 
             try
             {
-                await using var connection = new MySqlConnection(connectionString);
+                await using var connection = new MySqlConnection(MySqlConnectionStringNormalizer.Normalize(connectionString));
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
                 var batch = new List<string>();

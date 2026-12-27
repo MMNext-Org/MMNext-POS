@@ -14,5 +14,7 @@ namespace MMNextPOS.Domain.Models
         public DateTime? LastLoginAt { get; set; }
         public int? LocationId { get; set; } // Primary location
         public int? CompanyId { get; set; } // Primary company
+        /// <summary>BCrypt hash of the cashier PIN for fast till login; null = PIN not set.</summary>
+        public string? PinHash { get; set; }
     }
 }

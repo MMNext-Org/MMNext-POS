@@ -14,17 +14,17 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<LicenseInfo?> GetCurrentAsync(CancellationToken cancellationToken = default)
         {
-            const string sql = @"SELECT * FROM LicenseInfos WHERE IsActivated = 1 AND IsDeleted = 0 ORDER BY ActivatedDate DESC LIMIT 1";
+            const string sql = @"SELECT * FROM LicenseInfos WHERE IsActivated = 1 AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY ActivatedDate DESC LIMIT 1";
             var result = await Connection.QueryFirstOrDefaultAsync<LicenseInfo>(
-                new CommandDefinition(sql, null, Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+                new CommandDefinition(sql, new { TenantId = TenantContext.CurrentTenantIdValue }, Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
             return result;
         }
 
         public async Task<LicenseInfo?> GetByLicenseKeyAsync(string licenseKey, CancellationToken cancellationToken = default)
         {
-            const string sql = @"SELECT * FROM LicenseInfos WHERE LicenseKey = @LicenseKey AND IsDeleted = 0";
+            const string sql = @"SELECT * FROM LicenseInfos WHERE LicenseKey = @LicenseKey AND IsDeleted = 0 AND TenantId = @TenantId";
             var result = await Connection.QueryFirstOrDefaultAsync<LicenseInfo>(
-                new CommandDefinition(sql, new { LicenseKey = licenseKey }, Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
+                new CommandDefinition(sql, new { LicenseKey = licenseKey, TenantId = TenantContext.CurrentTenantIdValue }, Transaction, cancellationToken: cancellationToken)).ConfigureAwait(false);
             return result;
         }
     }

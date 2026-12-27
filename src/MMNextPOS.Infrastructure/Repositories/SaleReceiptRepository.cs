@@ -18,14 +18,14 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<SaleReceipt?> GetBySaleIdAsync(int saleId, CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT * FROM SaleReceipts WHERE SaleId = @SaleId AND IsDeleted = 0 ORDER BY CreatedAt DESC LIMIT 1";
-            return await Connection.QuerySingleOrDefaultAsync<SaleReceipt>(sql, new { SaleId = saleId }, Transaction).ConfigureAwait(false);
+            const string sql = "SELECT * FROM SaleReceipts WHERE SaleId = @SaleId AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY CreatedAt DESC LIMIT 1";
+            return await Connection.QuerySingleOrDefaultAsync<SaleReceipt>(sql, new { SaleId = saleId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
         }
 
         public async Task<IReadOnlyList<SaleReceipt>> GetByDateRangeAsync(DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT * FROM SaleReceipts WHERE SaleDate >= @FromDate AND SaleDate <= @ToDate AND IsDeleted = 0 ORDER BY SaleDate DESC";
-            var result = await Connection.QueryAsync<SaleReceipt>(sql, new { FromDate = fromDate, ToDate = toDate }, Transaction).ConfigureAwait(false);
+            const string sql = "SELECT * FROM SaleReceipts WHERE SaleDate >= @FromDate AND SaleDate <= @ToDate AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY SaleDate DESC";
+            var result = await Connection.QueryAsync<SaleReceipt>(sql, new { FromDate = fromDate, ToDate = toDate, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
 
@@ -38,11 +38,12 @@ namespace MMNextPOS.Infrastructure.Repositories
             foreach (var detail in details)
             {
                 detail.SaleReceiptId = result.Id;
-                const string sql = @"INSERT INTO SaleReceiptDetails (SaleReceiptId, ProductSku, ProductName, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal, UnitOfMeasure)
-                                    VALUES (@SaleReceiptId, @ProductSku, @ProductName, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal, @UnitOfMeasure);
+                const string sql = @"INSERT INTO SaleReceiptDetails (TenantId, SaleReceiptId, ProductSku, ProductName, Quantity, UnitPrice, DiscountAmount, TaxAmount, LineTotal, UnitOfMeasure)
+                                    VALUES (@TenantId, @SaleReceiptId, @ProductSku, @ProductName, @Quantity, @UnitPrice, @DiscountAmount, @TaxAmount, @LineTotal, @UnitOfMeasure);
                                     SELECT LAST_INSERT_ID();";
                 var id = await Connection.ExecuteScalarAsync<long>(sql, new
                 {
+                    TenantId = TenantContext.CurrentTenantIdValue,
                     SaleReceiptId = result.Id,
                     detail.ProductSku,
                     detail.ProductName,
@@ -69,8 +70,8 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<SaleReceiptDetail>> GetByReceiptIdAsync(int receiptId, CancellationToken cancellationToken = default)
         {
-            const string sql = "SELECT * FROM SaleReceiptDetails WHERE SaleReceiptId = @ReceiptId";
-            var result = await Connection.QueryAsync<SaleReceiptDetail>(sql, new { ReceiptId = receiptId }, Transaction).ConfigureAwait(false);
+            const string sql = "SELECT * FROM SaleReceiptDetails WHERE SaleReceiptId = @ReceiptId AND TenantId = @TenantId";
+            var result = await Connection.QueryAsync<SaleReceiptDetail>(sql, new { ReceiptId = receiptId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
     }

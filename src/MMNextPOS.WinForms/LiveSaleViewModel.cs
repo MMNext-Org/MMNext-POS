@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
 using MMNextPOS.WinForms.Reports;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -157,7 +158,7 @@ namespace MMNextPOS.WinForms
 
                 // For demo, just show a message box with the receipt text
                 string receiptText = await GenerateReceiptTextAsync(CurrentDraft.Id);
-                System.Windows.Forms.MessageBox.Show(receiptText, "Receipt", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
+                System.Windows.Forms.MessageBox.Show(receiptText, FormLocalizer.Translate("Receipt"), System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -204,9 +205,9 @@ namespace MMNextPOS.WinForms
 
         // UI feedback methods
         private void ShowInfo(string message) =>
-            System.Windows.Forms.MessageBox.Show(message, "Information", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
+            System.Windows.Forms.MessageBox.Show(FormLocalizer.TranslateMessage(message), FormLocalizer.Translate("Information"), System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
 
         private void ShowError(string message) =>
-            System.Windows.Forms.MessageBox.Show(message, "Error", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            System.Windows.Forms.MessageBox.Show(FormLocalizer.TranslateMessage(message), FormLocalizer.Translate("Error"), System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
     }
 }

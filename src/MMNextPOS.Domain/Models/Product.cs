@@ -36,6 +36,21 @@ namespace MMNextPOS.Domain.Models
         public string? Barcode { get; set; }
 
         /// <summary>
+        /// Category this product belongs to (Categories.Id), null when
+        /// uncategorised. Used by sale-plan bundle pairing (same-category
+        /// best seller) and category reporting.
+        /// </summary>
+        public int? CategoryId { get; set; }
+
+        /// <summary>
+        /// Unit cost price (purchase cost), null when unknown. Used by the
+        /// sale-plan margin cap so promo discounts never sell below cost
+        /// plus the minimum margin.
+        /// </summary>
+        [Range(0, double.MaxValue)]
+        public decimal? CostPrice { get; set; }
+
+        /// <summary>
         /// Unit selling price.
         /// </summary>
         [Range(0, double.MaxValue)]

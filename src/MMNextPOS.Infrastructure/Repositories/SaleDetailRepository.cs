@@ -15,8 +15,8 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<SaleDetail>> GetBySaleIdAsync(int saleId, CancellationToken cancellationToken = default)
         {
-            const string sql = @"SELECT * FROM SaleDetails WHERE SaleId = @SaleId AND IsDeleted = 0";
-            var result = await Connection.QueryAsync<SaleDetail>(sql, new { SaleId = saleId }, Transaction).ConfigureAwait(false);
+            const string sql = @"SELECT * FROM SaleDetails WHERE SaleId = @SaleId AND IsDeleted = 0 AND TenantId = @TenantId";
+            var result = await Connection.QueryAsync<SaleDetail>(sql, new { SaleId = saleId, TenantId = TenantContext.CurrentTenantIdValue }, Transaction).ConfigureAwait(false);
             return result.AsList();
         }
     }

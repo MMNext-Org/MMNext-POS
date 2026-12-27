@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -38,6 +39,9 @@ namespace MMNextPOS.WinForms
         private NativeButton _historyButton = null!;
         private NativeButton _restoreButton = null!;
 
+        private bool _busy;
+        private bool _dirty;
+
         public BackupEditForm(BackupSetting setting, IBackupService service)
         {
             _setting = setting ?? new BackupSetting();
@@ -66,11 +70,11 @@ namespace MMNextPOS.WinForms
                 Height = 52,
                 BorderStyle = BorderStyle.None
             };
-            _runButton = new NativeButton { Text = "Run Backup", Width = 110, Height = 32, Location = new Point(10, 10), Enabled = !_isNew };
+            _runButton = new NativeButton { Text = "Run Backup", Width = 110, Height = 48, Location = new Point(10, 10), Enabled = !_isNew };
             _runButton.Click += async (s, e) => await RunBackupAsync();
-            _historyButton = new NativeButton { Text = "History", Width = 100, Height = 32, Location = new Point(130, 10), Enabled = !_isNew };
+            _historyButton = new NativeButton { Text = "History", Width = 100, Height = 48, Location = new Point(130, 10), Enabled = !_isNew };
             _historyButton.Click += async (s, e) => await ShowHistoryAsync();
-            _restoreButton = new NativeButton { Text = "Restore", Width = 100, Height = 32, Location = new Point(240, 10), Enabled = !_isNew };
+            _restoreButton = new NativeButton { Text = "Restore", Width = 100, Height = 48, Location = new Point(240, 10), Enabled = !_isNew };
             _restoreButton.Click += async (s, e) => await RestoreAsync();
             toolbar.Controls.Add(_runButton);
             toolbar.Controls.Add(_historyButton);
@@ -107,22 +111,33 @@ namespace MMNextPOS.WinForms
 
             mainLayout.Controls.Add(CreateLabel("Execution Time (HH:mm):"), 0, row);
             _executionTimeEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 5 } };
+            _executionTimeEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_executionTimeEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Retention Days:"), 0, row);
-            _retentionDaysEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 0, MaxValue = 3650, IsFloatValue = false } };
+            _retentionDaysEdit = new NativeSpinEdit { Dock = DockStyle.Fill, Properties = { MinValue = 1, MaxValue = 3650, IsFloatValue = false } };
             mainLayout.Controls.Add(_retentionDaysEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Backup Path:"), 0, row);
             _backupPathEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 500 } };
+            _backupPathEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_backupPathEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Storage Type:"), 0, row);
-            _storageTypeCombo = CreateCombo(new[] { "Local", "FTP", "SFTP", "S3", "AzureBlob", "GoogleDrive" });
+            // Only Local is implemented by BackupService; offering
+            // FTP/S3/... silently wrote the backup to a local path.
+            _storageTypeCombo = CreateCombo(new[] { "Local" });
             mainLayout.Controls.Add(_storageTypeCombo, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Database:"), 0, row);
-            _includeDatabaseCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
+            // The database dump is always included by BackupService.
+            _includeDatabaseCheck = new NativeCheckEdit
+            {
+                Dock = DockStyle.Fill,
+                Checked = true,
+                Enabled = false,
+                ToolTip = "The database is always included in the backup."
+            };
             mainLayout.Controls.Add(_includeDatabaseCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Files:"), 0, row);
@@ -130,23 +145,50 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_includeFilesCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Logs:"), 0, row);
-            _includeLogsCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
+            _includeLogsCheck = new NativeCheckEdit
+            {
+                Dock = DockStyle.Fill,
+                Enabled = false,
+                ToolTip = "Not supported yet: logs are not included in the backup."
+            };
             mainLayout.Controls.Add(_includeLogsCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Include Images:"), 0, row);
-            _includeImagesCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
+            _includeImagesCheck = new NativeCheckEdit
+            {
+                Dock = DockStyle.Fill,
+                Enabled = false,
+                ToolTip = "Not supported yet: images are not included in the backup."
+            };
             mainLayout.Controls.Add(_includeImagesCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Compress Backup:"), 0, row);
-            _compressBackupCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
+            // Backups are always written as a zip archive.
+            _compressBackupCheck = new NativeCheckEdit
+            {
+                Dock = DockStyle.Fill,
+                Checked = true,
+                Enabled = false,
+                ToolTip = "Backups are always compressed (zip)."
+            };
             mainLayout.Controls.Add(_compressBackupCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Encrypt Backup:"), 0, row);
-            _encryptBackupCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
+            _encryptBackupCheck = new NativeCheckEdit
+            {
+                Dock = DockStyle.Fill,
+                Enabled = false,
+                ToolTip = "Not supported yet: backups are not encrypted. Keep the backup folder secure."
+            };
             mainLayout.Controls.Add(_encryptBackupCheck, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Encryption Password:"), 0, row);
-            _encryptionPasswordEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100, PasswordChar = '*' } };
+            _encryptionPasswordEdit = new NativeTextEdit
+            {
+                Dock = DockStyle.Fill,
+                Enabled = false,
+                Properties = { MaxLength = 100, PasswordChar = '*' }
+            };
             mainLayout.Controls.Add(_encryptionPasswordEdit, 1, row++);
 
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, row);
@@ -154,11 +196,33 @@ namespace MMNextPOS.WinForms
             mainLayout.Controls.Add(_isActiveCheck, 1, row++);
 
             ContentPanel.Controls.Add(mainLayout);
+
+            // Track unsaved edits: Run/Restore act on the last saved
+            // setting, so the user must be warned before they run.
+            foreach (var edit in new NativeTextEdit[]
+                     { _nameEdit, _descriptionEdit, _executionTimeEdit, _backupPathEdit })
+                edit.EditValueChanged += (s, e) => _dirty = true;
+            _frequencyCombo.EditValueChanged += (s, e) => _dirty = true;
+            _retentionDaysEdit.EditValueChanged += (s, e) => _dirty = true;
+            _includeFilesCheck.EditValueChanged += (s, e) => _dirty = true;
+            _isActiveCheck.EditValueChanged += (s, e) => _dirty = true;
         }
 
         protected override bool ValidateForm()
         {
-            bool isValid = !string.IsNullOrWhiteSpace(_nameEdit.Text);
+            // The name becomes part of the backup file name and the
+            // restore search pattern: reject path/wildcard characters.
+            var name = _nameEdit.Text.Trim();
+            bool isValid = name.Length > 0 &&
+                           name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+                           !name.Contains('*') && !name.Contains('?');
+
+            // An empty path silently fell back to the temp folder.
+            if (string.IsNullOrWhiteSpace(_backupPathEdit.Text))
+                isValid = false;
+
+            if (_retentionDaysEdit.Value < 1)
+                isValid = false;
 
             var timeParts = _executionTimeEdit.Text.Trim().Split(':');
             if (timeParts.Length == 2 &&
@@ -166,12 +230,12 @@ namespace MMNextPOS.WinForms
                 int.TryParse(timeParts[1], out var minute) &&
                 hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)
             {
-                _executionTimeEdit.Properties.Appearance.BorderColor = SystemColors.WindowFrame;
+                _executionTimeEdit.Properties.Appearance.BorderColor = BrandTheme.Border;
             }
             else
             {
                 isValid = false;
-                _executionTimeEdit.Properties.Appearance.BorderColor = Color.Red;
+                _executionTimeEdit.Properties.Appearance.BorderColor = BrandTheme.Danger;
             }
 
             _okButton.Enabled = isValid;
@@ -180,29 +244,37 @@ namespace MMNextPOS.WinForms
 
         public override void LoadEntityData(object entity)
         {
-            var setting = (BackupSetting)entity;
-            _nameEdit.Text = setting.Name;
-            _descriptionEdit.Text = setting.Description;
+            if (entity is not BackupSetting setting)
+                throw new ArgumentException("Expected a BackupSetting.", nameof(entity));
+            _nameEdit.Text = setting.Name ?? string.Empty;
+            _descriptionEdit.Text = setting.Description ?? string.Empty;
             SelectByText(_frequencyCombo, setting.Frequency);
-            _executionTimeEdit.Text = $"{setting.ExecutionTime.Hours:00}:{setting.ExecutionTime.Minutes:00}";
+            // Total hours, not the Hours component: a stored value
+            // outside 00:00-23:59 must show up invalid, not wrap.
+            _executionTimeEdit.Text =
+                $"{(int)setting.ExecutionTime.TotalHours:00}:{Math.Abs(setting.ExecutionTime.Minutes):00}";
             _retentionDaysEdit.Value = setting.RetentionDays;
-            _backupPathEdit.Text = setting.BackupPath;
+            _backupPathEdit.Text = setting.BackupPath ?? string.Empty;
             SelectByText(_storageTypeCombo, setting.StorageType);
-            _includeDatabaseCheck.Checked = setting.IncludeDatabase;
+            _includeDatabaseCheck.Checked = true;
             _includeFilesCheck.Checked = setting.IncludeFiles;
-            _includeLogsCheck.Checked = setting.IncludeLogs;
-            _includeImagesCheck.Checked = setting.IncludeImages;
-            _compressBackupCheck.Checked = setting.CompressBackup;
-            _encryptBackupCheck.Checked = setting.EncryptBackup;
-            _encryptionPasswordEdit.Text = setting.EncryptionPassword;
+            _includeLogsCheck.Checked = false;
+            _includeImagesCheck.Checked = false;
+            _compressBackupCheck.Checked = true;
+            // Encryption is not implemented; never present it as on,
+            // and never load a stored password back into the form.
+            _encryptBackupCheck.Checked = false;
+            _encryptionPasswordEdit.Text = string.Empty;
             _isActiveCheck.Checked = setting.IsActive;
 
+            _dirty = false;
             ValidateForm();
         }
 
         public override void SaveEntityData(object entity)
         {
-            var setting = (BackupSetting)entity;
+            if (entity is not BackupSetting setting)
+                throw new ArgumentException("Expected a BackupSetting.", nameof(entity));
             setting.Name = _nameEdit.Text.Trim();
             setting.Description = _descriptionEdit.Text.Trim();
             setting.Frequency = string.IsNullOrWhiteSpace(_frequencyCombo.Text) ? "Daily" : _frequencyCombo.Text;
@@ -212,47 +284,77 @@ namespace MMNextPOS.WinForms
 
             setting.RetentionDays = (int)_retentionDaysEdit.Value;
             setting.BackupPath = _backupPathEdit.Text.Trim();
-            setting.StorageType = string.IsNullOrWhiteSpace(_storageTypeCombo.Text) ? "Local" : _storageTypeCombo.Text;
-            setting.IncludeDatabase = _includeDatabaseCheck.Checked;
+            setting.StorageType = "Local";
+            setting.IncludeDatabase = true;
             setting.IncludeFiles = _includeFilesCheck.Checked;
-            setting.IncludeLogs = _includeLogsCheck.Checked;
-            setting.IncludeImages = _includeImagesCheck.Checked;
-            setting.CompressBackup = _compressBackupCheck.Checked;
-            setting.EncryptBackup = _encryptBackupCheck.Checked;
-            setting.EncryptionPassword = _encryptionPasswordEdit.Text.Trim();
+            setting.IncludeLogs = false;
+            setting.IncludeImages = false;
+            setting.CompressBackup = true;
+            // Not implemented in BackupService: do not persist a
+            // false promise (or a plain-text password) for it.
+            setting.EncryptBackup = false;
+            setting.EncryptionPassword = string.Empty;
             setting.IsActive = _isActiveCheck.Checked;
+        }
+
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            if (IsDisposed) return;
+            _runButton.Enabled = !busy && !_isNew;
+            _historyButton.Enabled = !busy && !_isNew;
+            _restoreButton.Enabled = !busy && !_isNew;
+            _okButton.Enabled = !busy && ValidateForm();
+            SetWaitCursor(busy);
+        }
+
+        private bool ConfirmUnsavedChanges(string action)
+        {
+            return !_dirty || ShowConfirm(
+                $"You have unsaved changes. {action} uses the last saved setting, " +
+                "not the values on this form. Continue?",
+                "Unsaved Changes");
         }
 
         private async Task RunBackupAsync()
         {
-            if (_isNew) return;
-            SetWaitCursor(true);
+            if (_isNew || _busy) return;
+            if (!ConfirmUnsavedChanges("Run Backup")) return;
+            SetBusy(true);
             try
             {
                 var ok = await _service.RunBackupAsync(_setting.Id, CancellationToken);
-                ShowInfo(ok
-                    ? "Backup completed successfully."
-                    : "Backup failed. Check the setting's last status for details.");
+                if (!IsDisposed)
+                    ShowInfo(ok
+                        ? "Backup completed successfully."
+                        : "Backup failed. Check the setting's last status for details.");
+            }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
             }
             catch (Exception ex)
             {
-                ShowError($"Backup failed: {ex.Message}");
+                if (!IsDisposed)
+                    ShowError($"Backup failed: {ex.Message}");
             }
             finally
             {
-                SetWaitCursor(false);
+                SetBusy(false);
             }
         }
 
         private async Task ShowHistoryAsync()
         {
-            if (_isNew) return;
+            if (_isNew || _busy) return;
+            SetBusy(true);
             try
             {
                 var history = await _service.GetBackupHistoryAsync(_setting.Id, 50, CancellationToken);
                 if (history == null || history.Count == 0)
                 {
-                    ShowInfo("No backup history yet.");
+                    if (!IsDisposed)
+                        ShowInfo("No backup history yet.");
                     return;
                 }
 
@@ -265,33 +367,58 @@ namespace MMNextPOS.WinForms
                         sb.AppendLine($"   Error: {result.ErrorMessage}");
                 }
 
-                ShowInfo("Recent backups:\n\n" + sb);
+                if (!IsDisposed)
+                    ShowInfo("Recent backups:\n\n" + sb);
+            }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
             }
             catch (Exception ex)
             {
-                ShowError($"Failed to load history: {ex.Message}");
+                if (!IsDisposed)
+                    ShowError($"Failed to load history: {ex.Message}");
+            }
+            finally
+            {
+                SetBusy(false);
             }
         }
 
         private async Task RestoreAsync()
         {
-            if (_isNew) return;
-            if (!ShowConfirm("Restore from the latest backup for this setting? This will overwrite current data.", "Confirm Restore"))
+            if (_isNew || _busy) return;
+            if (!ConfirmUnsavedChanges("Restore")) return;
+            // BackupService.RestoreAsync restores into a scratch
+            // database and verifies it; it does not overwrite the
+            // live data. Say so instead of promising a full restore.
+            if (!ShowConfirm(
+                    "Verify the latest backup for this setting? It is restored into a " +
+                    "separate scratch database for checking; current data is not overwritten.",
+                    "Confirm Restore"))
                 return;
 
-            SetWaitCursor(true);
+            SetBusy(true);
             try
             {
                 var ok = await _service.RestoreAsync(_setting.Id, restorePoint: null, CancellationToken);
-                ShowInfo(ok ? "Restore completed successfully." : "Restore failed. See the log for details.");
+                if (!IsDisposed)
+                    ShowInfo(ok
+                        ? "Backup verified successfully (scratch restore). Current data was not changed."
+                        : "Restore verification failed. See the log for details.");
+            }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
             }
             catch (Exception ex)
             {
-                ShowError($"Restore failed: {ex.Message}");
+                if (!IsDisposed)
+                    ShowError($"Restore failed: {ex.Message}");
             }
             finally
             {
-                SetWaitCursor(false);
+                SetBusy(false);
             }
         }
 

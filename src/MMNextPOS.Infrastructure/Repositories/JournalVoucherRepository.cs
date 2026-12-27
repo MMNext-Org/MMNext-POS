@@ -24,9 +24,9 @@ namespace MMNextPOS.Infrastructure.Repositories
             if (string.IsNullOrWhiteSpace(voucherNo))
                 return null;
 
-            var sql = $"SELECT * FROM JournalVouchers WHERE VoucherNo = @VoucherNo AND IsDeleted = 0";
+            var sql = $"SELECT * FROM JournalVouchers WHERE VoucherNo = @VoucherNo AND IsDeleted = 0 AND TenantId = @TenantId";
             return await Connection.QuerySingleOrDefaultAsync<JournalVoucher>(
-                new CommandDefinition(sql, new { VoucherNo = voucherNo }, transaction: Transaction,
+                new CommandDefinition(sql, new { VoucherNo = voucherNo, TenantId = TenantContext.CurrentTenantIdValue }, transaction: Transaction,
                     cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
     }
@@ -48,9 +48,9 @@ namespace MMNextPOS.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<JournalVoucherDetail>> GetByVoucherIdAsync(int voucherId, CancellationToken cancellationToken = default)
         {
-            var sql = $"SELECT * FROM JournalVoucherDetails WHERE JournalVoucherId = @VoucherId AND IsDeleted = 0 ORDER BY LineNo";
+            var sql = $"SELECT * FROM JournalVoucherDetails WHERE JournalVoucherId = @VoucherId AND IsDeleted = 0 AND TenantId = @TenantId ORDER BY LineNo";
             return (await Connection.QueryAsync<JournalVoucherDetail>(
-                new CommandDefinition(sql, new { VoucherId = voucherId }, transaction: Transaction,
+                new CommandDefinition(sql, new { VoucherId = voucherId, TenantId = TenantContext.CurrentTenantIdValue }, transaction: Transaction,
                     cancellationToken: cancellationToken))).AsList();
         }
     }

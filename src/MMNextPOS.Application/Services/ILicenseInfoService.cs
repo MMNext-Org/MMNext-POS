@@ -22,6 +22,34 @@ namespace MMNextPOS.Application.Services
         int MaxDevices,
         int SubscriptionDays);
 
+    /// <summary>
+    /// First-run business registration captured by
+    /// <see cref="LicenseRegistrationForm"/>: the owner only enters their
+    /// business/owner details — no license key. The service generates the
+    /// internal license key, applies the free-trial defaults below and
+    /// binds this device (motherboard/disk serial hashes recorded
+    /// automatically) in the same transaction.
+    /// </summary>
+    public sealed record BusinessRegistrationRequest(
+        string BusinessName,
+        string OwnerName,
+        string Phone,
+        string Email,
+        string? Address);
+
+    /// <summary>
+    /// Free-trial defaults applied to keyless registration: a new
+    /// registration runs for <see cref="SubscriptionDays"/> days, after
+    /// which a paid activation is required. Licenses registered before
+    /// this change keep the expiry already stored on their row.
+    /// </summary>
+    public static class RegistrationDefaults
+    {
+        public const int MaxUsers = 5;
+        public const int MaxDevices = 2;
+        public const int SubscriptionDays = 7;
+    }
+
     public interface ILicenseInfoService
     {
         Task<LicenseInfo?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
@@ -40,5 +68,13 @@ namespace MMNextPOS.Application.Services
         /// device limit would be exceeded.
         /// </summary>
         Task<LicenseInfo> ActivateAsync(LicenseActivationRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Keyless first-run registration: validates the business details,
+        /// generates an internal license key with free-trial defaults,
+        /// then activates and binds this device exactly like
+        /// <see cref="ActivateAsync"/>.
+        /// </summary>
+        Task<LicenseInfo> RegisterAsync(BusinessRegistrationRequest request, CancellationToken cancellationToken = default);
     }
 }

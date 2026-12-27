@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -200,10 +201,10 @@ namespace MMNextPOS.WinForms
         }
 
         private void ShowInfo(string message) => // Simplified; in real app use proper UI feedback
-            System.Windows.Forms.MessageBox.Show(message, "Info", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
+            System.Windows.Forms.MessageBox.Show(FormLocalizer.TranslateMessage(message), FormLocalizer.Translate("Info"), System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
 
         private void ShowError(string message) => // Simplified; in real app use proper UI feedback
-            System.Windows.Forms.MessageBox.Show(message, "Error", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            System.Windows.Forms.MessageBox.Show(FormLocalizer.TranslateMessage(message), FormLocalizer.Translate("Error"), System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
 
         #endregion
 

@@ -15,6 +15,7 @@ namespace MMNextPOS.Application.Services
         Suspended,
         Cancelled,
         Expired,
+        ClockTampered,
         DeviceNotBound,
         DeviceLimitReached,
         Unknown

@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using MMNextPOS.Domain.Models;
 
@@ -7,8 +8,15 @@ namespace MMNextPOS.WinForms
 {
     public partial class RoleEditForm : EditFormBase
     {
+        // Built-in role codes the shell navigation and POS permission
+        // gates compare against: renaming or deactivating one would
+        // silently lock every user holding it out of their menus.
+        private static readonly string[] SystemRoleCodes =
+            { "Admin", "Manager", "Cashier", "Warehouse" };
+
         private Role _role = null!;
         private bool _isNew = true;
+        private string _originalCode = string.Empty;
 
         private NativeTextEdit _codeEdit = null!;
         private NativeTextEdit _nameEdit = null!;
@@ -69,16 +77,28 @@ namespace MMNextPOS.WinForms
             // Is Active
             mainLayout.Controls.Add(CreateLabel("Active:"), 0, 3);
             _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Properties = { ValueChecked = "true", ValueUnchecked = "false" } };
+            _isActiveCheck.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_isActiveCheck, 1, 3);
 
             ContentPanel.Controls.Add(mainLayout);
         }
 
+        private bool IsSystemRole =>
+            SystemRoleCodes.Contains(_originalCode, StringComparer.OrdinalIgnoreCase);
+
         protected override bool ValidateForm()
         {
             bool isValid = true;
 
-            if (string.IsNullOrWhiteSpace(_codeEdit.Text))
+            // Code is compared as a key by the role gates: no whitespace.
+            if (string.IsNullOrWhiteSpace(_codeEdit.Text) ||
+                _codeEdit.Text.Trim().Any(char.IsWhiteSpace))
+                isValid = false;
+
+            // A built-in role keeps its code and stays active.
+            if (IsSystemRole &&
+                (!string.Equals(_codeEdit.Text.Trim(), _originalCode, StringComparison.OrdinalIgnoreCase) ||
+                 !_isActiveCheck.Checked))
                 isValid = false;
 
             if (string.IsNullOrWhiteSpace(_nameEdit.Text))
@@ -90,22 +110,35 @@ namespace MMNextPOS.WinForms
 
         public override void LoadEntityData(object entity)
         {
-            var role = (Role)entity;
-            _codeEdit.Text = role.Code;
-            _nameEdit.Text = role.Name;
+            if (entity is not Role role)
+                throw new ArgumentException("Expected a Role.", nameof(entity));
+            // Resolved from DI in new-role state, then loaded with the
+            // row to edit: adopt it so title/state match the edit.
+            _role = role;
+            _isNew = role.Id == 0;
+            _originalCode = role.Code ?? string.Empty;
+            Text = _isNew ? "New Role" : "Edit Role";
+            _codeEdit.Text = role.Code ?? string.Empty;
+            _nameEdit.Text = role.Name ?? string.Empty;
             _descriptionEdit.Text = role.Description ?? string.Empty;
             _isActiveCheck.Checked = role.IsActive;
+
+            // Lock the fields that would break the role gates.
+            _codeEdit.Enabled = !IsSystemRole;
+            _isActiveCheck.Enabled = !IsSystemRole;
+            _isActiveCheck.Checked = IsSystemRole || role.IsActive;
 
             ValidateForm();
         }
 
         public override void SaveEntityData(object entity)
         {
-            var role = (Role)entity;
-            role.Code = _codeEdit.Text.Trim();
+            if (entity is not Role role)
+                throw new ArgumentException("Expected a Role.", nameof(entity));
+            role.Code = IsSystemRole ? _originalCode : _codeEdit.Text.Trim();
             role.Name = _nameEdit.Text.Trim();
             role.Description = string.IsNullOrWhiteSpace(_descriptionEdit.Text) ? null : _descriptionEdit.Text.Trim();
-            role.IsActive = _isActiveCheck.Checked;
+            role.IsActive = IsSystemRole || _isActiveCheck.Checked;
         }
 
         private NativeLabel CreateLabel(string text)

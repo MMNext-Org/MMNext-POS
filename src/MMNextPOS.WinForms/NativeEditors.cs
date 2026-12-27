@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace MMNextPOS.WinForms
@@ -411,6 +412,7 @@ namespace MMNextPOS.WinForms
 
         public NativeTextEdit()
         {
+            Font = BrandTheme.BodyFont;
             AutoSize = false;
             Appearance = new NativeAppearance(this);
             Properties = new NativeTextEditProperties(this);
@@ -511,6 +513,7 @@ namespace MMNextPOS.WinForms
 
         public NativeMemoEdit()
         {
+            Font = BrandTheme.BodyFont;
             Multiline = true;
             WordWrap = true;
             ScrollBars = ScrollBars.Vertical;
@@ -640,7 +643,24 @@ namespace MMNextPOS.WinForms
 
         protected NativeComboBoxBase()
         {
+            Font = BrandTheme.BodyFont;
             Appearance = new NativeAppearance(this);
+        }
+
+        /// <summary>
+        /// The underlying item value, never the localized display text.
+        /// FormLocalizer translates combo items for display through the
+        /// Format event (Myanmar UI), and WinForms would otherwise hand
+        /// that translated text back through Text — pages compare/save
+        /// Text as a logic value ("Active", "CashIn", payment method),
+        /// so it must stay the original English item. Data-bound lookup
+        /// items (objects) keep the normal display-member behaviour.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.AllowNull]
+        public override string Text
+        {
+            get => SelectedItem is string item ? item : base.Text;
+            set => base.Text = value ?? string.Empty;
         }
 
         public NativeAppearance Appearance { get; }
@@ -998,8 +1018,14 @@ namespace MMNextPOS.WinForms
         {
             // Editable + type-ahead approximates DevExpress AutoFilter search.
             DropDownStyle = ComboBoxStyle.DropDown;
-            AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            AutoCompleteSource = AutoCompleteSource.ListItems;
+            // AutoComplete is an OLE call and throws ThreadStateException
+            // off an STA thread; degrade to a plain editable combo there
+            // instead of crashing the form that hosts this control.
+            if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+            {
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend;
+                AutoCompleteSource = AutoCompleteSource.ListItems;
+            }
             Properties = new NativeLookUpEditProperties(this);
         }
 
@@ -1059,6 +1085,7 @@ namespace MMNextPOS.WinForms
 
         public NativeDateEdit()
         {
+            Font = BrandTheme.BodyFont;
             Format = DateTimePickerFormat.Custom;
             CustomFormat = "yyyy-MM-dd";
             ShowUpDown = false;
@@ -1286,6 +1313,7 @@ namespace MMNextPOS.WinForms
 
         public NativeSpinEdit()
         {
+            Font = BrandTheme.BodyFont;
             Minimum = 0m;
             Maximum = 1000000m;
             Increment = 1m;
@@ -1409,6 +1437,7 @@ namespace MMNextPOS.WinForms
 
         public NativeCheckEdit()
         {
+            Font = BrandTheme.BodyFont;
             Appearance = new NativeAppearance(this);
             Properties = new NativeCheckEditProperties(this);
         }
@@ -1484,7 +1513,10 @@ namespace MMNextPOS.WinForms
 
         public NativeButton()
         {
+            Font = BrandTheme.TouchButtonFont;
             Appearance = new NativeAppearance(this, ApplyTextAlignment);
+            // Commercial POS touch standard: never below 48px tall.
+            MinimumSize = new System.Drawing.Size(0, 48);
         }
 
         public NativeAppearance Appearance { get; }
@@ -1586,6 +1618,7 @@ namespace MMNextPOS.WinForms
 
         public NativeLabel()
         {
+            Font = BrandTheme.BodyFont;
             // Labels sit in Dock=Fill table cells; center vertically.
             TextAlign = ContentAlignment.MiddleLeft;
             Appearance = new NativeAppearance(this, ApplyTextAlignment);
@@ -1721,6 +1754,7 @@ namespace MMNextPOS.WinForms
 
         public NativeColorEdit()
         {
+            Font = BrandTheme.BodyFont;
             FlatStyle = FlatStyle.Flat;
             TextAlign = ContentAlignment.MiddleCenter;
             Click += OnClick;

@@ -30,50 +30,74 @@ namespace MMNextPOS.WinForms
         private NativeButton _saveButton = null!;
         private NativeButton _cancelButton = null!;
 
+        private bool _initialized;
+
+        // Single constructor only: multiple service constructors are
+        // ambiguous for the DI container (ValidateOnBuild rejects them at
+        // startup, and [ActivatorUtilitiesConstructor] is only honoured by
+        // ActivatorUtilities, not by the service provider). Callers pick
+        // the mode through the Configure* methods below.
         public OutstandingForm(
             IOutstandingService outstandingService,
             ISupplierService supplierService,
-            bool isSupplierOutstanding = true)
+            ICustomerService customerService)
         {
             _outstandingService = outstandingService ?? throw new ArgumentNullException(nameof(outstandingService));
             _supplierService = supplierService ?? throw new ArgumentNullException(nameof(supplierService));
-            _customerService = null!;
-            _isSupplierOutstanding = isSupplierOutstanding;
-
-            InitializeComponent();
-        }
-
-        public OutstandingForm(
-            IOutstandingService outstandingService,
-            ICustomerService customerService,
-            bool isSupplierOutstanding = false)
-        {
-            _outstandingService = outstandingService ?? throw new ArgumentNullException(nameof(outstandingService));
-            _supplierService = null!;
             _customerService = customerService ?? throw new ArgumentNullException(nameof(customerService));
-            _isSupplierOutstanding = isSupplierOutstanding;
+            _isSupplierOutstanding = true;
+        }
 
+        public void ConfigureNewSupplier()
+        {
+            _isSupplierOutstanding = true;
+            _isNewMode = true;
+            _currentSupplierOutstanding = null;
+            _currentCustomerOutstanding = null;
+            EnsureInitialized();
+        }
+
+        public void ConfigureNewCustomer()
+        {
+            _isSupplierOutstanding = false;
+            _isNewMode = true;
+            _currentSupplierOutstanding = null;
+            _currentCustomerOutstanding = null;
+            EnsureInitialized();
+        }
+
+        public void ConfigureEditSupplier(SupplierOutstanding outstanding)
+        {
+            _isSupplierOutstanding = true;
+            _isNewMode = false;
+            _currentSupplierOutstanding = outstanding ?? throw new ArgumentNullException(nameof(outstanding));
+            _currentCustomerOutstanding = null;
+            EnsureInitialized();
+        }
+
+        public void ConfigureEditCustomer(CustomerOutstanding outstanding)
+        {
+            _isSupplierOutstanding = false;
+            _isNewMode = false;
+            _currentCustomerOutstanding = outstanding ?? throw new ArgumentNullException(nameof(outstanding));
+            _currentSupplierOutstanding = null;
+            EnsureInitialized();
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_initialized) return;
+            _initialized = true;
             InitializeComponent();
         }
 
-        public OutstandingForm(
-            IOutstandingService outstandingService,
-            ISupplierService supplierService,
-            SupplierOutstanding outstanding,
-            bool isSupplierOutstanding = true) : this(outstandingService, supplierService, isSupplierOutstanding)
+        protected override void OnLoad(EventArgs e)
         {
-            _currentSupplierOutstanding = outstanding;
-            _isNewMode = false;
-        }
-
-        public OutstandingForm(
-            IOutstandingService outstandingService,
-            ICustomerService customerService,
-            CustomerOutstanding outstanding,
-            bool isSupplierOutstanding = false) : this(outstandingService, customerService, isSupplierOutstanding)
-        {
-            _currentCustomerOutstanding = outstanding;
-            _isNewMode = false;
+            // DI-resolved instances may be shown without a Configure* call;
+            // default to new-supplier mode. InitializeComponent hooks the
+            // Load event, so it must run before base.OnLoad raises it.
+            EnsureInitialized();
+            base.OnLoad(e);
         }
 
         private void InitializeComponent()
@@ -217,7 +241,7 @@ namespace MMNextPOS.WinForms
                 Text = _isNewMode ? "Save" : "Update",
                 Location = new Point(10, 20),
                 Width = 120,
-                Height = 35,
+                Height = 48,
                 Enabled = false
             };
             _saveButton.Click += OnSaveClick;
@@ -227,7 +251,7 @@ namespace MMNextPOS.WinForms
                 Text = "Cancel",
                 Location = new Point(140, 20),
                 Width = 100,
-                Height = 35
+                Height = 48
             };
             _cancelButton.Click += (_, _) => Close();
 

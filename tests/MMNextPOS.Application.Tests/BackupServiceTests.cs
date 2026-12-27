@@ -35,7 +35,7 @@ namespace MMNextPOS.Application.Tests
                 Frequency = "Daily",
                 RetentionDays = 7,
                 IncludeFiles = false,
-                BackupPath = "C:\\backups\\"
+                BackupPath = Path.Combine(Path.GetTempPath(), "MMNextPOS_TestBackups") + Path.DirectorySeparatorChar
             };
 
             _repoMock.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
@@ -130,7 +130,7 @@ namespace MMNextPOS.Application.Tests
                 IsActive = true,
                 Frequency = "Daily",
                 RetentionDays = 30,
-                BackupPath = "C:\\backups\\hourly"
+                BackupPath = Path.Combine(Path.GetTempPath(), "MMNextPOS_TestBackups", "hourly")
             };
 
             var result = await service.AddAsync(newSetting);
