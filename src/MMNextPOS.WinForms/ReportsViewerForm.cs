@@ -177,7 +177,7 @@ namespace MMNextPOS.WinForms
             _subtitleLabel = new NativeLabel
             {
                 Text = "Select a report. Template reports open in print preview.",
-                Font = new Font(BrandTheme.FontFamily, 10.5F),
+                Font = BrandTheme.SmallFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Cream,
                 Dock = DockStyle.Top,
@@ -217,7 +217,7 @@ namespace MMNextPOS.WinForms
                 Width = 220,
                 Height = CommercialListUi.TouchHeight,
                 Margin = new Padding(2, 2, 12, 2),
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             BrandTheme.StyleInput(_categorySelector);
@@ -236,7 +236,7 @@ namespace MMNextPOS.WinForms
                 Width = 280,
                 Height = CommercialListUi.TouchHeight,
                 Margin = new Padding(2, 2, 12, 2),
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Properties = { NullValuePrompt = "🔍 Report name / code..." }
             };
             BrandTheme.StyleInput(_searchBox);
@@ -249,7 +249,7 @@ namespace MMNextPOS.WinForms
             _reportCountLabel = new NativeLabel
             {
                 Text = "0",
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.80),
                 Size = new Size(120, 40),
@@ -267,7 +267,7 @@ namespace MMNextPOS.WinForms
                 Width = 420,
                 Height = CommercialListUi.TouchHeight,
                 Margin = new Padding(2, 2, 12, 2),
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
             };
             BrandTheme.StyleInput(_reportSelector);
@@ -309,7 +309,7 @@ namespace MMNextPOS.WinForms
             Text = text,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
             Size = new Size(86, CommercialListUi.TouchHeight),
-            Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+            Font = BrandTheme.SmallStrongFont,
             ForeColor = BrandTheme.Text,
             BackColor = BrandTheme.Surface,
             TextAlign = ContentAlignment.MiddleRight,
@@ -364,7 +364,7 @@ namespace MMNextPOS.WinForms
                 Text = caption,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(104, 40),
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -375,7 +375,7 @@ namespace MMNextPOS.WinForms
                 Text = "—",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(valueWidth, 40),
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -400,7 +400,7 @@ namespace MMNextPOS.WinForms
                 BorderStyle = BorderStyle.None,
                 BackColor = BrandTheme.Surface,
                 ForeColor = BrandTheme.Text,
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Text = "Select a report. Template reports open in print preview."
             };
             var card = new CardPanel
@@ -425,7 +425,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Ready",
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Cream,
                 AutoSizeMode = NativeLabelAutoSizeMode.None

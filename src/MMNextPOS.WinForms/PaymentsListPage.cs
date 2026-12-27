@@ -156,7 +156,7 @@ namespace MMNextPOS.WinForms
                     e.Value = string.IsNullOrWhiteSpace(payment.PaymentNo) ? $"#{payment.Id}" : payment.PaymentNo;
                     e.FormattingApplied = true;
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "PaymentDate":
                     e.Value = payment.PaymentDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
@@ -206,7 +206,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         e.CellStyle.ForeColor = IsMoneyOut(payment)
                             ? BrandTheme.Danger
                             : BrandTheme.PrimaryDark;

@@ -93,7 +93,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
                 case "ExpenseTotal":
@@ -101,7 +101,7 @@ namespace MMNextPOS.WinForms
                     e.FormattingApplied = true;
                     if (stats.Total > 0 && e.CellStyle != null)
                     {
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         e.CellStyle.ForeColor = BrandTheme.DangerText;
                     }
                     break;

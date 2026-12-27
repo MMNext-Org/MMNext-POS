@@ -267,7 +267,7 @@ namespace MMNextPOS.WinForms
                 BorderStyle = BorderStyle.None,
                 IntegralHeight = false,
                 Font = BrandTheme.BodyFont,
-                ItemHeight = 40,
+                ItemHeight = BrandTheme.NavItemHeight,
                 BackColor = BrandTheme.Sidebar,
                 ForeColor = BrandTheme.SidebarText,
                 DrawMode = DrawMode.OwnerDrawVariable,
@@ -314,7 +314,7 @@ namespace MMNextPOS.WinForms
                 AccessibleName = "Open account settings",
                 AccessibleDescription = "Open Settings > Account",
                 ToolTip = "Account settings",
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.SmallFont,
                 Padding = new Padding(12, 4, 12, 4),
                 TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center } }
@@ -346,7 +346,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Text = "MMNext POS",
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 15F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.HeadingFont,
                 BackColor = System.Drawing.Color.Transparent,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Near, VAlignment = NativeVertAlignment.Center }, ForeColor = System.Drawing.Color.White },
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -378,7 +378,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Bottom,
                 BackColor = BrandTheme.PrimaryDark,
                 ForeColor = System.Drawing.Color.White,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10.5F, System.Drawing.FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 SizingGrip = false,
                 Padding = new Padding(10, 4, 10, 4)
             };
@@ -546,8 +546,7 @@ namespace MMNextPOS.WinForms
                     hovered || selected ? 0.0 : 0.35);
                 var headerBounds = new System.Drawing.Rectangle(
                     e.Bounds.X + 16, e.Bounds.Y + 6, e.Bounds.Width - 56, e.Bounds.Height - 6);
-                using var headerFont = new System.Drawing.Font(
-                    BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Bold);
+                using var headerFont = BrandTheme.CaptionStrongFont;
                 TextRenderer.DrawText(e.Graphics, FormLocalizer.Translate(entry.Group.Title).ToUpperInvariant(),
                     headerFont, headerBounds, headerColor,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
@@ -590,9 +589,7 @@ namespace MMNextPOS.WinForms
 
             var textBounds = new System.Drawing.Rectangle(
                 e.Bounds.X + 36, e.Bounds.Y, e.Bounds.Width - 48, e.Bounds.Height);
-            using var font = new System.Drawing.Font(
-                BrandTheme.FontFamily, 10.5F,
-                selected ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular);
+            using var font = selected ? BrandTheme.BodyStrongFont : BrandTheme.BodyFont;
             TextRenderer.DrawText(e.Graphics, FormLocalizer.Translate(entry.Caption), font, textBounds,
                 selected
                     ? System.Drawing.Color.White
@@ -929,7 +926,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 38,
                 Font = BrandTheme.TitleFont,
-                ForeColor = System.Drawing.Color.White,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = System.Drawing.Color.Transparent,
                 AutoSizeMode = NativeLabelAutoSizeMode.None
             };
@@ -979,7 +976,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 8, 14, 8),
                 Font = new System.Drawing.Font(BrandTheme.FontFamily, 22F, System.Drawing.FontStyle.Bold),
-                ForeColor = System.Drawing.Color.White,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = BrandTheme.Primary,
                 TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
                 AutoSizeMode = NativeLabelAutoSizeMode.None
@@ -1073,17 +1070,23 @@ namespace MMNextPOS.WinForms
             void RefreshAccountInfo()
             {
                 var user = _userSession.CurrentUser;
-                var roles = string.Join(", ", _userSession.Roles.Select(r => r.Name));
+                var roles = string.Join(", ",
+                    (_userSession.Roles ?? Array.Empty<Role>())
+                        .Where(r => r != null && !string.IsNullOrWhiteSpace(r.Name))
+                        .Select(r => r.Name));
                 var displayName = !string.IsNullOrWhiteSpace(user?.FullName)
                     ? user!.FullName
                     : user?.Username ?? "—";
                 fullNameLabel.Text = displayName;
                 rolesLabel.Text = string.IsNullOrWhiteSpace(roles) ? "—" : roles;
+                // First text element of up to two words (not part[0],
+                // which can split a surrogate pair / combining mark).
                 avatar.Text = string.Concat(displayName
                     .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
                     .Take(2)
-                    .Select(part => char.ToUpperInvariant(part[0])));
-                if (avatar.Text.Length == 0) avatar.Text = "?";
+                    .Select(part => System.Globalization.StringInfo
+                        .GetNextTextElement(part).ToUpperInvariant()));
+                if (avatar.Text.Length == 0 || avatar.Text == "—") avatar.Text = "?";
                 usernameValue.Text = string.IsNullOrWhiteSpace(user?.Username) ? "—" : user!.Username;
                 rolesValue.Text = string.IsNullOrWhiteSpace(roles) ? "—" : roles;
                 emailValue.Text = string.IsNullOrWhiteSpace(user?.Email) ? "—" : user!.Email;
@@ -1232,10 +1235,13 @@ namespace MMNextPOS.WinForms
         private void OnChangePasswordClick(object? sender, EventArgs e)
         {
             using var dialog = _serviceProvider.GetService<ChangePasswordForm>();
-            if (dialog != null)
+            if (dialog == null)
             {
-                dialog.ShowDialog(this);
+                // Was a silent no-op: the button appeared broken.
+                ShowError("Change password is not available.");
+                return;
             }
+            dialog.ShowDialog(this);
         }
 
         /// <summary>Toggle the UI between English and Myanmar (all open forms re-localize automatically).</summary>

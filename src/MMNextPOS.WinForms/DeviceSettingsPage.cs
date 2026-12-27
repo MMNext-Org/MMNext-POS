@@ -46,6 +46,12 @@ namespace MMNextPOS.WinForms
         private NativeLabel _testScanResult = null!;
         private readonly List<ScannerKeystroke> _keystrokes = new();
 
+        private NativeButton _saveButton = null!;
+        private NativeButton _testButton = null!;
+        private NativeButton _drawerButton = null!;
+        private bool _busy;
+        private int _routingVersion;
+
         public DeviceSettingsPage(
             IScannerSettingsService scannerSettings,
             IReceiptPrintRouter printRouter)
@@ -72,7 +78,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Devices — Scanner & Thermal Printer",
                 Font = BrandTheme.TitleFont,
-                ForeColor = Color.White,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = Color.Transparent,
                 Dock = DockStyle.Top,
                 AutoSize = true
@@ -137,7 +143,7 @@ namespace MMNextPOS.WinForms
         private static CardPanel StatusKpiCard(string title, Color accent, out NativeLabel valueLabel)
         {
             var card = BrandTheme.CreateKpiCard(title, accent, out valueLabel);
-            valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+            valueLabel.Font = BrandTheme.HeadingLargeFont;
             valueLabel.Text = "—";
             return card;
         }
@@ -212,16 +218,16 @@ namespace MMNextPOS.WinForms
             _beepCheck = new NativeCheckEdit { Dock = DockStyle.Fill, Text = "Beep on scan" };
             AddRow(layout, "Sound:", _beepCheck);
 
-            var saveButton = new NativeButton
+            _saveButton = new NativeButton
             {
                 Text = "Save Scanner Settings",
                 Dock = DockStyle.Fill,
                 Height = 52,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
+                Font = BrandTheme.SmallStrongFont
             };
-            BrandTheme.StylePrimaryButton(saveButton);
-            saveButton.Click += async (s, e) => await SaveScannerAsync().ConfigureAwait(true);
-            AddRow(layout, string.Empty, saveButton, 52);
+            BrandTheme.StylePrimaryButton(_saveButton);
+            _saveButton.Click += async (s, e) => await SaveScannerAsync().ConfigureAwait(true);
+            AddRow(layout, string.Empty, _saveButton, 52);
 
             _scannerStatus = StatusLabel();
             AddRow(layout, string.Empty, _scannerStatus, 38);
@@ -261,7 +267,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Blend(BrandTheme.Primary, BrandTheme.Surface, 0.85),
                 Padding = new Padding(10, 4, 10, 4),
@@ -269,26 +275,26 @@ namespace MMNextPOS.WinForms
             };
             AddRow(layout, "Routes to:", _routedPrinterLabel, 56);
 
-            var testButton = new NativeButton
+            _testButton = new NativeButton
             {
                 Text = "Print Test Page",
                 Dock = DockStyle.Fill,
                 Height = 52
             };
-            BrandTheme.StyleSecondaryButton(testButton);
-            testButton.Click += async (s, e) => await PrintTestAsync().ConfigureAwait(true);
-            AddRow(layout, string.Empty, testButton, 52);
+            BrandTheme.StyleSecondaryButton(_testButton);
+            _testButton.Click += async (s, e) => await PrintTestAsync().ConfigureAwait(true);
+            AddRow(layout, string.Empty, _testButton, 52);
 
-            var drawerButton = new NativeButton
+            _drawerButton = new NativeButton
             {
                 Text = "Open Cash Drawer",
                 Dock = DockStyle.Fill,
                 Height = 52,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
+                Font = BrandTheme.SmallStrongFont
             };
-            BrandTheme.StylePrimaryButton(drawerButton);
-            drawerButton.Click += async (s, e) => await KickDrawerAsync().ConfigureAwait(true);
-            AddRow(layout, string.Empty, drawerButton, 52);
+            BrandTheme.StylePrimaryButton(_drawerButton);
+            _drawerButton.Click += async (s, e) => await KickDrawerAsync().ConfigureAwait(true);
+            AddRow(layout, string.Empty, _drawerButton, 52);
 
             var note = new NativeLabel
             {
@@ -332,7 +338,7 @@ namespace MMNextPOS.WinForms
                 Text = "Test Scan:",
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                Font = BrandTheme.CaptionStrongFont,
                 ForeColor = BrandTheme.Text
             };
             layout.Controls.Add(title, 0, 0);
@@ -340,7 +346,7 @@ namespace MMNextPOS.WinForms
             _testScanBox = new TextBox
             {
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 12F),
+                Font = BrandTheme.InputFont,
                 PlaceholderText = "Click here, then scan a barcode…"
             };
             BrandTheme.StyleInput(_testScanBox);
@@ -356,7 +362,7 @@ namespace MMNextPOS.WinForms
         {
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
-            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+            Font = BrandTheme.CaptionStrongFont,
             ForeColor = BrandTheme.MutedText,
             BackColor = BrandTheme.Blend(BrandTheme.CreamAlt, BrandTheme.Surface, 0.5),
             Padding = new Padding(10, 4, 10, 4)
@@ -365,9 +371,19 @@ namespace MMNextPOS.WinForms
         /// <summary>Status line as a tinted badge (success / warning / danger).</summary>
         private static void SetStatus(NativeLabel label, string text, Color accent)
         {
-            label.Text = text;
+            label.Text = FormLocalizer.TranslateMessage(text);
             label.ForeColor = accent;
             label.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.85);
+        }
+
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            if (IsDisposed) return;
+            _saveButton.Enabled = !busy;
+            _testButton.Enabled = !busy;
+            _drawerButton.Enabled = !busy;
+            SetWaitCursor(busy);
         }
 
         private static void AddTitle(TableLayoutPanel layout, string text)
@@ -399,7 +415,7 @@ namespace MMNextPOS.WinForms
                 Text = caption,
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                Font = BrandTheme.CaptionStrongFont,
                 ForeColor = BrandTheme.Text,
                 TextAlign = ContentAlignment.MiddleLeft
             };
@@ -413,9 +429,11 @@ namespace MMNextPOS.WinForms
         private ScannerSettings ReadScannerSettings() => new ScannerSettings
         {
             Enabled = _enabledCheck.Checked,
-            Prefix = _prefixEdit.Text?.Trim() ?? string.Empty,
-            Suffix = _suffixEdit.Text?.Trim() ?? string.Empty,
-            Terminator = _terminatorCombo.Text,
+            // No Trim: a scanner prefix/suffix may legitimately be a
+            // space or other whitespace character.
+            Prefix = _prefixEdit.Text ?? string.Empty,
+            Suffix = _suffixEdit.Text ?? string.Empty,
+            Terminator = _terminatorCombo.SelectedItem?.ToString() ?? "Enter",
             MinLength = (int)_minLengthEdit.Value,
             MaxAverageKeyIntervalMs = (int)_intervalEdit.Value,
             BeepOnScan = _beepCheck.Checked
@@ -425,7 +443,7 @@ namespace MMNextPOS.WinForms
             SetKpiStatus(
                 _kpiScanner,
                 enabled ? "● Enabled" : "● Disabled",
-                enabled ? BrandTheme.Primary : BrandTheme.MutedText);
+                enabled ? BrandTheme.PrimaryText : BrandTheme.MutedText);
 
         private async Task LoadAsync()
         {
@@ -433,56 +451,79 @@ namespace MMNextPOS.WinForms
             {
                 var settings = await _scannerSettings.GetAsync(CancellationToken)
                     .ConfigureAwait(true);
+                if (IsDisposed) return;
                 _enabledCheck.Checked = settings.Enabled;
-                _prefixEdit.Text = settings.Prefix;
-                _suffixEdit.Text = settings.Suffix;
-                _terminatorCombo.Text = settings.Terminator;
+                _prefixEdit.Text = settings.Prefix ?? string.Empty;
+                _suffixEdit.Text = settings.Suffix ?? string.Empty;
+                _terminatorCombo.SelectedIndex = settings.Terminator switch
+                {
+                    "Tab" => 1,
+                    "None" => 2,
+                    _ => 0
+                };
                 _minLengthEdit.Value = settings.MinLength;
                 _intervalEdit.Value = settings.MaxAverageKeyIntervalMs;
                 _beepCheck.Checked = settings.BeepOnScan;
                 UpdateScannerKpi(settings.Enabled);
             }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
             catch (Exception ex)
             {
+                if (IsDisposed) return;
                 SetStatus(
                     _scannerStatus,
                     $"Could not load scanner settings: {ex.Message}",
-                    BrandTheme.Danger);
-                SetKpiStatus(_kpiScanner, "● Failed", BrandTheme.Danger);
+                    BrandTheme.DangerText);
+                SetKpiStatus(_kpiScanner, "● Failed", BrandTheme.DangerText);
             }
             await RefreshRoutingAsync().ConfigureAwait(true);
         }
 
         private async Task SaveScannerAsync()
         {
+            if (_busy) return;
+            SetBusy(true);
             try
             {
-                SetWaitCursor(true);
                 var settings = ReadScannerSettings();
                 await _scannerSettings.SaveAsync(settings, CancellationToken)
                     .ConfigureAwait(true);
-                SetStatus(_scannerStatus, "Scanner settings saved.", BrandTheme.Primary);
+                if (IsDisposed) return;
+                SetStatus(_scannerStatus, "Scanner settings saved.", BrandTheme.PrimaryText);
                 UpdateScannerKpi(settings.Enabled);
+            }
+            catch (OperationCanceledException)
+            {
+                // Page closing; nothing to show.
             }
             catch (Exception ex)
             {
-                SetStatus(_scannerStatus, $"Save failed: {ex.Message}", BrandTheme.Danger);
+                if (!IsDisposed)
+                    SetStatus(_scannerStatus, $"Save failed: {ex.Message}", BrandTheme.DangerText);
             }
             finally
             {
-                SetWaitCursor(false);
+                SetBusy(false);
             }
         }
 
         private string DocumentType =>
-            string.IsNullOrWhiteSpace(_documentTypeCombo.Text) ? "Receipt" : _documentTypeCombo.Text;
+            _documentTypeCombo.SelectedItem?.ToString() ?? "Receipt";
 
         private async Task RefreshRoutingAsync()
         {
+            // Rapid document-type changes race: only the latest
+            // request may update the routing display.
+            var version = ++_routingVersion;
+            var documentType = DocumentType;
             try
             {
                 var setting = await _printRouter.ResolvePrinterAsync(
-                    DocumentType, CancellationToken).ConfigureAwait(true);
+                    documentType, CancellationToken).ConfigureAwait(true);
+                if (IsDisposed || version != _routingVersion) return;
                 _routedPrinterLabel.Text = setting == null
                     ? "No printer configured (PDF fallback)"
                     : $"{setting.PrinterName}\n{setting.PaperSize}, {setting.CharactersPerLine} chars/line, " +
@@ -490,46 +531,93 @@ namespace MMNextPOS.WinForms
                       (setting.AutoCut ? ", auto-cut" : string.Empty) +
                       (setting.OpenCashDrawer ? ", drawer kick" : string.Empty);
                 _routedPrinterLabel.ForeColor =
-                    setting == null ? BrandTheme.Warning : BrandTheme.Primary;
+                    setting == null ? BrandTheme.WarningText : BrandTheme.PrimaryText;
                 _routedPrinterLabel.BackColor = BrandTheme.Blend(
                     setting == null ? BrandTheme.Warning : BrandTheme.Primary,
                     BrandTheme.Surface, 0.85);
                 SetKpiStatus(
                     _kpiPrinter,
                     setting == null ? "● PDF Fallback" : "● Configured",
-                    setting == null ? BrandTheme.Warning : BrandTheme.Primary);
+                    setting == null ? BrandTheme.WarningText : BrandTheme.PrimaryText);
                 SetKpiStatus(
                     _kpiDrawer,
                     setting == null
                         ? "● Not Configured"
                         : setting.OpenCashDrawer ? "● Enabled" : "● Disabled",
                     setting == null
-                        ? BrandTheme.Warning
-                        : setting.OpenCashDrawer ? BrandTheme.Primary : BrandTheme.MutedText);
+                        ? BrandTheme.WarningText
+                        : setting.OpenCashDrawer ? BrandTheme.PrimaryText : BrandTheme.MutedText);
+            }
+            catch (OperationCanceledException)
+            {
+                // Page closing; nothing to show.
             }
             catch (Exception ex)
             {
+                if (IsDisposed || version != _routingVersion) return;
                 _routedPrinterLabel.Text = FormLocalizer.TranslateMessage($"Routing check failed: {ex.Message}");
                 _routedPrinterLabel.ForeColor = BrandTheme.DangerText;
                 _routedPrinterLabel.BackColor =
                     BrandTheme.Blend(BrandTheme.Danger, BrandTheme.Surface, 0.85);
-                SetKpiStatus(_kpiPrinter, "● Failed", BrandTheme.Danger);
-                SetKpiStatus(_kpiDrawer, "● Failed", BrandTheme.Danger);
+                SetKpiStatus(_kpiPrinter, "● Failed", BrandTheme.DangerText);
+                SetKpiStatus(_kpiDrawer, "● Failed", BrandTheme.DangerText);
             }
         }
 
         private async Task PrintTestAsync()
         {
-            var result = await _printRouter.PrintTestPageAsync(DocumentType, CancellationToken)
-                .ConfigureAwait(true);
-            ShowPrintResult(result, "Test page sent");
+            if (_busy) return;
+            SetBusy(true);
+            try
+            {
+                var result = await _printRouter.PrintTestPageAsync(DocumentType, CancellationToken)
+                    .ConfigureAwait(true);
+                if (!IsDisposed)
+                    ShowPrintResult(result, "Test page sent");
+            }
+            catch (OperationCanceledException)
+            {
+                // Page closing; nothing to show.
+            }
+            catch (Exception ex)
+            {
+                // Previously unhandled: a throwing router crashed the
+                // async-void click handler.
+                if (!IsDisposed)
+                    SetStatus(_printerStatus, $"Failed: {ex.Message}", BrandTheme.DangerText);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
         }
 
         private async Task KickDrawerAsync()
         {
-            var result = await _printRouter.KickCashDrawerAsync(DocumentType, CancellationToken)
-                .ConfigureAwait(true);
-            ShowPrintResult(result, "Cash drawer kick sent");
+            if (_busy) return;
+            if (!ShowConfirm("Open the cash drawer now?", "Open Cash Drawer"))
+                return;
+            SetBusy(true);
+            try
+            {
+                var result = await _printRouter.KickCashDrawerAsync(DocumentType, CancellationToken)
+                    .ConfigureAwait(true);
+                if (!IsDisposed)
+                    ShowPrintResult(result, "Cash drawer kick sent");
+            }
+            catch (OperationCanceledException)
+            {
+                // Page closing; nothing to show.
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed)
+                    SetStatus(_printerStatus, $"Failed: {ex.Message}", BrandTheme.DangerText);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
         }
 
         private void ShowPrintResult(PrintRouteResult result, string successText)
@@ -543,7 +631,7 @@ namespace MMNextPOS.WinForms
             };
             SetStatus(
                 _printerStatus, text,
-                result.Sent ? BrandTheme.Primary : BrandTheme.Danger);
+                result.Sent ? BrandTheme.PrimaryText : BrandTheme.DangerText);
         }
 
         private void OnTestScanKeyPress(object? sender, KeyPressEventArgs e)
@@ -560,7 +648,7 @@ namespace MMNextPOS.WinForms
                 _testScanBox.Clear();
                 if (code != null)
                 {
-                    SetStatus(_testScanResult, $"Scan detected: {code}", BrandTheme.Primary);
+                    SetStatus(_testScanResult, $"Scan detected: {code}", BrandTheme.PrimaryText);
                     if (settings.BeepOnScan)
                         SystemSounds.Beep.Play();
                 }
@@ -569,13 +657,30 @@ namespace MMNextPOS.WinForms
                     SetStatus(
                         _testScanResult,
                         "Not detected as a scan (typed too slowly, too short, or prefix/suffix mismatch).",
-                        BrandTheme.Warning);
+                        BrandTheme.WarningText);
                 }
                 return;
             }
 
+            if (e.KeyChar == '\b')
+            {
+                // Keep the burst in sync with the visible text.
+                if (_keystrokes.Count > 0)
+                    _keystrokes.RemoveAt(_keystrokes.Count - 1);
+                return;
+            }
             if (!char.IsControl(e.KeyChar))
-                _keystrokes.Add(new ScannerKeystroke(e.KeyChar, Environment.TickCount64));
+            {
+                var now = Environment.TickCount64;
+                // A long pause starts a new burst, and the buffer is
+                // capped so typing without a terminator cannot grow
+                // it (or merge two scans) without bound.
+                if (_keystrokes.Count > 0 && now - _keystrokes[^1].TimestampMs > 2000)
+                    _keystrokes.Clear();
+                if (_keystrokes.Count >= 256)
+                    _keystrokes.RemoveAt(0);
+                _keystrokes.Add(new ScannerKeystroke(e.KeyChar, now));
+            }
         }
     }
 }

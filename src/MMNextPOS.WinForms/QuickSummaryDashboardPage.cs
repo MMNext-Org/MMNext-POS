@@ -150,7 +150,7 @@ namespace MMNextPOS.WinForms
             _lastUpdatedLabel = new NativeLabel
             {
                 Text = "Daily Overview",
-                Font = new Font(BrandTheme.FontFamily, 10.5F),
+                Font = BrandTheme.SmallFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Cream,
                 Dock = DockStyle.Top,
@@ -175,7 +175,7 @@ namespace MMNextPOS.WinForms
                 Text = "As of:",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(56, CommercialListUi.TouchHeight),
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Cream,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -187,7 +187,7 @@ namespace MMNextPOS.WinForms
                 Width = 168,
                 Height = CommercialListUi.TouchHeight,
                 Margin = new Padding(2, 2, 10, 2),
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Properties = { DisplayFormat = { FormatString = "yyyy-MM-dd", FormatType = NativeFormatType.DateTime } }
             };
             _asOfDateEdit.EditValue = DateTime.Today;
@@ -273,7 +273,7 @@ namespace MMNextPOS.WinForms
         private static CardPanel CreateCompactKpiCard(string title, Color accent, out NativeLabel valueLabel)
         {
             var card = CreateKpiCard(title, accent, out valueLabel);
-            valueLabel.Font = new Font(BrandTheme.FontFamily, 18F, FontStyle.Bold);
+            valueLabel.Font = BrandTheme.KpiStripFont;
             return card;
         }
 
@@ -309,7 +309,7 @@ namespace MMNextPOS.WinForms
             header.Controls.Add(new NativeLabel
             {
                 Text = title,
-                Font = new Font(BrandTheme.FontFamily, 12.5F, FontStyle.Bold),
+                Font = BrandTheme.SubtitleFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Fill,
@@ -320,7 +320,7 @@ namespace MMNextPOS.WinForms
             countBadge = new NativeLabel
             {
                 Text = "0",
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.78),
                 Size = new Size(64, 32),
@@ -334,7 +334,7 @@ namespace MMNextPOS.WinForms
             emptyHint = new NativeLabel
             {
                 Text = "No data",
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Italic),
+                Font = BrandTheme.SmallItalicFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Bottom,
@@ -448,7 +448,7 @@ namespace MMNextPOS.WinForms
             {
                 case "InvoiceNo":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "Status":
                     e.Value = FormLocalizer.Translate(sale.Status);
@@ -473,7 +473,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.ForeColor = BrandTheme.DangerText;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
             }

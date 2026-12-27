@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using MMNextPOS.Domain.Models;
 
@@ -113,27 +114,58 @@ namespace MMNextPOS.WinForms
 
             layout.Controls.Add(CreateLabel("Default:"), 0, 11);
             _isDefaultCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
+            _isDefaultCheck.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_isDefaultCheck, 1, 11);
 
             layout.Controls.Add(CreateLabel("Active:"), 0, 12);
             _isActiveCheck = new NativeCheckEdit { Dock = DockStyle.Fill };
+            _isActiveCheck.EditValueChanged += (s, e) => ValidateForm();
             layout.Controls.Add(_isActiveCheck, 1, 12);
 
-            Controls.Add(layout);
+            // ContentPanel, not Controls: a Fill layout added straight to
+            // the form covers the Save/Cancel button bar.
+            ContentPanel.Controls.Add(layout);
         }
 
         private NativeComboBoxEdit CreateComboBox(string[] items)
         {
-            var combo = new NativeComboBoxEdit { Dock = DockStyle.Fill };
+            var combo = new NativeComboBoxEdit
+            {
+                Dock = DockStyle.Fill,
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
+            };
             combo.Properties.Items.AddRange(items);
+            combo.SelectedIndexChanged += (s, e) => ValidateForm();
             return combo;
+        }
+
+        private static void SelectByText(NativeComboBoxEdit combo, string? value, int fallbackIndex)
+        {
+            for (int i = 0; i < combo.Properties.Items.Count; i++)
+            {
+                if (string.Equals(combo.Properties.Items[i]?.ToString(), value,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    combo.SelectedIndex = i;
+                    return;
+                }
+            }
+            // Unknown stored value: fall back instead of leaving the
+            // combo blank and saving an empty document type/paper size.
+            combo.SelectedIndex = fallbackIndex;
         }
 
         protected override bool ValidateForm()
         {
             var isValid = !string.IsNullOrWhiteSpace(_codeEdit.Text)
+                          && !_codeEdit.Text.Trim().Any(char.IsWhiteSpace)
                           && !string.IsNullOrWhiteSpace(_nameEdit.Text)
-                          && !string.IsNullOrWhiteSpace(_printerNameEdit.Text);
+                          && !string.IsNullOrWhiteSpace(_printerNameEdit.Text)
+                          && _documentTypeEdit.SelectedIndex >= 0
+                          && _paperSizeEdit.SelectedIndex >= 0
+                          // An inactive default can never route a document;
+                          // refuse the contradictory combination.
+                          && !(_isDefaultCheck.Checked && !_isActiveCheck.Checked);
 
             _okButton.Enabled = isValid;
             return isValid;
@@ -141,13 +173,19 @@ namespace MMNextPOS.WinForms
 
         public override void LoadEntityData(object entity)
         {
-            var p = (PrinterSetting)entity;
-            _codeEdit.Text = p.Code;
-            _nameEdit.Text = p.Name;
+            if (entity is not PrinterSetting p)
+                throw new ArgumentException("Expected a PrinterSetting.", nameof(entity));
+            // Resolved from DI in new-printer state, then loaded with
+            // the row to edit: adopt it so title/state match the edit.
+            _printer = p;
+            _isNew = p.Id == 0;
+            Text = _isNew ? "New Printer" : "Edit Printer";
+            _codeEdit.Text = p.Code ?? string.Empty;
+            _nameEdit.Text = p.Name ?? string.Empty;
             _descriptionEdit.Text = p.Description ?? string.Empty;
-            _printerNameEdit.Text = p.PrinterName;
-            _documentTypeEdit.Text = string.IsNullOrEmpty(p.DocumentType) ? "Receipt" : p.DocumentType;
-            _paperSizeEdit.Text = string.IsNullOrEmpty(p.PaperSize) ? "80mm" : p.PaperSize;
+            _printerNameEdit.Text = p.PrinterName ?? string.Empty;
+            SelectByText(_documentTypeEdit, p.DocumentType, fallbackIndex: 0);
+            SelectByText(_paperSizeEdit, p.PaperSize, fallbackIndex: 1);
             _paperWidthMmEdit.Value = p.PaperWidthMm;
             _copiesEdit.Value = p.Copies;
             _charactersPerLineEdit.Value = p.CharactersPerLine;
@@ -161,13 +199,14 @@ namespace MMNextPOS.WinForms
 
         public override void SaveEntityData(object entity)
         {
-            var p = (PrinterSetting)entity;
+            if (entity is not PrinterSetting p)
+                throw new ArgumentException("Expected a PrinterSetting.", nameof(entity));
             p.Code = _codeEdit.Text.Trim();
             p.Name = _nameEdit.Text.Trim();
             p.Description = string.IsNullOrWhiteSpace(_descriptionEdit.Text) ? null : _descriptionEdit.Text.Trim();
             p.PrinterName = _printerNameEdit.Text.Trim();
-            p.DocumentType = _documentTypeEdit.Text;
-            p.PaperSize = _paperSizeEdit.Text;
+            p.DocumentType = _documentTypeEdit.SelectedItem?.ToString() ?? "Receipt";
+            p.PaperSize = _paperSizeEdit.SelectedItem?.ToString() ?? "80mm";
             p.PaperWidthMm = (int)_paperWidthMmEdit.Value;
             p.Copies = (int)_copiesEdit.Value;
             p.CharactersPerLine = (int)_charactersPerLineEdit.Value;
@@ -176,9 +215,10 @@ namespace MMNextPOS.WinForms
             p.IsDefault = _isDefaultCheck.Checked;
             p.IsActive = _isActiveCheck.Checked;
 
-            // Keep paper width consistent with the chosen size unless the user overrode it.
-            if (_paperSizeEdit.Text == "58mm") p.PaperWidthMm = 58;
-            else if (_paperSizeEdit.Text == "80mm") p.PaperWidthMm = 80;
+            // Keep paper width consistent with the chosen thermal size;
+            // A4/A5 keep the width the user entered.
+            if (p.PaperSize == "58mm") p.PaperWidthMm = 58;
+            else if (p.PaperSize == "80mm") p.PaperWidthMm = 80;
         }
 
         private NativeLabel CreateLabel(string text) => new()

@@ -1,5 +1,7 @@
 using System;
 using System.Drawing;
+using System.Linq;
+using System.Net.Mail;
 using System.Windows.Forms;
 using MMNextPOS.Domain.Models;
 
@@ -98,16 +100,19 @@ namespace MMNextPOS.WinForms
             // Phone
             mainLayout.Controls.Add(CreateLabel("Phone:"), 0, 7);
             _phoneEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 20 } };
+            _phoneEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_phoneEdit, 1, 7);
 
             // Email
             mainLayout.Controls.Add(CreateLabel("Email:"), 0, 8);
             _emailEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 100 } };
+            _emailEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_emailEdit, 1, 8);
 
             // Website
             mainLayout.Controls.Add(CreateLabel("Website:"), 0, 9);
             _websiteEdit = new NativeTextEdit { Dock = DockStyle.Fill, Properties = { MaxLength = 200 } };
+            _websiteEdit.EditValueChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_websiteEdit, 1, 9);
 
             // Logo Path
@@ -122,7 +127,11 @@ namespace MMNextPOS.WinForms
 
             // Search Method
             mainLayout.Controls.Add(CreateLabel("Search Method:"), 0, 12);
-            _searchMethodCombo = new NativeComboBoxEdit { Dock = DockStyle.Fill };
+            _searchMethodCombo = new NativeComboBoxEdit
+            {
+                Dock = DockStyle.Fill,
+                Properties = { TextEditStyle = NativeTextEditStyle.DisableTextEditor }
+            };
             _searchMethodCombo.Properties.Items.AddRange(new[] { "Contains", "StartsWith" });
             _searchMethodCombo.SelectedIndexChanged += (s, e) => ValidateForm();
             mainLayout.Controls.Add(_searchMethodCombo, 1, 12);
@@ -134,21 +143,59 @@ namespace MMNextPOS.WinForms
         {
             bool isValid = true;
 
-            if (string.IsNullOrWhiteSpace(_codeEdit.Text))
+            // Code is a lookup key elsewhere: no embedded whitespace.
+            if (string.IsNullOrWhiteSpace(_codeEdit.Text) ||
+                _codeEdit.Text.Trim().Any(char.IsWhiteSpace))
                 isValid = false;
 
             if (string.IsNullOrWhiteSpace(_nameEdit.Text))
+                isValid = false;
+
+            var email = _emailEdit.Text.Trim();
+            if (email.Length > 0 &&
+                (!MailAddress.TryCreate(email, out var parsed) ||
+                 !string.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase)))
+                isValid = false;
+
+            var phone = _phoneEdit.Text.Trim();
+            if (phone.Length > 0 &&
+                phone.Any(c => !char.IsDigit(c) && c != '+' && c != '-' && c != ' ' && c != '(' && c != ')'))
+                isValid = false;
+
+            var website = _websiteEdit.Text.Trim();
+            if (website.Length > 0 && !IsValidWebsite(website))
                 isValid = false;
 
             _okButton.Enabled = isValid;
             return isValid;
         }
 
+        private static bool IsValidWebsite(string website)
+        {
+            if (website.Any(char.IsWhiteSpace))
+                return false;
+            if (website.Contains("://"))
+                return Uri.TryCreate(website, UriKind.Absolute, out var uri) &&
+                       (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+                       uri.Host.Contains('.');
+            // Bare domain such as www.example.com.
+            return website.Contains('.') &&
+                   Uri.TryCreate("https://" + website, UriKind.Absolute, out var bare) &&
+                   bare.Host.Contains('.');
+        }
+
         public override void LoadEntityData(object entity)
         {
-            var company = (Company)entity;
-            _codeEdit.Text = company.Code;
-            _nameEdit.Text = company.Name;
+            if (entity is not Company company)
+                throw new ArgumentException("Expected a Company.", nameof(entity));
+            // The list page resolves this form from DI (new-company state)
+            // and then loads the row to edit: adopt that entity so the
+            // title and new/edit state match what is actually edited.
+            _company = company;
+            _isNew = company.Id == 0;
+            Text = _isNew ? "New Company" : "Edit Company";
+            _codeEdit.Text = company.Code ?? string.Empty;
+            _nameEdit.Text = company.Name ?? string.Empty;
             _regNumberEdit.Text = company.RegistrationNumber ?? string.Empty;
             _taxIdEdit.Text = company.TaxId ?? string.Empty;
             _addressEdit.Text = company.Address ?? string.Empty;
@@ -159,14 +206,20 @@ namespace MMNextPOS.WinForms
             _websiteEdit.Text = company.Website ?? string.Empty;
             _logoPathEdit.Text = company.LogoPath ?? string.Empty;
             _isActiveCheck.Checked = company.IsActive;
-            _searchMethodCombo.Text = company.SearchMethod ?? "Contains";
+            // Select by index: an unknown stored value must not leave the
+            // combo blank and silently save an empty search method.
+            _searchMethodCombo.SelectedIndex =
+                string.Equals(company.SearchMethod, "StartsWith", StringComparison.OrdinalIgnoreCase)
+                    ? 1
+                    : 0;
 
             ValidateForm();
         }
 
         public override void SaveEntityData(object entity)
         {
-            var company = (Company)entity;
+            if (entity is not Company company)
+                throw new ArgumentException("Expected a Company.", nameof(entity));
             company.Code = _codeEdit.Text.Trim();
             company.Name = _nameEdit.Text.Trim();
             company.RegistrationNumber = string.IsNullOrWhiteSpace(_regNumberEdit.Text) ? null : _regNumberEdit.Text.Trim();
@@ -179,7 +232,7 @@ namespace MMNextPOS.WinForms
             company.Website = string.IsNullOrWhiteSpace(_websiteEdit.Text) ? null : _websiteEdit.Text.Trim();
             company.LogoPath = string.IsNullOrWhiteSpace(_logoPathEdit.Text) ? null : _logoPathEdit.Text.Trim();
             company.IsActive = _isActiveCheck.Checked;
-            company.SearchMethod = string.IsNullOrWhiteSpace(_searchMethodCombo.Text) ? "Contains" : _searchMethodCombo.Text;
+            company.SearchMethod = _searchMethodCombo.SelectedIndex == 1 ? "StartsWith" : "Contains";
         }
 
         private NativeLabel CreateLabel(string text)

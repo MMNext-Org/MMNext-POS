@@ -196,7 +196,7 @@ namespace MMNextPOS.WinForms
             _totalLabel = new NativeLabel
             {
                 Text = "Total: 0.00",
-                Appearance = { Font = new Font(BrandTheme.FontFamily, 16, FontStyle.Bold), ForeColor = Color.DarkGreen },
+                Appearance = { Font = BrandTheme.HeadingLargeFont, ForeColor = Color.DarkGreen },
                 Location = new Point(10, 10),
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(300, 30)

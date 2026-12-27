@@ -111,10 +111,10 @@ namespace MMNextPOS.WinForms
             toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));  // from date
             toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));   // To label
             toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));  // to date
-            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));   // Today
-            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));  // This Week
-            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 126));  // This Month
-            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 136));  // Load Report
+            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104));  // Today
+            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 124));  // This Week
+            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 134));  // This Month
+            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 146));  // Load Report
             toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // Export CSV
             toolGrid.Controls.Add(FieldLabel("From:"), 0, 0);
             _fromEdit = new NativeDateEdit { Dock = DockStyle.Fill, Margin = new Padding(0, 2, 8, 2) };
@@ -134,7 +134,7 @@ namespace MMNextPOS.WinForms
                 Text = "Load Report",
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 2, 8, 2),
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_loadButton);
             _loadButton.Click += async (s, e) => await LoadReportAsync();
@@ -188,7 +188,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Cream,
                 Appearance = { ForeColor = BrandTheme.PrimaryText },
-                Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
+                Font = BrandTheme.SubtitleFont,
                 Padding = new Padding(4, 10, 0, 0)
             };
             layout.Controls.Add(_totalsLabel, 0, 5);
@@ -203,7 +203,7 @@ namespace MMNextPOS.WinForms
                 Text = text,
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 2, 8, 2),
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StyleGhostButton(button);
             // Capture the English key: the visible text localizes, and
@@ -250,7 +250,7 @@ namespace MMNextPOS.WinForms
             for (var i = 0; i < cards.Length; i++)
             {
                 var card = BrandTheme.CreateKpiCard(cards[i].Title, cards[i].Accent, out var valueLabel);
-                valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+                    valueLabel.Font = BrandTheme.KpiStripFont;
                 valueLabel.Text = "—";
                 _kpiValues[i] = valueLabel;
                 strip.Controls.Add(card, i, 0);
@@ -289,7 +289,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
                 Appearance = { ForeColor = BrandTheme.PrimaryText },
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+                Font = BrandTheme.BodyStrongFont
             }, 0, 0);
             grid.Dock = DockStyle.Fill;
             inner.Controls.Add(grid, 0, 1);
@@ -303,7 +303,7 @@ namespace MMNextPOS.WinForms
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
             BackColor = BrandTheme.Surface,
-            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold)
+            Font = BrandTheme.SmallStrongFont
         };
 
         private void MethodGrid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
@@ -317,7 +317,7 @@ namespace MMNextPOS.WinForms
                     e.Value = FormLocalizer.Translate(row.Method);
                     e.FormattingApplied = true;
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "PaymentCount":
                 case "SaleCount":
@@ -333,7 +333,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
             }
@@ -352,7 +352,7 @@ namespace MMNextPOS.WinForms
                         : row.TerminalId;
                     e.FormattingApplied = true;
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "SaleCount":
                     e.Value = row.SaleCount.ToString("#,##0");
@@ -367,7 +367,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
                 case "Unpaid":
@@ -380,7 +380,7 @@ namespace MMNextPOS.WinForms
                         if (unpaid > 0)
                         {
                             e.CellStyle.ForeColor = BrandTheme.DangerText;
-                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                            e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         }
                     }
                     break;

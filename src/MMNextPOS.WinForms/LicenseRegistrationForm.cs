@@ -114,7 +114,7 @@ namespace MMNextPOS.WinForms
                 Text = "MMNext POS",
                 Dock = DockStyle.Top,
                 Height = 40,
-                Font = new Font(BrandTheme.FontFamily, 22F, FontStyle.Bold),
+                Font = BrandTheme.TitleFont,
                 BackColor = Color.Transparent,
                 ForeColor = Color.White
             };
@@ -123,7 +123,7 @@ namespace MMNextPOS.WinForms
                 Text = "Register your business to get started",
                 Dock = DockStyle.Top,
                 Height = 26,
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 BackColor = Color.Transparent,
                 ForeColor = BrandTheme.Accent
             };
@@ -200,7 +200,7 @@ namespace MMNextPOS.WinForms
                 Text = "✓ Register Business",
                 Dock = DockStyle.Fill,
                 Height = 60,
-                Font = new Font(BrandTheme.FontFamily, 14F, FontStyle.Bold),
+                Font = BrandTheme.PayButtonFont,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BrandTheme.Primary,
                 ForeColor = Color.White,
@@ -215,7 +215,7 @@ namespace MMNextPOS.WinForms
                 Text = "Exit",
                 DialogResult = DialogResult.Cancel,
                 Dock = DockStyle.Fill,
-                Font = BrandTheme.BodyFont,
+                Font = BrandTheme.TouchButtonFont,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BrandTheme.Surface,
                 ForeColor = BrandTheme.MutedText,
@@ -235,7 +235,7 @@ namespace MMNextPOS.WinForms
             var edit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Properties = { MaxLength = maxLength, NullValuePrompt = placeholder }
             };
             BrandTheme.StyleInput(edit);

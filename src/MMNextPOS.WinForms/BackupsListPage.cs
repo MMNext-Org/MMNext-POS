@@ -24,6 +24,33 @@ namespace MMNextPOS.WinForms
         private NativeComboBoxEdit _frequencyCombo = null!;
         private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
         private bool _suppressFilterEvents;
+        private bool _busy;
+        private Font? _boldCellFont;
+        private string? _boldCellFontFamily;
+
+        // CellFormatting fires per cell per paint: allocating a Font
+        // there leaks GDI handles. Cache one, keyed by family so a
+        // language/font switch still picks the new family up.
+        private Font BoldCellFont
+        {
+            get
+            {
+                if (_boldCellFont == null || _boldCellFontFamily != BrandTheme.FontFamily)
+                {
+                    _boldCellFont?.Dispose();
+                    _boldCellFontFamily = BrandTheme.FontFamily;
+                    _boldCellFont = new Font(_boldCellFontFamily, BrandTheme.BodySize, FontStyle.Bold);
+                }
+                return _boldCellFont;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _boldCellFont?.Dispose();
+            base.Dispose(disposing);
+        }
 
         public BackupsListPage(IBackupService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
@@ -83,15 +110,17 @@ namespace MMNextPOS.WinForms
 
         private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not BackupSetting backup) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _grid.Rows.Count ||
+                e.ColumnIndex < 0 || e.ColumnIndex >= _grid.Columns.Count ||
+                _grid.Rows[e.RowIndex].DataBoundItem is not BackupSetting backup) return;
             switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
             {
                 case "Name":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     break;
                 case "Frequency":
-                    e.Value = FormLocalizer.Translate(backup.Frequency);
+                    e.Value = FormLocalizer.Translate(backup.Frequency ?? string.Empty);
                     e.FormattingApplied = true;
                     CommercialListUi.Badge(e.CellStyle,
                         string.Equals(backup.Frequency, "Manual", StringComparison.OrdinalIgnoreCase)
@@ -169,7 +198,8 @@ namespace MMNextPOS.WinForms
 
         protected override async Task<IEnumerable<BackupSetting>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            var all = (await _service.GetAllAsync(cancellationToken)).ToList();
+            var all = ((await _service.GetAllAsync(cancellationToken))
+                ?? Enumerable.Empty<BackupSetting>()).ToList();
 
             if (_kpiValues.Length >= 4)
             {
@@ -180,42 +210,55 @@ namespace MMNextPOS.WinForms
                     string.Equals(b.LastStatus, "Failed", StringComparison.OrdinalIgnoreCase)));
             }
 
+            // SelectedIndex, not Text: filter logic must not depend on
+            // the (localized) display text of the combos.
             IEnumerable<BackupSetting> filtered = all;
-            if (_statusCombo.Text == "Active") filtered = filtered.Where(b => b.IsActive);
-            else if (_statusCombo.Text == "Inactive") filtered = filtered.Where(b => !b.IsActive);
-            if (_frequencyCombo.Text != "All")
+            if (_statusCombo.SelectedIndex == 1) filtered = filtered.Where(b => b.IsActive);
+            else if (_statusCombo.SelectedIndex == 2) filtered = filtered.Where(b => !b.IsActive);
+            if (_frequencyCombo.SelectedIndex > 0)
+            {
+                var frequency = _frequencyCombo.SelectedItem?.ToString();
                 filtered = filtered.Where(b => string.Equals(
-                    b.Frequency, _frequencyCombo.Text, StringComparison.OrdinalIgnoreCase));
+                    b.Frequency, frequency, StringComparison.OrdinalIgnoreCase));
+            }
             return filtered.ToList();
         }
 
         protected override async Task OnNewAsync()
         {
-            var entity = new BackupSetting();
-            using var form = new BackupEditForm(entity, _service);
-            if (form.ShowDialog(this) != DialogResult.OK)
-                return;
-
-            form.SaveEntityData(entity);
-            await RunAsync(async ct =>
+            // Toolbar stays enabled during the save: a second click
+            // would open a second dialog and can insert a duplicate.
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                await _service.AddAsync(entity, ct);
-                await LoadAsync(ct);
-            });
+                var entity = new BackupSetting();
+                using var form = new BackupEditForm(entity, _service);
+                if (form.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                form.SaveEntityData(entity);
+                await _service.AddAsync(entity, CancellationToken);
+                await LoadAsync();
+            }
+            finally { _busy = false; }
         }
 
         protected override async Task OnEditAsync(BackupSetting entity)
         {
-            using var form = new BackupEditForm(entity, _service);
-            if (form.ShowDialog(this) != DialogResult.OK)
-                return;
-
-            form.SaveEntityData(entity);
-            await RunAsync(async ct =>
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                await _service.UpdateAsync(entity, ct);
-                await LoadAsync(ct);
-            });
+                using var form = new BackupEditForm(entity, _service);
+                if (form.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                form.SaveEntityData(entity);
+                await _service.UpdateAsync(entity, CancellationToken);
+                await LoadAsync();
+            }
+            finally { _busy = false; }
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)

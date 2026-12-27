@@ -108,7 +108,7 @@ namespace MMNextPOS.WinForms
             headerLayout.Controls.Add(_monthCombo, 3, 0);
 
             // Summary Labels
-            _totalLabel = new NativeLabel { Text = "Total: 0.00", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 0, 0), Appearance = { Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold), ForeColor = Color.DarkBlue }, AutoSizeMode = NativeLabelAutoSizeMode.None };
+            _totalLabel = new NativeLabel { Text = "Total: 0.00", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 0, 0), Appearance = { Font = BrandTheme.SubtitleFont, ForeColor = Color.DarkBlue }, AutoSizeMode = NativeLabelAutoSizeMode.None };
             headerLayout.Controls.Add(_totalLabel, 4, 0);
 
             _refreshButton = new NativeButton
@@ -315,7 +315,7 @@ namespace MMNextPOS.WinForms
         {
             base.OnPaint(e);
             var g = e.Graphics;
-            using var titleFont = new Font(BrandTheme.FontFamily, 14, FontStyle.Bold);
+            using var titleFont = BrandTheme.HeadingFont;
             using var font = BrandTheme.CaptionFont;
             using var textBrush = new SolidBrush(BrandTheme.Text);
             var title = "Monthly Expense Trend";

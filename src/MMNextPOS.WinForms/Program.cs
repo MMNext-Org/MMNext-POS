@@ -43,8 +43,7 @@ namespace MMNextPOS.WinForms
             System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
             // Default every control to the Myanmar-capable UI font so labels
             // that never set a font still render Myanmar text.
-            System.Windows.Forms.Application.SetDefaultFont(
-                new System.Drawing.Font(FontHelper.UiFontFamilyName, 10F));
+            System.Windows.Forms.Application.SetDefaultFont(BrandTheme.BodyFont);
 
             try
             {

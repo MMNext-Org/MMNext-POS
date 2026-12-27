@@ -58,7 +58,7 @@ namespace MMNextPOS.WinForms
 
             _resumeButton = AppendToolbarButton("▶ Resume Draft", async (s, e) => await OnResumeAsync(), 190);
             BrandTheme.StylePayButton(_resumeButton);
-            _resumeButton.Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold);
+            _resumeButton.Font = BrandTheme.TouchButtonFont;
             _resumeButton.ToolTip = "Resume the selected draft in the sale screen";
             _resumeButton.Enabled = false;
 
@@ -181,7 +181,7 @@ namespace MMNextPOS.WinForms
                     break;
                 case "NetAmount":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "Status":
                     e.Value = FormLocalizer.Translate(draft.Status ?? string.Empty);

@@ -34,6 +34,10 @@ namespace MMNextPOS.WinForms
         private readonly Button _sendButton = new();
         private readonly NativeLabel _statusBadge = new();
         private readonly System.Collections.Generic.List<Button> _chips = new();
+        private bool _busy;
+        private Font? _transcriptFont;
+        private Font? _transcriptBoldFont;
+        private string? _transcriptFontFamily;
 
         public AssistantChatPage(IBurmeseAssistantService assistant)
         {
@@ -71,7 +75,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "🤖  MMNext AI Assistant",
                 Font = BrandTheme.TitleFont,
-                ForeColor = Color.White,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = Color.Transparent,
                 Dock = DockStyle.Fill,
                 AutoSize = false,
@@ -80,7 +84,7 @@ namespace MMNextPOS.WinForms
             headerLayout.Controls.Add(new Label
             {
                 Text = "မြန်မာလို မေးပါ — အဖြေတိုင်းက ဆိုင်ရဲ့ တကယ့် data ကနေ တွက်ထားတာပါ",
-                Font = FontHelper.CreateMyanmarFont(9.5F),
+                Font = BrandTheme.SmallFont,
                 ForeColor = BrandTheme.Accent,
                 BackColor = Color.Transparent,
                 Dock = DockStyle.Fill,
@@ -94,7 +98,7 @@ namespace MMNextPOS.WinForms
             _statusBadge.TextAlign = ContentAlignment.MiddleCenter;
             _statusBadge.BackColor = BrandTheme.Primary;
             _statusBadge.ForeColor = BrandTheme.OnPrimary;
-            _statusBadge.Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold);
+            _statusBadge.Font = BrandTheme.BodyStrongFont;
             _statusBadge.Margin = new Padding(10, 8, 0, 8);
             headerLayout.Controls.Add(_statusBadge, 1, 0);
             headerLayout.SetRowSpan(_statusBadge, 2);
@@ -120,7 +124,7 @@ namespace MMNextPOS.WinForms
                 Text = "Suggested Questions",
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Surface,
                 Height = 26
@@ -145,7 +149,7 @@ namespace MMNextPOS.WinForms
                     UseVisualStyleBackColor = false,
                     BackColor = BrandTheme.Surface,
                     ForeColor = BrandTheme.PrimaryText,
-                    Font = FontHelper.CreateMyanmarFont(10.5F),
+                    Font = BrandTheme.BodyFont,
                     Padding = new Padding(16, 10, 16, 10),
                     Margin = new Padding(0, 0, 8, 8),
                     Cursor = Cursors.Hand
@@ -169,7 +173,7 @@ namespace MMNextPOS.WinForms
             _transcript.BorderStyle = BorderStyle.None;
             _transcript.BackColor = BrandTheme.Surface;
             _transcript.ForeColor = BrandTheme.Text;
-            _transcript.Font = FontHelper.CreateMyanmarFont(11F);
+            _transcript.Font = BrandTheme.BodyFont;
             var transcriptCard = new CardPanel
             {
                 Dock = DockStyle.Fill,
@@ -190,12 +194,13 @@ namespace MMNextPOS.WinForms
             _sendButton.Width = 160;
             _sendButton.MinimumSize = new Size(160, CommercialListUi.TouchHeight);
             _sendButton.Margin = new Padding(10, 0, 0, 0);
-            _sendButton.Font = FontHelper.CreateMyanmarFont(11.5F, FontStyle.Bold);
+            _sendButton.Font = BrandTheme.TouchButtonFont;
             BrandTheme.StylePrimaryButton(_sendButton);
             _sendButton.Click += async (s, e) => await AskFromInputAsync().ConfigureAwait(true);
 
             _input.Dock = DockStyle.Fill;
-            _input.Font = FontHelper.CreateMyanmarFont(12F);
+            _input.MaxLength = 1000;
+            _input.Font = BrandTheme.InputFont;
             _input.PlaceholderText = "မြန်မာလို မေးခွန်းရိုက်ပါ…";
             BrandTheme.StyleInput(_input);
             _input.KeyDown += async (s, e) =>
@@ -228,13 +233,22 @@ namespace MMNextPOS.WinForms
 
         private async Task AskAsync(string question)
         {
+            // Chips/input are disabled while busy, but Enter can race
+            // the disable: never run two questions at once.
+            if (_busy || IsDisposed)
+                return;
+            _busy = true;
             AppendUser(question);
             SetBusy(true);
             try
             {
                 var answer = await _assistant.AskAsync(question, cancellationToken: CancellationToken)
                     .ConfigureAwait(true);
-                AppendAssistant(answer.BurmeseText);
+                if (IsDisposed)
+                    return;
+                AppendAssistant(string.IsNullOrWhiteSpace(answer?.BurmeseText)
+                    ? "အဖြေ မရရှိပါ။ ထပ်ကြိုးစားကြည့်ပါ။"
+                    : answer.BurmeseText);
             }
             catch (OperationCanceledException)
             {
@@ -242,12 +256,17 @@ namespace MMNextPOS.WinForms
             }
             catch (Exception ex)
             {
-                AppendAssistant($"အဖြေ ရယူရာမှာ အမှားဖြစ်သွားပါတယ်: {ex.Message}");
+                if (!IsDisposed)
+                    AppendAssistant($"အဖြေ ရယူရာမှာ အမှားဖြစ်သွားပါတယ်: {ex.Message}");
             }
             finally
             {
-                SetBusy(false);
-                _input.Focus();
+                _busy = false;
+                if (!IsDisposed)
+                {
+                    SetBusy(false);
+                    _input.Focus();
+                }
             }
         }
 
@@ -260,7 +279,7 @@ namespace MMNextPOS.WinForms
             _sendButton.Text = busy ? "စဉ်းစားနေတယ်…" : "မေးမယ် ➤";
             _statusBadge.Text = "● " + FormLocalizer.Translate(busy ? "Thinking" : "Ready");
             _statusBadge.BackColor = busy ? BrandTheme.Warning : BrandTheme.Primary;
-            _statusBadge.ForeColor = busy ? Color.Black : BrandTheme.OnPrimary;
+            _statusBadge.ForeColor = busy ? BrandTheme.WarningText : BrandTheme.OnPrimary;
             SetWaitCursor(busy);
         }
 
@@ -286,16 +305,41 @@ namespace MMNextPOS.WinForms
 
         private void AppendLine(string text, Color color, bool bold, Color backColor, int indent)
         {
+            // Cap the transcript so a long session cannot grow the
+            // RichTextBox (and its layout cost) without bound.
+            if (_transcript.TextLength > 200_000)
+            {
+                _transcript.Select(0, _transcript.TextLength / 2);
+                _transcript.SelectedText = string.Empty;
+            }
             _transcript.SelectionStart = _transcript.TextLength;
             _transcript.SelectionLength = 0;
             _transcript.SelectionColor = color;
             _transcript.SelectionBackColor = backColor;
             _transcript.SelectionIndent = indent;
-            _transcript.SelectionFont = bold
-                ? FontHelper.CreateMyanmarFont(10.5F, FontStyle.Bold)
-                : FontHelper.CreateMyanmarFont(11F);
+            // Cached fonts: AppendLine runs per message line and a
+            // fresh Font each time leaks GDI handles.
+            if (_transcriptFont == null || _transcriptFontFamily != BrandTheme.FontFamily)
+            {
+                _transcriptFont?.Dispose();
+                _transcriptBoldFont?.Dispose();
+                _transcriptFontFamily = BrandTheme.FontFamily;
+                _transcriptFont = new Font(_transcriptFontFamily, BrandTheme.BodySize);
+                _transcriptBoldFont = new Font(_transcriptFontFamily, BrandTheme.BodySize, FontStyle.Bold);
+            }
+            _transcript.SelectionFont = (bold ? _transcriptBoldFont : _transcriptFont)!;
             _transcript.AppendText(text + Environment.NewLine);
             _transcript.ScrollToCaret();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _transcriptFont?.Dispose();
+                _transcriptBoldFont?.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }

@@ -56,7 +56,7 @@ namespace MMNextPOS.WinForms
 
             _newReturnButton = AppendToolbarButton("↩ New Return", async (s, e) => await OnNewAsync(), 190);
             BrandTheme.StylePayButton(_newReturnButton);
-            _newReturnButton.Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold);
+            _newReturnButton.Font = BrandTheme.TouchButtonFont;
             _newReturnButton.ToolTip = "Record a new sales return / refund";
 
             var bar = CommercialListUi.AttachFilterBar(_toolbar);
@@ -164,7 +164,7 @@ namespace MMNextPOS.WinForms
                 case "TotalAmount":
                     if (e.CellStyle != null)
                     {
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         e.CellStyle.ForeColor = BrandTheme.DangerText;
                     }
                     break;

@@ -75,7 +75,7 @@ namespace MMNextPOS.WinForms
                 Width = 340,
                 Height = 48,
                 Margin = new Padding(4, 2, 12, 2),
-                Font = new Font(BrandTheme.FontFamily, 12F),
+                Font = BrandTheme.InputFont,
                 Properties = { NullValuePrompt = "🔍 Customer / Supplier / Description..." }
             };
             BrandTheme.StyleInput(_searchBox);
@@ -85,7 +85,7 @@ namespace MMNextPOS.WinForms
                 async (s, e) => await LoadAsync());
             _paymentButton = ToolbarButton("💰 Record Payment", 210, BrandTheme.StylePayButton,
                 async (s, e) => await OnRecordPaymentAsync());
-            _paymentButton.Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold);
+            _paymentButton.Font = BrandTheme.TouchButtonFont;
             _paymentButton.Enabled = false;
             _newCustomerButton = ToolbarButton("＋ Customer Debt", 190, BrandTheme.StylePrimaryButton,
                 async (s, e) => await OpenNewCustomerOutstandingAsync());
@@ -260,7 +260,7 @@ namespace MMNextPOS.WinForms
                     if (overdue && e.CellStyle != null)
                     {
                         e.CellStyle.ForeColor = BrandTheme.DangerText;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
                 case "Ageing":
@@ -276,7 +276,7 @@ namespace MMNextPOS.WinForms
                 case "Balance":
                     if (e.CellStyle != null)
                     {
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         if (overdue) e.CellStyle.ForeColor = BrandTheme.DangerText;
                     }
                     break;
@@ -571,7 +571,7 @@ namespace MMNextPOS.WinForms
                     Dock = DockStyle.Top,
                     Height = 48,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
-                    Font = new Font(BrandTheme.FontFamily, 15F, FontStyle.Bold),
+                    Font = BrandTheme.HeadingFont,
                     ForeColor = BrandTheme.PrimaryText,
                     Padding = new Padding(16, 10, 16, 4)
                 };
@@ -581,7 +581,7 @@ namespace MMNextPOS.WinForms
                     Dock = DockStyle.Top,
                     Height = 34,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
-                    Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
+                    Font = BrandTheme.BodyStrongFont,
                     ForeColor = BrandTheme.DangerText,
                     Padding = new Padding(16, 2, 16, 8)
                 };
@@ -663,7 +663,7 @@ namespace MMNextPOS.WinForms
                 Text = text,
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.Text,
                 TextAlign = ContentAlignment.MiddleLeft
             };

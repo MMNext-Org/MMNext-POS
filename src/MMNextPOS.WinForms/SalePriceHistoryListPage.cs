@@ -78,7 +78,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 30,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
                 Padding = new Padding(12, 6, 12, 2)
@@ -148,7 +148,7 @@ namespace MMNextPOS.WinForms
                     break;
                 case "NewPrice":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "ChangeAmount":
                     e.Value = $"{(change > 0 ? "+" : string.Empty)}{change:#,##0}";
@@ -157,7 +157,7 @@ namespace MMNextPOS.WinForms
                     {
                         e.CellStyle.ForeColor = change > 0 ? BrandTheme.DangerText
                             : change < 0 ? BrandTheme.PrimaryText : BrandTheme.MutedText;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
                 case "ChangePercent":
@@ -319,7 +319,7 @@ namespace MMNextPOS.WinForms
             var series = new List<decimal> { points[0].OldPrice };
             series.AddRange(points.Select(p => p.NewPrice));
 
-            var chart = new Rectangle(56, 44, _trendPanel.Width - 90, _trendPanel.Height - 72);
+            var chart = new Rectangle(64, 44, _trendPanel.Width - 98, _trendPanel.Height - 72);
             var min = series.Min();
             var max = series.Max();
             if (max == min) { max += 1; min -= 1; }
@@ -331,7 +331,7 @@ namespace MMNextPOS.WinForms
             graphics.DrawLine(axisPen, chart.Left, chart.Bottom, chart.Right, chart.Bottom);
             graphics.DrawLine(axisPen, chart.Left, chart.Top, chart.Left, chart.Bottom);
 
-            using var labelFont = new Font(BrandTheme.FontFamily, 9F);
+            using var labelFont = BrandTheme.CaptionFont;
             using var labelBrush = new SolidBrush(BrandTheme.MutedText);
             graphics.DrawString($"{series.Max():#,##0}", labelFont, labelBrush, 4, chart.Top - 4);
             graphics.DrawString($"{series.Min():#,##0}", labelFont, labelBrush, 4, chart.Bottom - 14);
@@ -357,10 +357,10 @@ namespace MMNextPOS.WinForms
                 graphics.FillEllipse(dotBrush, point.X - 4, point.Y - 4, 8, 8);
 
             var last = series[^1];
-            using var lastFont = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+            using var lastFont = BrandTheme.BodyStrongFont;
             using var lastBrush = new SolidBrush(BrandTheme.PrimaryDark);
             graphics.DrawString(CommercialListUi.Money(last), lastFont, lastBrush,
-                Math.Min(coords[^1].X + 8, chart.Right - 90), coords[^1].Y - 10);
+                Math.Min(coords[^1].X + 8, chart.Right - 104), coords[^1].Y - 10);
         }
 
         protected override Task OnNewAsync()

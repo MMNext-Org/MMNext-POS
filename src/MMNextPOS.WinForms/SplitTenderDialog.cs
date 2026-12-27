@@ -89,7 +89,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
                 Appearance = { ForeColor = BrandTheme.MutedText },
-                Font = new Font(BrandTheme.FontFamily, 9F, FontStyle.Bold)
+                Font = BrandTheme.CaptionStrongFont
             }, 0, 2);
 
             _rowsPanel = new FlowLayoutPanel
@@ -111,7 +111,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
                 Appearance = { ForeColor = BrandTheme.PrimaryText },
-                Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold)
+                Font = BrandTheme.BodyStrongFont
             };
             _errorLabel = new NativeLabel
             {
@@ -148,7 +148,7 @@ namespace MMNextPOS.WinForms
                 Text = "Use Split Payment",
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 6, 6, 0),
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_okButton);
             _okButton.Click += (s, e) =>

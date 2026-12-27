@@ -82,16 +82,16 @@ namespace MMNextPOS.WinForms
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));   // 0 title
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));   // 1 subtitle
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));   // 2 spacer
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 3 user label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));   // 3 user label
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 4 spacer
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 5 user lookup
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 6 spacer
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 7 new password label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));   // 7 new password label
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 8 new password edit
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 15));   // 9 spacer
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 10 confirm password label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));   // 10 confirm password label
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 11 confirm password edit
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));   // 12 verification code label
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));   // 12 verification code label
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));   // 13 verification code edit
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 10));   // 14 spacer
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));   // 15 show password check
@@ -109,7 +109,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center } },
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 20F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.TitleFont
             };
             layout.Controls.Add(_titleLabel, 0, 0);
 
@@ -120,7 +120,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.MutedText },
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallFont
             };
             layout.Controls.Add(_subtitleLabel, 0, 1);
 
@@ -138,7 +138,7 @@ namespace MMNextPOS.WinForms
                 Text = "Select User",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallStrongFont
             };
             layout.Controls.Add(userLabel, 0, 3);
 
@@ -155,7 +155,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.BodyFont,
                 Properties =
                 {
                     AutoHeight = false,
@@ -179,7 +179,7 @@ namespace MMNextPOS.WinForms
                 Text = "New Password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallStrongFont
             };
             layout.Controls.Add(newPasswordLabel, 0, 7);
 
@@ -188,7 +188,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.BodyFont,
                 Properties =
                 {
                     AutoHeight = false,
@@ -216,7 +216,7 @@ namespace MMNextPOS.WinForms
                 Text = "Confirm New Password",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallStrongFont
             };
             layout.Controls.Add(confirmPasswordLabel, 0, 10);
 
@@ -225,7 +225,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.BodyFont,
                 Properties =
                 {
                     AutoHeight = false,
@@ -245,7 +245,7 @@ namespace MMNextPOS.WinForms
                 Text = "Verification Code",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallStrongFont
             };
             layout.Controls.Add(verificationCodeLabel, 0, 12);
 
@@ -254,7 +254,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = 38,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.BodyFont,
                 Properties =
                 {
                     AutoHeight = false,
@@ -279,7 +279,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Height = 28,
                 Text = "Show password",
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.BodyFont
             };
             _showPasswordCheck.CheckedChanged += (s, e) =>
             {
@@ -303,7 +303,7 @@ namespace MMNextPOS.WinForms
                 Text = "Reset Password",
                 Dock = DockStyle.Fill,
                 Height = 48,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.TouchButtonFont,
                 Appearance =
                 {
                     BackColor = BrandTheme.Danger,
@@ -320,7 +320,7 @@ namespace MMNextPOS.WinForms
                 Text = "Cancel",
                 Dock = DockStyle.Fill,
                 Height = 48,
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point),
+                Font = BrandTheme.TouchButtonFont,
                 Appearance =
                 {
                     BackColor = System.Drawing.Color.Transparent,
@@ -347,7 +347,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Dock = DockStyle.Fill,
                 Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Center }, ForeColor = BrandTheme.DangerText },
-                Font = new System.Drawing.Font(BrandTheme.FontFamily, 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+                Font = BrandTheme.SmallFont
             };
             layout.Controls.Add(_statusLabel, 0, 20);
 

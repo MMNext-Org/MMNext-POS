@@ -115,7 +115,7 @@ namespace MMNextPOS.WinForms
 
             _newSaleButton = AppendToolbarButton("＋ New Sale", async (s, e) => await OpenSaleDialogAsync<NewSaleForm>(), 170);
             BrandTheme.StylePayButton(_newSaleButton);
-            _newSaleButton.Font = new Font(BrandTheme.FontFamily, 13F, FontStyle.Bold);
+            _newSaleButton.Font = BrandTheme.TouchButtonFont;
             _newSaleButton.ToolTip = "Start a new sale";
             _newSaleButton.Visible = canSell;
 
@@ -237,7 +237,7 @@ namespace MMNextPOS.WinForms
                 Text = label + ":",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 Size = new Size(110, 48),
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -280,7 +280,7 @@ namespace MMNextPOS.WinForms
         private static CardPanel SummaryCard(string title, Color accent, out NativeLabel valueLabel)
         {
             var card = BrandTheme.CreateKpiCard(title, accent, out valueLabel);
-            valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+                valueLabel.Font = BrandTheme.KpiStripFont;
             return card;
         }
 
@@ -396,14 +396,14 @@ namespace MMNextPOS.WinForms
                     break;
                 case "TotalAmount":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = _totalCellFont ??= new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = _totalCellFont ??= BrandTheme.BodyStrongFont;
                     break;
                 case "Status":
                     e.Value = FormLocalizer.Translate(sale.Status ?? string.Empty);
                     e.FormattingApplied = true;
                     if (e.CellStyle != null)
                     {
-                        e.CellStyle.Font = _statusCellFont ??= new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold);
+                        e.CellStyle.Font = _statusCellFont ??= BrandTheme.SmallStrongFont;
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                         (e.CellStyle.BackColor, e.CellStyle.ForeColor) = sale.Status switch
                         {

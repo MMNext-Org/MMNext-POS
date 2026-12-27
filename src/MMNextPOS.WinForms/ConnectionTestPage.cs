@@ -16,9 +16,14 @@ namespace MMNextPOS.WinForms
     /// service. All colours come from <see cref="BrandTheme"/> so the
     /// 5 themes keep working.
     /// </summary>
-    public class ConnectionTestPage : UserControl
+    // AsyncFormBase (not UserControl) so the page localizes like
+    // every other settings page and its async work is cancelled
+    // when the page is disposed.
+    public class ConnectionTestPage : AsyncFormBase
     {
         private readonly IConnectionTestService _connectionTestService;
+        private bool _busy;
+        private bool _connected;
 
         private NativeButton _testButton = null!;
         private NativeButton _serverInfoButton = null!;
@@ -38,6 +43,7 @@ namespace MMNextPOS.WinForms
 
         private void InitializeComponent()
         {
+            Text = "DB Connection Test";
             Dock = DockStyle.Fill;
             BackColor = BrandTheme.Cream;
             ForeColor = BrandTheme.Text;
@@ -53,7 +59,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Database Connection Test",
                 Font = BrandTheme.TitleFont,
-                ForeColor = Color.White,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = Color.Transparent,
                 Dock = DockStyle.Top,
                 AutoSize = true
@@ -87,7 +93,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font(BrandTheme.FontFamily, 20F, FontStyle.Bold),
+                Font = BrandTheme.TitleFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Blend(BrandTheme.CreamAlt, BrandTheme.Surface, 0.4),
                 Margin = new Padding(0, 0, 0, 8)
@@ -122,7 +128,7 @@ namespace MMNextPOS.WinForms
                 Text = "Test Connection",
                 Width = 220,
                 Height = 52,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.TouchButtonFont,
                 Margin = new Padding(0, 0, 10, 0)
             };
             BrandTheme.StylePrimaryButton(_testButton);
@@ -133,7 +139,7 @@ namespace MMNextPOS.WinForms
                 Text = "Get Server Info",
                 Width = 220,
                 Height = 52,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.TouchButtonFont,
                 Margin = new Padding(0, 0, 10, 0),
                 Enabled = false
             };
@@ -188,7 +194,7 @@ namespace MMNextPOS.WinForms
                 Text = "Press \"Test Connection\" to verify the database connection.",
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Surface
             };
@@ -196,7 +202,7 @@ namespace MMNextPOS.WinForms
             _detailsMemo = new NativeMemoEdit
             {
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Properties = { ReadOnly = true }
             };
             BrandTheme.StyleInput(_detailsMemo);
@@ -214,7 +220,7 @@ namespace MMNextPOS.WinForms
         private static CardPanel KpiCard(string title, Color accent, out NativeLabel valueLabel)
         {
             var card = BrandTheme.CreateKpiCard(title, accent, out valueLabel);
-            valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+            valueLabel.Font = BrandTheme.KpiStripFont;
             valueLabel.Text = "—";
             return card;
         }
@@ -227,59 +233,85 @@ namespace MMNextPOS.WinForms
             _statusBadge.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.75);
         }
 
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            if (IsDisposed) return;
+            _testButton.Enabled = !busy;
+            _serverInfoButton.Enabled = !busy && _connected;
+            SetWaitCursor(busy);
+        }
+
         private async System.Threading.Tasks.Task TestConnectionAsync()
         {
+            if (_busy) return;
+            SetBusy(true);
             try
             {
-                UseWaitCursor = true;
-                _testButton.Enabled = false;
                 _resultLabel.Text = FormLocalizer.TranslateMessage("Testing connection...");
                 _resultLabel.ForeColor = BrandTheme.MutedText;
                 SetBadge("Testing", BrandTheme.Warning, BrandTheme.WarningText);
 
-                var result = await _connectionTestService.TestConnectionAsync();
+                var result = await _connectionTestService.TestConnectionAsync(CancellationToken);
+                if (IsDisposed) return;
 
-                _kpiLatency.Text = $"{result.LatencyMs:#,##0} ms";
-                if (result.Success)
+                if (result != null && result.Success)
                 {
+                    _connected = true;
+                    _kpiLatency.Text = $"{result.LatencyMs:#,##0} ms";
                     _resultLabel.Text = FormLocalizer.TranslateMessage($"SUCCESS - Connected in {result.LatencyMs}ms. Server version: {result.ServerVersion}");
                     _resultLabel.ForeColor = BrandTheme.PrimaryText;
                     SetBadge("Connected", BrandTheme.Primary, BrandTheme.PrimaryText);
                     _kpiServerVersion.Text = result.ServerVersion ?? "—";
-                    _serverInfoButton.Enabled = true;
                     _detailsMemo.Text = $"Latency: {result.LatencyMs} ms\r\nServer version: {result.ServerVersion}";
                 }
                 else
                 {
-                    _resultLabel.Text = $"FAILED - {result.ErrorMessage}";
+                    _connected = false;
+                    // Clear stale KPIs from an earlier successful test.
+                    _kpiLatency.Text = result == null ? "—" : $"{result.LatencyMs:#,##0} ms";
+                    _kpiServerVersion.Text = "—";
+                    _kpiTableCount.Text = "—";
+                    _kpiDatabaseSize.Text = "—";
+                    _resultLabel.Text = FormLocalizer.TranslateMessage(
+                        $"FAILED - {result?.ErrorMessage ?? "Unknown error"}");
                     _resultLabel.ForeColor = BrandTheme.DangerText;
                     SetBadge("Failed", BrandTheme.Danger, BrandTheme.DangerText);
-                    _serverInfoButton.Enabled = false;
-                    _detailsMemo.Text = $"Error: {result.ErrorMessage}\r\nLatency: {result.LatencyMs} ms";
+                    _detailsMemo.Text = $"Error: {result?.ErrorMessage}\r\nLatency: {result?.LatencyMs} ms";
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // Page closing; nothing to show.
             }
             catch (Exception ex)
             {
-                _resultLabel.Text = $"FAILED - {ex.Message}";
+                if (IsDisposed) return;
+                _connected = false;
+                _resultLabel.Text = FormLocalizer.TranslateMessage($"FAILED - {ex.Message}");
                 _resultLabel.ForeColor = BrandTheme.DangerText;
                 SetBadge("Failed", BrandTheme.Danger, BrandTheme.DangerText);
-                _detailsMemo.Text = ex.ToString();
+                // Message only: a full stack trace can leak connection
+                // details into a screenshot-able details box.
+                _detailsMemo.Text = $"Error: {ex.Message}";
             }
             finally
             {
-                UseWaitCursor = false;
-                _testButton.Enabled = true;
+                SetBusy(false);
             }
         }
 
         private async System.Threading.Tasks.Task LoadServerInfoAsync()
         {
+            if (_busy) return;
+            SetBusy(true);
             try
             {
-                UseWaitCursor = true;
-
-                var info = await _connectionTestService.GetServerInfoAsync();
-                var sizeBytes = await _connectionTestService.GetDatabaseSizeBytesAsync();
+                var info = await _connectionTestService.GetServerInfoAsync(CancellationToken);
+                var sizeBytes = await _connectionTestService.GetDatabaseSizeBytesAsync(CancellationToken);
+                if (IsDisposed) return;
+                if (info == null)
+                    throw new InvalidOperationException("Server info is not available.");
 
                 _kpiServerVersion.Text = info.Version;
                 _kpiTableCount.Text = CommercialListUi.Count(info.TableCount);
@@ -291,14 +323,19 @@ namespace MMNextPOS.WinForms
                     $"Database size  : {sizeBytes / (1024.0 * 1024.0):F2} MB\r\n" +
                     $"Server time    : {info.ServerTime:yyyy-MM-dd HH:mm:ss} UTC";
             }
+            catch (OperationCanceledException)
+            {
+                // Page closing; nothing to show.
+            }
             catch (Exception ex)
             {
+                if (IsDisposed) return;
                 _resultLabel.Text = FormLocalizer.TranslateMessage($"Failed to read server info: {ex.Message}");
                 _resultLabel.ForeColor = BrandTheme.DangerText;
             }
             finally
             {
-                UseWaitCursor = false;
+                SetBusy(false);
             }
         }
     }

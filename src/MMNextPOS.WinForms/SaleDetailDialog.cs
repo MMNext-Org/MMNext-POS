@@ -71,7 +71,7 @@ namespace MMNextPOS.WinForms
                 Text = $"Subtotal: {sale.SubTotal:#,##0} Ks    Discount: {sale.DiscountAmount:#,##0} Ks    " +
                        $"Tax: {sale.TaxAmount:#,##0} Ks    Total: {sale.TotalAmount:#,##0} Ks    " +
                        $"Paid: {sale.PaidAmount:#,##0} Ks    Change: {sale.ChangeAmount:#,##0} Ks",
-                Font = new Font(BrandTheme.FontFamily, 11.5F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.CreamAlt,
                 Dock = DockStyle.Bottom,
@@ -243,7 +243,7 @@ namespace MMNextPOS.WinForms
             Text = text,
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
-            Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+            Font = BrandTheme.SmallStrongFont,
             ForeColor = BrandTheme.Text,
             BackColor = BrandTheme.Surface,
             TextAlign = ContentAlignment.MiddleRight,

@@ -66,7 +66,7 @@ namespace MMNextPOS.WinForms.Reports
                 Width = 124,
                 Height = 48,
                 Margin = new Padding(8, 0, 0, 0),
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(okButton);
             okButton.Click += (s, e) =>
@@ -121,7 +121,7 @@ namespace MMNextPOS.WinForms.Reports
         {
             Text = text,
             Dock = DockStyle.Fill,
-            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+            Font = BrandTheme.SmallStrongFont,
             ForeColor = BrandTheme.Text,
             BackColor = Color.Transparent,
             TextAlign = ContentAlignment.MiddleRight,

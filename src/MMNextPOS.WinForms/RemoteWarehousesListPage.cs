@@ -120,7 +120,7 @@ namespace MMNextPOS.WinForms
                         if (age > TimeSpan.FromHours(24) && e.CellStyle != null)
                         {
                             e.CellStyle.ForeColor = BrandTheme.DangerText;
-                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                            e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         }
                     }
                     else

@@ -144,7 +144,7 @@ namespace MMNextPOS.WinForms
                         if (margin < 0 && e.CellStyle != null)
                         {
                             e.CellStyle.ForeColor = BrandTheme.DangerText;
-                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                            e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         }
                     }
                     else
@@ -161,7 +161,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
                 case "StockStatus":
@@ -193,7 +193,7 @@ namespace MMNextPOS.WinForms
                         if (days <= 30 && e.CellStyle != null)
                         {
                             e.CellStyle.ForeColor = BrandTheme.DangerText;
-                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                            e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         }
                     }
                     else

@@ -15,14 +15,43 @@ namespace MMNextPOS.WinForms
     /// <summary>
     /// Commercial POS printers page: KPI header (printers, defaults,
     /// receipt printers, cash-drawer printers), document-type filter and
-    /// default / drawer / auto-cut / status badges. The list still shows
-    /// active printer configurations only, as before.
+    /// default / drawer / auto-cut / status badges. Inactive
+    /// configurations stay listed (status filter) so they can be
+    /// reactivated instead of disappearing from the page.
     /// </summary>
     public partial class PrinterSettingsListPage : ListPage<PrinterSetting, IPrinterSettingService>
     {
         private NativeComboBoxEdit _documentCombo = null!;
+        private NativeComboBoxEdit _statusCombo = null!;
         private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
         private bool _suppressFilterEvents;
+        private bool _busy;
+        private Font? _boldCellFont;
+        private string? _boldCellFontFamily;
+
+        // CellFormatting fires per cell per paint: allocating a Font
+        // there leaks GDI handles. Cache one, keyed by family so a
+        // language/font switch still picks the new family up.
+        private Font BoldCellFont
+        {
+            get
+            {
+                if (_boldCellFont == null || _boldCellFontFamily != BrandTheme.FontFamily)
+                {
+                    _boldCellFont?.Dispose();
+                    _boldCellFontFamily = BrandTheme.FontFamily;
+                    _boldCellFont = new Font(_boldCellFontFamily, BrandTheme.BodySize, FontStyle.Bold);
+                }
+                return _boldCellFont;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _boldCellFont?.Dispose();
+            base.Dispose(disposing);
+        }
 
         public PrinterSettingsListPage(IPrinterSettingService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
@@ -38,6 +67,9 @@ namespace MMNextPOS.WinForms
             _documentCombo = CommercialListUi.AddFilterCombo(bar, "Document", 200,
                 "All", "Receipt", "Invoice", "Voucher", "Label", "Report");
             _documentCombo.EditValueChanged += (s, e) => { if (!_suppressFilterEvents) _ = LoadAsync(); };
+            _statusCombo = CommercialListUi.AddFilterCombo(bar, "Status", 170,
+                "All", "Active", "Inactive");
+            _statusCombo.EditValueChanged += (s, e) => { if (!_suppressFilterEvents) _ = LoadAsync(); };
             _kpiValues = CommercialListUi.AttachKpiStrip(_toolbar,
                 ("Printers", BrandTheme.Primary),
                 ("Default Printers", BrandTheme.Accent),
@@ -50,7 +82,11 @@ namespace MMNextPOS.WinForms
         protected override void ClearFilters()
         {
             _suppressFilterEvents = true;
-            try { _documentCombo.SelectedIndex = 0; }
+            try
+            {
+                _documentCombo.SelectedIndex = 0;
+                _statusCombo.SelectedIndex = 0;
+            }
             finally { _suppressFilterEvents = false; }
             base.ClearFilters();
         }
@@ -77,22 +113,24 @@ namespace MMNextPOS.WinForms
 
         private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not PrinterSetting printer) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _grid.Rows.Count ||
+                e.ColumnIndex < 0 || e.ColumnIndex >= _grid.Columns.Count ||
+                _grid.Rows[e.RowIndex].DataBoundItem is not PrinterSetting printer) return;
             switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
             {
                 case "Code":
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     }
                     break;
                 case "Name":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     break;
                 case "DocumentType":
-                    e.Value = FormLocalizer.Translate(printer.DocumentType);
+                    e.Value = FormLocalizer.Translate(printer.DocumentType ?? string.Empty);
                     e.FormattingApplied = true;
                     CommercialListUi.Badge(e.CellStyle, BrandTheme.CreamAlt, BrandTheme.Text);
                     break;
@@ -138,7 +176,12 @@ namespace MMNextPOS.WinForms
 
         protected override async Task<IEnumerable<PrinterSetting>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            var all = (await _service.GetActiveAsync(cancellationToken)).ToList();
+            // All configurations, not active-only: an inactive printer
+            // must remain visible so it can be edited/reactivated.
+            var all = ((await _service.GetAllAsync(cancellationToken))
+                ?? Enumerable.Empty<PrinterSetting>())
+                .Where(p => !p.IsDeleted)
+                .ToList();
 
             if (_kpiValues.Length >= 4)
             {
@@ -149,40 +192,72 @@ namespace MMNextPOS.WinForms
                 _kpiValues[3].Text = CommercialListUi.Count(all.Count(p => p.OpenCashDrawer));
             }
 
+            // SelectedIndex, not Text: filter logic must not depend on
+            // the (localized) display text of the combos.
             IEnumerable<PrinterSetting> filtered = all;
-            if (_documentCombo.Text != "All")
+            if (_documentCombo.SelectedIndex > 0)
+            {
+                var documentType = _documentCombo.SelectedItem?.ToString();
                 filtered = filtered.Where(p => string.Equals(
-                    p.DocumentType, _documentCombo.Text, StringComparison.OrdinalIgnoreCase));
+                    p.DocumentType, documentType, StringComparison.OrdinalIgnoreCase));
+            }
+            if (_statusCombo.SelectedIndex == 1) filtered = filtered.Where(p => p.IsActive);
+            else if (_statusCombo.SelectedIndex == 2) filtered = filtered.Where(p => !p.IsActive);
             return filtered.ToList();
         }
 
         protected override async Task OnNewAsync()
         {
-            using var dialog = _serviceProvider.GetRequiredService<PrinterSettingEditForm>();
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            // Toolbar stays enabled during the save: a second click
+            // would open a second dialog and can insert a duplicate.
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                var entity = new PrinterSetting();
-                dialog.SaveEntityData(entity);
-                await _service.AddAsync(entity, CancellationToken);
-                if (entity.IsDefault)
-                    await _service.SetDefaultAsync(entity.Id, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<PrinterSettingEditForm>();
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    var entity = new PrinterSetting();
+                    dialog.SaveEntityData(entity);
+                    await _service.AddAsync(entity, CancellationToken);
+                    if (entity.IsDefault &&
+                        !await _service.SetDefaultAsync(entity.Id, CancellationToken))
+                        throw new InvalidOperationException(
+                            "Printer saved, but it could not be set as the default printer.");
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
         }
 
         protected override async Task OnEditAsync(PrinterSetting entity)
         {
-            using var dialog = _serviceProvider.GetRequiredService<PrinterSettingEditForm>();
-            dialog.LoadEntityData(entity);
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                var wasDefault = entity.IsDefault;
-                dialog.SaveEntityData(entity);
-                await _service.UpdateAsync(entity, CancellationToken);
-                if (entity.IsDefault && !wasDefault)
-                    await _service.SetDefaultAsync(entity.Id, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<PrinterSettingEditForm>();
+                dialog.LoadEntityData(entity);
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    var wasDefault = entity.IsDefault;
+                    var wasDocumentType = entity.DocumentType;
+                    dialog.SaveEntityData(entity);
+                    await _service.UpdateAsync(entity, CancellationToken);
+                    // Re-assert the default when it was just switched on
+                    // or the document type changed (the old type may
+                    // still hold another default for the new type).
+                    if (entity.IsDefault &&
+                        (!wasDefault ||
+                         !string.Equals(wasDocumentType, entity.DocumentType,
+                             StringComparison.OrdinalIgnoreCase)) &&
+                        !await _service.SetDefaultAsync(entity.Id, CancellationToken))
+                        throw new InvalidOperationException(
+                            "Printer saved, but it could not be set as the default printer.");
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)

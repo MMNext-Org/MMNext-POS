@@ -23,6 +23,33 @@ namespace MMNextPOS.WinForms
         private NativeComboBoxEdit _pinCombo = null!;
         private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
         private bool _suppressFilterEvents;
+        private bool _busy;
+        private Font? _boldCellFont;
+        private string? _boldCellFontFamily;
+
+        // CellFormatting fires per cell per paint: allocating a Font
+        // there leaks GDI handles. Cache one, keyed by family so a
+        // language/font switch still picks the new family up.
+        private Font BoldCellFont
+        {
+            get
+            {
+                if (_boldCellFont == null || _boldCellFontFamily != BrandTheme.FontFamily)
+                {
+                    _boldCellFont?.Dispose();
+                    _boldCellFontFamily = BrandTheme.FontFamily;
+                    _boldCellFont = new Font(_boldCellFontFamily, BrandTheme.BodySize, FontStyle.Bold);
+                }
+                return _boldCellFont;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _boldCellFont?.Dispose();
+            base.Dispose(disposing);
+        }
 
         public UsersListPage(IUserService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
@@ -69,10 +96,16 @@ namespace MMNextPOS.WinForms
 
         private async Task OnSetPinAsync()
         {
+            if (_busy) return;
             var user = SelectedEntity;
             if (user == null)
             {
                 ShowInfo("Please select a user first.");
+                return;
+            }
+            if (!user.IsActive)
+            {
+                ShowError("Cannot set a PIN for an inactive user. Activate the user first.");
                 return;
             }
             var auth = _serviceProvider.GetService<IPosAuthService>();
@@ -90,16 +123,22 @@ namespace MMNextPOS.WinForms
                 ShowError("Username in the dialog must match the selected user.");
                 return;
             }
+            _busy = true;
             try
             {
                 await auth.SetPinAsync(user.Id, dialog.Pin, CancellationToken);
                 ShowInfo($"PIN set for {user.Username}. They can now use Cashier PIN Login.");
                 await LoadAsync();
             }
+            catch (OperationCanceledException)
+            {
+                // Page closing; nothing to show.
+            }
             catch (Exception ex)
             {
                 ShowError($"Failed to set PIN: {ex.Message}");
             }
+            finally { _busy = false; }
         }
 
         protected override void ConfigureColumns(DataGridView view)
@@ -119,12 +158,14 @@ namespace MMNextPOS.WinForms
 
         private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not User user) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _grid.Rows.Count ||
+                e.ColumnIndex < 0 || e.ColumnIndex >= _grid.Columns.Count ||
+                _grid.Rows[e.RowIndex].DataBoundItem is not User user) return;
             switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
             {
                 case "Username":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     break;
                 case "LastLoginAt":
                     e.Value = user.LastLoginAt.HasValue
@@ -155,7 +196,8 @@ namespace MMNextPOS.WinForms
 
         protected override async Task<IEnumerable<User>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            var all = (await _service.GetAllAsync(cancellationToken)).ToList();
+            var all = ((await _service.GetAllAsync(cancellationToken))
+                ?? Enumerable.Empty<User>()).ToList();
 
             if (_kpiValues.Length >= 4)
             {
@@ -167,43 +209,129 @@ namespace MMNextPOS.WinForms
                     all.Count(u => u.LastLoginAt == null));
             }
 
+            // SelectedIndex, not Text: filter logic must not depend on
+            // the (localized) display text of the combos.
             IEnumerable<User> filtered = all;
-            if (_statusCombo.Text == "Active") filtered = filtered.Where(u => u.IsActive);
-            else if (_statusCombo.Text == "Inactive") filtered = filtered.Where(u => !u.IsActive);
-            if (_pinCombo.Text == "PIN Set")
+            if (_statusCombo.SelectedIndex == 1) filtered = filtered.Where(u => u.IsActive);
+            else if (_statusCombo.SelectedIndex == 2) filtered = filtered.Where(u => !u.IsActive);
+            if (_pinCombo.SelectedIndex == 1)
                 filtered = filtered.Where(u => !string.IsNullOrEmpty(u.PinHash));
-            else if (_pinCombo.Text == "No PIN")
+            else if (_pinCombo.SelectedIndex == 2)
                 filtered = filtered.Where(u => string.IsNullOrEmpty(u.PinHash));
             return filtered.ToList();
         }
 
         protected override async Task OnNewAsync()
         {
-            using var dialog = _serviceProvider.GetRequiredService<UserEditForm>();
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            // Toolbar stays enabled during the save: a second click
+            // would open a second dialog and can insert a duplicate.
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                var entity = new User();
-                dialog.SaveEntityData(entity);
-                await _service.AddAsync(entity, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<UserEditForm>();
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    var entity = new User();
+                    dialog.SaveEntityData(entity);
+                    await _service.AddAsync(entity, CancellationToken);
+                    await SyncRolesAsync(dialog, entity);
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
         }
 
         protected override async Task OnEditAsync(User entity)
         {
-            using var dialog = _serviceProvider.GetRequiredService<UserEditForm>();
-            dialog.LoadEntityData(entity);
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                dialog.SaveEntityData(entity);
-                await _service.UpdateAsync(entity, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<UserEditForm>();
+                dialog.LoadEntityData(entity);
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    dialog.SaveEntityData(entity);
+                    if (!entity.IsActive && IsCurrentUser(entity.Id))
+                        throw new InvalidOperationException(
+                            "You cannot deactivate your own account while signed in.");
+                    await _service.UpdateAsync(entity, CancellationToken);
+                    await SyncRolesAsync(dialog, entity);
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
+        }
+
+        /// <summary>
+        /// Applies the role picker selection. Skipped when the picker
+        /// never loaded, so a load failure cannot wipe assignments.
+        /// </summary>
+        private async Task SyncRolesAsync(UserEditForm dialog, User entity)
+        {
+            if (!dialog.RolesLoaded)
+                return;
+            var userRoles = _serviceProvider.GetService<IUserRoleService>();
+            if (userRoles == null)
+                throw new InvalidOperationException(
+                    "User saved, but role assignment is not available.");
+
+            var selected = dialog.SelectedRoleIds.ToHashSet();
+            var existing = ((await userRoles.GetAllAsync(CancellationToken))
+                ?? Enumerable.Empty<UserRole>())
+                .Where(a => a.UserId == entity.Id)
+                .ToList();
+
+            foreach (var assignment in existing.Where(a => !selected.Contains(a.RoleId)))
+                await userRoles.DeleteAsync(assignment.Id, CancellationToken);
+            foreach (var roleId in selected.Where(id => existing.All(a => a.RoleId != id)))
+            {
+                await userRoles.AddAsync(
+                    new UserRole { UserId = entity.Id, RoleId = roleId },
+                    CancellationToken);
+            }
+        }
+
+        private bool IsCurrentUser(int userId)
+        {
+            var session = _serviceProvider.GetService<IUserSession>();
+            return session?.CurrentUser?.Id == userId;
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)
         {
+            if (IsCurrentUser(id))
+                throw new InvalidOperationException(
+                    "You cannot delete your own account while signed in.");
             await _service.DeleteAsync(id, cancellationToken);
+        }
+
+        /// <summary>
+        /// The PIN column holds the PIN hash (only a badge is shown);
+        /// the base CSV export writes raw cell values, so hide that
+        /// column for the duration of the export.
+        /// </summary>
+        protected override async Task ExportCsvAsync()
+        {
+            var pinColumn = _grid.Columns
+                .Cast<DataGridViewColumn>()
+                .FirstOrDefault(c => c.DataPropertyName == "PinHash");
+            if (pinColumn == null)
+            {
+                await base.ExportCsvAsync();
+                return;
+            }
+            var wasVisible = pinColumn.Visible;
+            pinColumn.Visible = false;
+            try
+            {
+                await base.ExportCsvAsync();
+            }
+            finally
+            {
+                pinColumn.Visible = wasVisible;
+            }
         }
     }
 }

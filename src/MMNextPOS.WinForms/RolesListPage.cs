@@ -26,6 +26,34 @@ namespace MMNextPOS.WinForms
         private NativeComboBoxEdit _statusCombo = null!;
         private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
         private bool _suppressFilterEvents;
+        private List<Role> _loadedRoles = new();
+        private bool _busy;
+        private Font? _boldCellFont;
+        private string? _boldCellFontFamily;
+
+        // CellFormatting fires per cell per paint: allocating a Font
+        // there leaks GDI handles. Cache one, keyed by family so a
+        // language/font switch still picks the new family up.
+        private Font BoldCellFont
+        {
+            get
+            {
+                if (_boldCellFont == null || _boldCellFontFamily != BrandTheme.FontFamily)
+                {
+                    _boldCellFont?.Dispose();
+                    _boldCellFontFamily = BrandTheme.FontFamily;
+                    _boldCellFont = new Font(_boldCellFontFamily, BrandTheme.BodySize, FontStyle.Bold);
+                }
+                return _boldCellFont;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _boldCellFont?.Dispose();
+            base.Dispose(disposing);
+        }
 
         public RolesListPage(IRoleService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
@@ -72,7 +100,9 @@ namespace MMNextPOS.WinForms
 
         private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not Role role) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _grid.Rows.Count ||
+                e.ColumnIndex < 0 || e.ColumnIndex >= _grid.Columns.Count ||
+                _grid.Rows[e.RowIndex].DataBoundItem is not Role role) return;
             switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
             {
                 case "Code":
@@ -83,12 +113,12 @@ namespace MMNextPOS.WinForms
                     else if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     }
                     break;
                 case "Name":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     break;
                 case "IsActive":
                     e.Value = FormLocalizer.Translate(role.IsActive ? "Active" : "Inactive");
@@ -103,7 +133,9 @@ namespace MMNextPOS.WinForms
 
         protected override async Task<IEnumerable<Role>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            var all = (await _service.GetAllAsync(cancellationToken)).ToList();
+            var all = ((await _service.GetAllAsync(cancellationToken))
+                ?? Enumerable.Empty<Role>()).ToList();
+            _loadedRoles = all;
 
             if (_kpiValues.Length >= 4)
             {
@@ -113,38 +145,60 @@ namespace MMNextPOS.WinForms
                 _kpiValues[3].Text = CommercialListUi.Count(all.Count(IsSystemRole));
             }
 
+            // SelectedIndex, not Text: filter logic must not depend on
+            // the (localized) display text of the combo.
             IEnumerable<Role> filtered = all;
-            if (_statusCombo.Text == "Active") filtered = filtered.Where(r => r.IsActive);
-            else if (_statusCombo.Text == "Inactive") filtered = filtered.Where(r => !r.IsActive);
+            if (_statusCombo.SelectedIndex == 1) filtered = filtered.Where(r => r.IsActive);
+            else if (_statusCombo.SelectedIndex == 2) filtered = filtered.Where(r => !r.IsActive);
             return filtered.ToList();
         }
 
         protected override async Task OnNewAsync()
         {
-            using var dialog = _serviceProvider.GetRequiredService<RoleEditForm>();
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            // Toolbar stays enabled during the save: a second click
+            // would open a second dialog and can insert a duplicate.
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                var entity = new Role();
-                dialog.SaveEntityData(entity);
-                await _service.AddAsync(entity, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<RoleEditForm>();
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    var entity = new Role();
+                    dialog.SaveEntityData(entity);
+                    await _service.AddAsync(entity, CancellationToken);
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
         }
 
         protected override async Task OnEditAsync(Role entity)
         {
-            using var dialog = _serviceProvider.GetRequiredService<RoleEditForm>();
-            dialog.LoadEntityData(entity);
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                dialog.SaveEntityData(entity);
-                await _service.UpdateAsync(entity, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<RoleEditForm>();
+                dialog.LoadEntityData(entity);
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    dialog.SaveEntityData(entity);
+                    await _service.UpdateAsync(entity, CancellationToken);
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)
         {
+            // Deleting a built-in role breaks every navigation /
+            // permission gate that compares against its code.
+            var role = _loadedRoles.FirstOrDefault(r => r.Id == id);
+            if (role != null && IsSystemRole(role))
+                throw new InvalidOperationException(
+                    $"The built-in '{role.Code}' role cannot be deleted.");
             await _service.DeleteAsync(id, cancellationToken);
         }
     }

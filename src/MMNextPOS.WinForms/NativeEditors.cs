@@ -412,6 +412,7 @@ namespace MMNextPOS.WinForms
 
         public NativeTextEdit()
         {
+            Font = BrandTheme.BodyFont;
             AutoSize = false;
             Appearance = new NativeAppearance(this);
             Properties = new NativeTextEditProperties(this);
@@ -512,6 +513,7 @@ namespace MMNextPOS.WinForms
 
         public NativeMemoEdit()
         {
+            Font = BrandTheme.BodyFont;
             Multiline = true;
             WordWrap = true;
             ScrollBars = ScrollBars.Vertical;
@@ -641,6 +643,7 @@ namespace MMNextPOS.WinForms
 
         protected NativeComboBoxBase()
         {
+            Font = BrandTheme.BodyFont;
             Appearance = new NativeAppearance(this);
         }
 
@@ -1082,6 +1085,7 @@ namespace MMNextPOS.WinForms
 
         public NativeDateEdit()
         {
+            Font = BrandTheme.BodyFont;
             Format = DateTimePickerFormat.Custom;
             CustomFormat = "yyyy-MM-dd";
             ShowUpDown = false;
@@ -1309,6 +1313,7 @@ namespace MMNextPOS.WinForms
 
         public NativeSpinEdit()
         {
+            Font = BrandTheme.BodyFont;
             Minimum = 0m;
             Maximum = 1000000m;
             Increment = 1m;
@@ -1432,6 +1437,7 @@ namespace MMNextPOS.WinForms
 
         public NativeCheckEdit()
         {
+            Font = BrandTheme.BodyFont;
             Appearance = new NativeAppearance(this);
             Properties = new NativeCheckEditProperties(this);
         }
@@ -1507,6 +1513,7 @@ namespace MMNextPOS.WinForms
 
         public NativeButton()
         {
+            Font = BrandTheme.TouchButtonFont;
             Appearance = new NativeAppearance(this, ApplyTextAlignment);
             // Commercial POS touch standard: never below 48px tall.
             MinimumSize = new System.Drawing.Size(0, 48);
@@ -1611,6 +1618,7 @@ namespace MMNextPOS.WinForms
 
         public NativeLabel()
         {
+            Font = BrandTheme.BodyFont;
             // Labels sit in Dock=Fill table cells; center vertically.
             TextAlign = ContentAlignment.MiddleLeft;
             Appearance = new NativeAppearance(this, ApplyTextAlignment);
@@ -1746,6 +1754,7 @@ namespace MMNextPOS.WinForms
 
         public NativeColorEdit()
         {
+            Font = BrandTheme.BodyFont;
             FlatStyle = FlatStyle.Flat;
             TextAlign = ContentAlignment.MiddleCenter;
             Click += OnClick;

@@ -185,7 +185,7 @@ namespace MMNextPOS.WinForms
                     break;
                 case "NetAmount":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "OutstandingPayable":
                     var payable = PayableFor(purchase);
@@ -194,7 +194,7 @@ namespace MMNextPOS.WinForms
                     if (payable > 0 && e.CellStyle != null)
                     {
                         e.CellStyle.ForeColor = BrandTheme.DangerText;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
                 case "PaymentStatus":

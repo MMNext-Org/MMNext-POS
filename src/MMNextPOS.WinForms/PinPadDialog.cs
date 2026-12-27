@@ -32,7 +32,7 @@ namespace MMNextPOS.WinForms
                 TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = BrandTheme.Surface,
                 Appearance = { ForeColor = BrandTheme.PrimaryText },
-                Font = new Font(BrandTheme.FontFamily, 18F, FontStyle.Bold)
+                Font = BrandTheme.HeadingLargeFont
             };
             Controls.Add(_dotsLabel);
 
@@ -57,7 +57,7 @@ namespace MMNextPOS.WinForms
                     Text = label,
                     Dock = DockStyle.Fill,
                     Margin = new Padding(4),
-                    Font = new Font(BrandTheme.FontFamily, label.Length == 1 ? 16F : 10F, FontStyle.Bold)
+                    Font = label.Length == 1 ? BrandTheme.HeadingLargeFont : BrandTheme.CaptionStrongFont
                 };
                 if (label is "Clear" or "⌫")
                     BrandTheme.StyleGhostButton(key);
@@ -155,14 +155,14 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold)
+                Font = BrandTheme.SmallStrongFont
             }, 0, 2);
 
             _usernameEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
                 Text = prefillUsername ?? string.Empty,
-                Font = new Font(BrandTheme.FontFamily, 12F),
+                Font = BrandTheme.InputFont,
                 Properties = { NullValuePrompt = "Cashier username", NullValuePromptShowForEmptyValue = true }
             };
             BrandTheme.StyleInput(_usernameEdit);
@@ -182,7 +182,7 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 6, 6, 0),
                 Enabled = false,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_okButton);
             _okButton.Click += (s, e) => DialogResult = DialogResult.OK;

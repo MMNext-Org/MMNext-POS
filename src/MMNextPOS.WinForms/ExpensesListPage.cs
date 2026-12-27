@@ -162,7 +162,7 @@ namespace MMNextPOS.WinForms
                 case "Amount":
                     if (e.CellStyle != null)
                     {
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         e.CellStyle.ForeColor = BrandTheme.DangerText;
                     }
                     break;

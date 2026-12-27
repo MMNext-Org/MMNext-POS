@@ -102,7 +102,7 @@ namespace MMNextPOS.WinForms
             {
                 case "SerialNumberValue":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "ProductId":
                     e.Value = _productNames.TryGetValue(serial.ProductId, out var product)
@@ -152,7 +152,7 @@ namespace MMNextPOS.WinForms
                         if (days <= 30 && e.CellStyle != null)
                         {
                             e.CellStyle.ForeColor = BrandTheme.DangerText;
-                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                            e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         }
                     }
                     else

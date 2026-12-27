@@ -190,7 +190,7 @@ namespace MMNextPOS.WinForms
                 TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = BrandTheme.Warning,
                 Appearance = { ForeColor = Color.White },
-                Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold)
+                Font = BrandTheme.BodyStrongFont
             };
             grid.Controls.Add(_badgeLabel, 1, 0);
             var bar = BrandTheme.CreateAccentBar();
@@ -203,7 +203,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Surface,
                 Appearance = { ForeColor = BrandTheme.MutedText },
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+                Font = BrandTheme.BodyStrongFont
             };
             grid.Controls.Add(_statusLabel, 0, 2);
             grid.SetColumnSpan(_statusLabel, 2);
@@ -222,7 +222,7 @@ namespace MMNextPOS.WinForms
             row.Controls.Add(BrandTheme.CreateKpiCard("Cash Out", BrandTheme.Warning, out _kpiCashOut), 4, 0);
             row.Controls.Add(BrandTheme.CreateKpiCard("Expected Cash", BrandTheme.PrimaryDark, out _kpiExpected), 5, 0);
             foreach (var label in new[] { _kpiCashSales, _kpiCardQr, _kpiRefunds, _kpiCashIn, _kpiCashOut, _kpiExpected })
-                label.Font = new Font(BrandTheme.FontFamily, 17F, FontStyle.Bold);
+                label.Font = BrandTheme.KpiStripFont;
             return row;
         }
 
@@ -338,7 +338,7 @@ namespace MMNextPOS.WinForms
                 ScrollBars = ScrollBars.Vertical,
                 BackColor = BrandTheme.Cream,
                 ForeColor = BrandTheme.Text,
-                Font = new Font(BrandTheme.FontFamily, 10.5F),
+                Font = BrandTheme.BodyFont,
                 BorderStyle = BorderStyle.FixedSingle
             };
             grid.Controls.Add(_reportBox, 0, 2);
@@ -379,7 +379,7 @@ namespace MMNextPOS.WinForms
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
                     TextAlign = ContentAlignment.MiddleRight,
                     BackColor = BrandTheme.Surface,
-                    Font = new Font(BrandTheme.FontFamily, 13F, FontStyle.Bold),
+                    Font = BrandTheme.SubtitleFont,
                     Padding = new Padding(0, 0, 12, 0)
                 }, 0, row);
                 var countEdit = new NativeSpinEdit
@@ -400,7 +400,7 @@ namespace MMNextPOS.WinForms
                     TextAlign = ContentAlignment.MiddleRight,
                     BackColor = BrandTheme.Surface,
                     Appearance = { ForeColor = BrandTheme.MutedText },
-                    Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold)
+                    Font = BrandTheme.BodyStrongFont
                 };
                 _denominationSubtotals[denomination] = subtotal;
                 grid.Controls.Add(subtotal, 2, row);
@@ -415,7 +415,7 @@ namespace MMNextPOS.WinForms
                 TextAlign = ContentAlignment.MiddleRight,
                 BackColor = BrandTheme.Surface,
                 Appearance = { ForeColor = BrandTheme.PrimaryText },
-                Font = new Font(BrandTheme.FontFamily, 20F, FontStyle.Bold)
+                Font = BrandTheme.TitleFont
             };
             grid.Controls.Add(_countedLabel, 0, row);
             grid.SetColumnSpan(_countedLabel, 3);
@@ -429,7 +429,7 @@ namespace MMNextPOS.WinForms
                 TextAlign = ContentAlignment.MiddleRight,
                 BackColor = BrandTheme.Surface,
                 Appearance = { ForeColor = BrandTheme.MutedText },
-                Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold)
+                Font = BrandTheme.HeadingLargeFont
             };
             grid.Controls.Add(_varianceLabel, 0, row);
             grid.SetColumnSpan(_varianceLabel, 3);
@@ -582,7 +582,7 @@ namespace MMNextPOS.WinForms
             AutoSizeMode = NativeLabelAutoSizeMode.None,
             BackColor = BrandTheme.Surface,
             Appearance = { ForeColor = BrandTheme.PrimaryText },
-            Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold)
+            Font = BrandTheme.SubtitleFont
         };
 
         private static NativeLabel FieldLabel(string text) => new()
@@ -591,7 +591,7 @@ namespace MMNextPOS.WinForms
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
             BackColor = BrandTheme.Surface,
-            Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+            Font = BrandTheme.BodyStrongFont
         };
 
         private static NativeSpinEdit MoneyEdit()
@@ -810,17 +810,17 @@ namespace MMNextPOS.WinForms
             if (column == "Status")
             {
                 e.CellStyle.ForeColor = row.Status == "Open" ? BrandTheme.PrimaryText : BrandTheme.MutedText;
-                e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                e.CellStyle.Font = BrandTheme.BodyStrongFont;
             }
             else if (column == "Variance" && row.Variance.Contains("(Short)"))
             {
                 e.CellStyle.ForeColor = BrandTheme.DangerText;
-                e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                e.CellStyle.Font = BrandTheme.BodyStrongFont;
             }
             else if (column == "Variance" && (row.Variance.Contains("(Over)") || row.Variance.Contains("(Balanced)")))
             {
                 e.CellStyle.ForeColor = BrandTheme.PrimaryText;
-                e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                e.CellStyle.Font = BrandTheme.BodyStrongFont;
             }
         }
 

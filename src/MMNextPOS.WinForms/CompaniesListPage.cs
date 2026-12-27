@@ -21,6 +21,33 @@ namespace MMNextPOS.WinForms
         private NativeComboBoxEdit _statusCombo = null!;
         private NativeLabel[] _kpiValues = Array.Empty<NativeLabel>();
         private bool _suppressFilterEvents;
+        private bool _busy;
+        private Font? _boldCellFont;
+        private string? _boldCellFontFamily;
+
+        // CellFormatting fires per cell per paint: allocating a Font
+        // there leaks GDI handles. Cache one, keyed by family so a
+        // language/font switch still picks the new family up.
+        private Font BoldCellFont
+        {
+            get
+            {
+                if (_boldCellFont == null || _boldCellFontFamily != BrandTheme.FontFamily)
+                {
+                    _boldCellFont?.Dispose();
+                    _boldCellFontFamily = BrandTheme.FontFamily;
+                    _boldCellFont = new Font(_boldCellFontFamily, BrandTheme.BodySize, FontStyle.Bold);
+                }
+                return _boldCellFont;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _boldCellFont?.Dispose();
+            base.Dispose(disposing);
+        }
 
         public CompaniesListPage(ICompanyService service, IServiceProvider serviceProvider)
             : base(service, serviceProvider)
@@ -71,19 +98,21 @@ namespace MMNextPOS.WinForms
 
         private void Grid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].DataBoundItem is not Company company) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _grid.Rows.Count ||
+                e.ColumnIndex < 0 || e.ColumnIndex >= _grid.Columns.Count ||
+                _grid.Rows[e.RowIndex].DataBoundItem is not Company company) return;
             switch (_grid.Columns[e.ColumnIndex].DataPropertyName)
             {
                 case "Code":
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     }
                     break;
                 case "Name":
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BoldCellFont;
                     break;
                 case "IsActive":
                     e.Value = FormLocalizer.Translate(company.IsActive ? "Active" : "Inactive");
@@ -95,7 +124,8 @@ namespace MMNextPOS.WinForms
 
         protected override async Task<IEnumerable<Company>> GetItemsAsync(CancellationToken cancellationToken)
         {
-            var all = (await _service.GetAllAsync(cancellationToken)).ToList();
+            var all = ((await _service.GetAllAsync(cancellationToken))
+                ?? Enumerable.Empty<Company>()).ToList();
 
             if (_kpiValues.Length >= 4)
             {
@@ -109,38 +139,67 @@ namespace MMNextPOS.WinForms
                     .Count());
             }
 
+            // SelectedIndex, not Text: filter logic must not depend on
+            // the (localized) display text of the combo.
             IEnumerable<Company> filtered = all;
-            if (_statusCombo.Text == "Active") filtered = filtered.Where(c => c.IsActive);
-            else if (_statusCombo.Text == "Inactive") filtered = filtered.Where(c => !c.IsActive);
+            if (_statusCombo.SelectedIndex == 1) filtered = filtered.Where(c => c.IsActive);
+            else if (_statusCombo.SelectedIndex == 2) filtered = filtered.Where(c => !c.IsActive);
             return filtered.ToList();
         }
 
         protected override async Task OnNewAsync()
         {
-            using var dialog = _serviceProvider.GetRequiredService<CompanyEditForm>();
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            // The toolbar stays enabled while the save is in flight;
+            // without this a second click opens a second dialog and
+            // can insert a duplicate company.
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                var entity = new Company();
-                dialog.SaveEntityData(entity);
-                await _service.AddAsync(entity, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<CompanyEditForm>();
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    var entity = new Company();
+                    dialog.SaveEntityData(entity);
+                    await _service.AddAsync(entity, CancellationToken);
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
         }
 
         protected override async Task OnEditAsync(Company entity)
         {
-            using var dialog = _serviceProvider.GetRequiredService<CompanyEditForm>();
-            dialog.LoadEntityData(entity);
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            if (_busy) return;
+            _busy = true;
+            try
             {
-                dialog.SaveEntityData(entity);
-                await _service.UpdateAsync(entity, CancellationToken);
-                await LoadAsync();
+                using var dialog = _serviceProvider.GetRequiredService<CompanyEditForm>();
+                dialog.LoadEntityData(entity);
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    dialog.SaveEntityData(entity);
+                    if (!entity.IsActive && IsOwnCompany(entity.Id))
+                        throw new InvalidOperationException(
+                            "You cannot deactivate the company you are signed in to.");
+                    await _service.UpdateAsync(entity, CancellationToken);
+                    await LoadAsync();
+                }
             }
+            finally { _busy = false; }
+        }
+
+        private bool IsOwnCompany(int companyId)
+        {
+            var session = _serviceProvider.GetService<IUserSession>();
+            return session?.CurrentUser?.CompanyId == companyId;
         }
 
         protected override async Task DeleteAsync(int id, CancellationToken cancellationToken)
         {
+            if (IsOwnCompany(id))
+                throw new InvalidOperationException(
+                    "You cannot delete the company you are signed in to.");
             await _service.DeleteAsync(id, cancellationToken);
         }
     }

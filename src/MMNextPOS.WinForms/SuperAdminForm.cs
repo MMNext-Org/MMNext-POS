@@ -1,11 +1,13 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Net.Mail;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MMNextPOS.Application.Services;
 using MMNextPOS.Domain.Models;
+using MMNextPOS.WinForms.Services;
 
 namespace MMNextPOS.WinForms
 {
@@ -62,6 +64,36 @@ namespace MMNextPOS.WinForms
         private NativeButton _vacuumButton = null!;
         private NativeLabel _maintenanceStatusLabel = null!;
 
+        private NativeButton _provisionButton = null!;
+        private NativeButton _reissueButton = null!;
+        private NativeButton _refreshTenantsButton = null!;
+        private bool _busy;
+        private int _logsVersion;
+        private int _tenantsVersion;
+        private int _auditVersion;
+
+        /// <summary>
+        /// One user action at a time: double-clicking Provision used
+        /// to create two tenants, and double-clicking Re-issue
+        /// invalidated the activation code just shown.
+        /// </summary>
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            if (IsDisposed) return;
+            foreach (var button in new[]
+                     {
+                         _logRefreshButton, _runAuditButton, _provisionButton,
+                         _reissueButton, _refreshTenantsButton, _clearCacheButton,
+                         _rebuildIndexesButton, _vacuumButton
+                     })
+            {
+                if (button != null)
+                    button.Enabled = !busy;
+            }
+            SetWaitCursor(busy);
+        }
+
         public SuperAdminForm(ISuperAdminService service, ITenantProvisioningService provisioning)
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
@@ -91,7 +123,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Super Admin",
                 Font = BrandTheme.TitleFont,
-                ForeColor = Color.White,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = Color.Transparent,
                 Dock = DockStyle.Top,
                 AutoSize = true
@@ -125,7 +157,7 @@ namespace MMNextPOS.WinForms
             _tabs = new TabControl
             {
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ItemSize = new Size(210, CommercialListUi.TouchHeight),
                 SizeMode = TabSizeMode.Fixed,
                 Padding = new Point(16, 8)
@@ -152,7 +184,7 @@ namespace MMNextPOS.WinForms
         private static CardPanel KpiCard(string title, Color accent, out NativeLabel valueLabel)
         {
             var card = BrandTheme.CreateKpiCard(title, accent, out valueLabel);
-            valueLabel.Font = new Font(BrandTheme.FontFamily, 20F, FontStyle.Bold);
+            valueLabel.Font = BrandTheme.TitleFont;
             valueLabel.Text = "—";
             return card;
         }
@@ -169,7 +201,7 @@ namespace MMNextPOS.WinForms
             Text = text,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
             Size = new Size(64, CommercialListUi.TouchHeight),
-            Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+            Font = BrandTheme.SmallStrongFont,
             ForeColor = BrandTheme.Text,
             BackColor = BrandTheme.Surface,
             TextAlign = ContentAlignment.MiddleRight,
@@ -182,7 +214,7 @@ namespace MMNextPOS.WinForms
             {
                 Width = 170,
                 Height = CommercialListUi.TouchHeight,
-                Font = new Font(BrandTheme.FontFamily, 11F),
+                Font = BrandTheme.BodyFont,
                 Margin = new Padding(2, 2, 10, 2),
                 Properties = { CalendarView = NativeCalendarView.Classic, NullDate = DateTime.MinValue }
             };
@@ -197,7 +229,7 @@ namespace MMNextPOS.WinForms
                 Text = text,
                 Width = width,
                 Height = 52,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                Font = BrandTheme.TouchButtonFont,
                 Margin = new Padding(4, 0, 4, 0)
             };
             if (primary)
@@ -220,7 +252,7 @@ namespace MMNextPOS.WinForms
         /// <summary>Status line as a tinted badge (success / warning / danger).</summary>
         private static void SetStatus(NativeLabel label, string text, Color accent)
         {
-            label.Text = text;
+            label.Text = FormLocalizer.TranslateMessage(text);
             label.ForeColor = accent;
             label.BackColor = BrandTheme.Blend(accent, BrandTheme.Surface, 0.85);
         }
@@ -230,7 +262,7 @@ namespace MMNextPOS.WinForms
             Text = text,
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
-            Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+            Font = BrandTheme.SmallStrongFont,
             ForeColor = BrandTheme.MutedText,
             BackColor = BrandTheme.Blend(BrandTheme.CreamAlt, BrandTheme.Surface, 0.5),
             Padding = new Padding(12, 6, 12, 6)
@@ -279,7 +311,9 @@ namespace MMNextPOS.WinForms
             ConfigureLogColumns(_logGrid);
             _logGrid.CellFormatting += (s, e) =>
             {
-                if (e.ColumnIndex >= 0 &&
+                // RowIndex -1 is the header: never badge/rewrite it.
+                if (e.RowIndex >= 0 && e.ColumnIndex >= 0 &&
+                    e.ColumnIndex < _logGrid.Columns.Count &&
                     _logGrid.Columns[e.ColumnIndex].DataPropertyName == "Severity")
                     ValueBadge(e.CellStyle, e.Value?.ToString());
             };
@@ -337,7 +371,8 @@ namespace MMNextPOS.WinForms
             NativeGridHelper.FinalizeColumns<SecurityAuditResult>(_auditGrid);
             _auditGrid.CellFormatting += (s, e) =>
             {
-                if (e.ColumnIndex < 0)
+                if (e.RowIndex < 0 || e.ColumnIndex < 0 ||
+                    e.ColumnIndex >= _auditGrid.Columns.Count)
                     return;
                 var property = _auditGrid.Columns[e.ColumnIndex].DataPropertyName;
                 if (property == "Status" || property == "Severity")
@@ -386,11 +421,12 @@ namespace MMNextPOS.WinForms
             NativeGridHelper.FinalizeColumns<Company>(_tenantGrid);
             _tenantGrid.CellFormatting += (s, e) =>
             {
-                if (e.ColumnIndex < 0 ||
+                if (e.RowIndex < 0 || e.ColumnIndex < 0 ||
+                    e.ColumnIndex >= _tenantGrid.Columns.Count ||
                     _tenantGrid.Columns[e.ColumnIndex].DataPropertyName != "IsActive")
                     return;
                 var active = e.Value is bool value && value;
-                e.Value = active ? "Active" : "Inactive";
+                e.Value = FormLocalizer.Translate(active ? "Active" : "Inactive");
                 e.FormattingApplied = true;
                 ValueBadge(e.CellStyle, active ? "Active" : "Inactive");
             };
@@ -413,14 +449,14 @@ namespace MMNextPOS.WinForms
             form.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
             form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-            NativeTextEdit AddField(int row, int col, string label, bool password = false)
+            NativeTextEdit AddField(int row, int col, string label, bool password = false, int maxLength = 150)
             {
                 form.Controls.Add(new NativeLabel
                 {
                     Text = label,
                     Dock = DockStyle.Fill,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
-                    Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                    Font = BrandTheme.SmallStrongFont,
                     ForeColor = BrandTheme.Text,
                     BackColor = BrandTheme.Surface
                 }, col, row);
@@ -428,8 +464,9 @@ namespace MMNextPOS.WinForms
                 {
                     Dock = DockStyle.Fill,
                     Height = CommercialListUi.TouchHeight,
-                    Font = new Font(BrandTheme.FontFamily, 11F),
-                    Margin = new Padding(2, 4, 10, 4)
+                    Font = BrandTheme.BodyFont,
+                    Margin = new Padding(2, 4, 10, 4),
+                    Properties = { MaxLength = maxLength }
                 };
                 if (password)
                     edit.UseSystemPasswordChar = true;
@@ -439,13 +476,13 @@ namespace MMNextPOS.WinForms
                 return edit;
             }
 
-            _tenantCodeEdit = AddField(0, 0, "Company Code:");
+            _tenantCodeEdit = AddField(0, 0, "Company Code:", maxLength: 20);
             _tenantNameEdit = AddField(0, 2, "Shop Name:");
-            _tenantAdminEdit = AddField(1, 0, "Admin Username:");
-            _tenantPasswordEdit = AddField(1, 2, "Admin Password:", password: true);
-            _tenantEmailEdit = AddField(2, 0, "Admin Email:");
-            _tenantPhoneEdit = AddField(2, 2, "Phone:");
-            _tenantCityEdit = AddField(3, 0, "City:");
+            _tenantAdminEdit = AddField(1, 0, "Admin Username:", maxLength: 50);
+            _tenantPasswordEdit = AddField(1, 2, "Admin Password:", password: true, maxLength: 100);
+            _tenantEmailEdit = AddField(2, 0, "Admin Email:", maxLength: 100);
+            _tenantPhoneEdit = AddField(2, 2, "Phone:", maxLength: 20);
+            _tenantCityEdit = AddField(3, 0, "City:", maxLength: 100);
 
             var buttons = new FlowLayoutPanel
             {
@@ -454,13 +491,13 @@ namespace MMNextPOS.WinForms
                 BackColor = BrandTheme.Surface,
                 Padding = new Padding(0, 6, 0, 6)
             };
-            var provisionButton = ToolbarButton("Provision Tenant", 210, primary: true);
-            provisionButton.Click += async (s, e) => await ProvisionTenantAsync();
-            var reissueButton = ToolbarButton("Re-issue Activation Code", 260, primary: false);
-            reissueButton.Click += async (s, e) => await ReissueActivationCodeAsync();
-            var refreshButton = ToolbarButton("Refresh List", 170, primary: false);
-            refreshButton.Click += async (s, e) => await LoadTenantsAsync();
-            buttons.Controls.AddRange(new Control[] { provisionButton, reissueButton, refreshButton });
+            _provisionButton = ToolbarButton("Provision Tenant", 210, primary: true);
+            _provisionButton.Click += async (s, e) => await ProvisionTenantAsync();
+            _reissueButton = ToolbarButton("Re-issue Activation Code", 260, primary: false);
+            _reissueButton.Click += async (s, e) => await ReissueActivationCodeAsync();
+            _refreshTenantsButton = ToolbarButton("Refresh List", 170, primary: false);
+            _refreshTenantsButton.Click += async (s, e) => await LoadTenantsAsync();
+            buttons.Controls.AddRange(new Control[] { _provisionButton, _reissueButton, _refreshTenantsButton });
             form.Controls.Add(buttons, 0, 4);
             form.SetColumnSpan(buttons, 4);
             form.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
@@ -470,7 +507,7 @@ namespace MMNextPOS.WinForms
                 Text = "Activation Code:",
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface
             }, 0, 5);
@@ -478,7 +515,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 Height = CommercialListUi.TouchHeight,
-                Font = new Font(BrandTheme.FontFamily, 13F, FontStyle.Bold),
+                Font = BrandTheme.SubtitleFont,
                 ForeColor = BrandTheme.PrimaryText,
                 Margin = new Padding(2, 4, 10, 4),
                 ReadOnly = true
@@ -491,8 +528,18 @@ namespace MMNextPOS.WinForms
             copyButton.Dock = DockStyle.Fill;
             copyButton.Click += (s, e) =>
             {
-                if (!string.IsNullOrWhiteSpace(_activationCodeEdit.Text))
+                if (string.IsNullOrWhiteSpace(_activationCodeEdit.Text))
+                    return;
+                try
+                {
                     Clipboard.SetText(_activationCodeEdit.Text);
+                }
+                catch (Exception ex)
+                {
+                    // Clipboard can be locked by another app; that
+                    // must not crash the console.
+                    ShowError($"Failed to copy activation code: {ex.Message}");
+                }
             };
             form.Controls.Add(copyButton, 3, 5);
             form.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
@@ -511,9 +558,12 @@ namespace MMNextPOS.WinForms
 
         private async Task LoadTenantsAsync()
         {
+            var version = ++_tenantsVersion;
             try
             {
-                var tenants = await _provisioning.ListTenantsAsync(CancellationToken);
+                var tenants = (await _provisioning.ListTenantsAsync(CancellationToken))
+                    ?? Array.Empty<Company>();
+                if (IsDisposed || version != _tenantsVersion) return;
                 _tenantGrid.DataSource = new SortableBindingList<Company>(tenants);
                 NativeGridHelper.BestFitColumns(_tenantGrid);
                 var active = tenants.Count(tenant => tenant.IsActive);
@@ -521,8 +571,13 @@ namespace MMNextPOS.WinForms
                 _kpiActiveTenants.Text = CommercialListUi.Count(active);
                 _kpiInactiveTenants.Text = CommercialListUi.Count(tenants.Count - active);
             }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
+            }
             catch (Exception ex)
             {
+                if (IsDisposed || version != _tenantsVersion) return;
                 SetStatus(
                     _tenantStatusLabel,
                     $"Failed to load tenants: {ex.Message}",
@@ -532,6 +587,7 @@ namespace MMNextPOS.WinForms
 
         private async Task ProvisionTenantAsync()
         {
+            if (_busy) return;
             if (string.IsNullOrWhiteSpace(_tenantCodeEdit.Text) ||
                 string.IsNullOrWhiteSpace(_tenantNameEdit.Text) ||
                 string.IsNullOrWhiteSpace(_tenantAdminEdit.Text) ||
@@ -540,10 +596,29 @@ namespace MMNextPOS.WinForms
                 ShowError("Company code, shop name, admin username and password are required.");
                 return;
             }
+            if (_tenantCodeEdit.Text.Trim().Any(char.IsWhiteSpace) ||
+                _tenantAdminEdit.Text.Trim().Any(char.IsWhiteSpace))
+            {
+                ShowError("Company code and admin username cannot contain spaces.");
+                return;
+            }
+            if (_tenantPasswordEdit.Text.Length < 8)
+            {
+                ShowError("Admin password must be at least 8 characters.");
+                return;
+            }
+            var email = _tenantEmailEdit.Text.Trim();
+            if (email.Length > 0 &&
+                (!MailAddress.TryCreate(email, out var parsed) ||
+                 !string.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase)))
+            {
+                ShowError("Admin email is not a valid email address.");
+                return;
+            }
             if (!ShowConfirm($"Provision tenant '{_tenantCodeEdit.Text.Trim().ToUpperInvariant()}'?"))
                 return;
 
-            SetWaitCursor(true);
+            SetBusy(true);
             try
             {
                 var result = await _provisioning.ProvisionAsync(new TenantProvisioningRequest(
@@ -556,6 +631,7 @@ namespace MMNextPOS.WinForms
                     string.IsNullOrWhiteSpace(_tenantPhoneEdit.Text) ? null : _tenantPhoneEdit.Text.Trim(),
                     string.IsNullOrWhiteSpace(_tenantCityEdit.Text) ? null : _tenantCityEdit.Text.Trim()),
                     CancellationToken);
+                if (IsDisposed) return;
                 _activationCodeEdit.Text = result.ActivationCode;
                 SetStatus(
                     _tenantStatusLabel,
@@ -565,43 +641,56 @@ namespace MMNextPOS.WinForms
                 _tenantPasswordEdit.Text = string.Empty;
                 await LoadTenantsAsync();
             }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
+            }
             catch (Exception ex)
             {
-                ShowError($"Provisioning failed: {ex.Message}");
+                if (!IsDisposed)
+                    ShowError($"Provisioning failed: {ex.Message}");
             }
             finally
             {
-                SetWaitCursor(false);
+                SetBusy(false);
             }
         }
 
         private async Task ReissueActivationCodeAsync()
         {
+            if (_busy) return;
             if (_tenantGrid.CurrentRow?.DataBoundItem is not Company tenant)
             {
                 ShowError("Select a tenant in the list first.");
                 return;
             }
-            if (!ShowConfirm($"Issue a new activation code for tenant '{tenant.Code}'?"))
+            if (!ShowConfirm($"Issue a new activation code for tenant '{tenant.Code}'? " +
+                             "The previous code will stop working."))
                 return;
 
-            SetWaitCursor(true);
+            SetBusy(true);
             try
             {
                 var issue = await _provisioning.IssueActivationCodeAsync(tenant.Id, CancellationToken);
+                if (IsDisposed) return;
                 _activationCodeEdit.Text = issue.ActivationCode;
                 SetStatus(
                     _tenantStatusLabel,
                     $"New activation code for {tenant.Code} expires {issue.ExpiresAt:yyyy-MM-dd}. Copy it now - it is shown once.",
                     BrandTheme.Primary);
             }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
+            }
             catch (Exception ex)
             {
-                ShowError($"Re-issue failed: {ex.Message}");
+                if (!IsDisposed)
+                    ShowError($"Re-issue failed: {ex.Message}");
             }
             finally
             {
-                SetWaitCursor(false);
+                SetBusy(false);
             }
         }
 
@@ -655,7 +744,7 @@ namespace MMNextPOS.WinForms
                 Text = text,
                 Dock = DockStyle.Fill,
                 Height = 52,
-                Font = new Font(BrandTheme.FontFamily, 11.5F, FontStyle.Bold),
+                Font = BrandTheme.TouchButtonFont,
                 Margin = new Padding(0, 8, 14, 8)
             };
             if (primary)
@@ -696,60 +785,103 @@ namespace MMNextPOS.WinForms
             return card;
         }
 
+        /// <summary>
+        /// Inclusive date range from the two pickers: an unset From is
+        /// 30 days ago, an unset To is now, and a picked To day runs
+        /// to the end of that day (previously midnight at its start,
+        /// which excluded everything logged that day).
+        /// </summary>
+        private bool TryGetDateRange(
+            NativeDateEdit fromEdit, NativeDateEdit toEdit,
+            out DateTime fromDate, out DateTime toDate)
+        {
+            fromDate = fromEdit.DateTime == DateTime.MinValue
+                ? DateTime.UtcNow.AddDays(-30)
+                : fromEdit.DateTime.Date;
+            toDate = toEdit.DateTime == DateTime.MinValue
+                ? DateTime.UtcNow
+                : toEdit.DateTime.Date.AddDays(1).AddTicks(-1);
+            if (fromDate > toDate)
+            {
+                ShowError("The From date must not be after the To date.");
+                return false;
+            }
+            return true;
+        }
+
         private async Task LoadLogsAsync()
         {
+            if (!TryGetDateRange(_logFromEdit, _logToEdit, out var fromDate, out var toDate))
+                return;
+            var version = ++_logsVersion;
             SetWaitCursor(true);
             try
             {
-                var fromDate = _logFromEdit.DateTime == DateTime.MinValue ? DateTime.UtcNow.AddDays(-30) : _logFromEdit.DateTime;
-                var toDate = _logToEdit.DateTime == DateTime.MinValue ? DateTime.UtcNow : _logToEdit.DateTime;
-
-                var logs = await _service.GetByDateRangeAsync(fromDate, toDate, CancellationToken);
-                _logGrid.DataSource = new SortableBindingList<SuperAdminLog>(logs);
+                var logs = (await _service.GetByDateRangeAsync(fromDate, toDate, CancellationToken))
+                    ?? Enumerable.Empty<SuperAdminLog>();
+                if (IsDisposed || version != _logsVersion) return;
+                var list = logs.ToList();
+                _logGrid.DataSource = new SortableBindingList<SuperAdminLog>(list);
                 NativeGridHelper.BestFitColumns(_logGrid);
-                _kpiLogEntries.Text = CommercialListUi.Count(logs.Count());
+                _kpiLogEntries.Text = CommercialListUi.Count(list.Count);
+            }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
             }
             catch (Exception ex)
             {
-                ShowError($"Failed to load administration log: {ex.Message}");
+                if (!IsDisposed && version == _logsVersion)
+                    ShowError($"Failed to load administration log: {ex.Message}");
             }
             finally
             {
-                SetWaitCursor(false);
+                if (!IsDisposed)
+                    SetWaitCursor(false);
             }
         }
 
         private async Task RunSecurityAuditAsync()
         {
-            SetWaitCursor(true);
+            if (_busy) return;
+            if (!TryGetDateRange(_auditFromEdit, _auditToEdit, out var fromDate, out var toDate))
+                return;
+            var version = ++_auditVersion;
+            SetBusy(true);
             try
             {
-                var fromDate = _auditFromEdit.DateTime == DateTime.MinValue ? DateTime.UtcNow.AddDays(-30) : _auditFromEdit.DateTime;
-                var toDate = _auditToEdit.DateTime == DateTime.MinValue ? DateTime.UtcNow : _auditToEdit.DateTime;
-
-                var results = await _service.GetSecurityAuditAsync(fromDate, toDate, CancellationToken);
-                _auditGrid.DataSource = new SortableBindingList<SecurityAuditResult>(results);
+                var results = (await _service.GetSecurityAuditAsync(fromDate, toDate, CancellationToken))
+                    ?? Enumerable.Empty<SecurityAuditResult>();
+                if (IsDisposed || version != _auditVersion) return;
+                _auditGrid.DataSource = new SortableBindingList<SecurityAuditResult>(results.ToList());
                 NativeGridHelper.BestFitColumns(_auditGrid);
+            }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
             }
             catch (Exception ex)
             {
-                ShowError($"Security audit failed: {ex.Message}");
+                if (!IsDisposed && version == _auditVersion)
+                    ShowError($"Security audit failed: {ex.Message}");
             }
             finally
             {
-                SetWaitCursor(false);
+                SetBusy(false);
             }
         }
 
         private async Task RunMaintenanceAsync(string actionName, Func<CancellationToken, Task<bool>> action)
         {
+            if (_busy) return;
             if (!ShowConfirm($"Run '{actionName}' now?"))
                 return;
 
-            SetWaitCursor(true);
+            SetBusy(true);
             try
             {
                 var ok = await action(CancellationToken);
+                if (IsDisposed) return;
                 SetStatus(
                     _maintenanceStatusLabel,
                     ok
@@ -758,8 +890,13 @@ namespace MMNextPOS.WinForms
                     ok ? BrandTheme.Primary : BrandTheme.Danger);
                 ShowInfo(_maintenanceStatusLabel.Text);
             }
+            catch (OperationCanceledException)
+            {
+                // Form closing; nothing to show.
+            }
             catch (Exception ex)
             {
+                if (IsDisposed) return;
                 SetStatus(
                     _maintenanceStatusLabel,
                     $"{actionName}: error - {ex.Message}",
@@ -768,7 +905,7 @@ namespace MMNextPOS.WinForms
             }
             finally
             {
-                SetWaitCursor(false);
+                SetBusy(false);
             }
         }
     }

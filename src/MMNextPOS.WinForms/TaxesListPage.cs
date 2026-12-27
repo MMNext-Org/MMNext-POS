@@ -86,7 +86,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null)
                     {
                         e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         e.CellStyle.ForeColor = tax.IsActive ? BrandTheme.PrimaryText : BrandTheme.MutedText;
                     }
                     break;

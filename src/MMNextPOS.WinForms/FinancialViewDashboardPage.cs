@@ -133,7 +133,7 @@ namespace MMNextPOS.WinForms
             flow.Controls.Add(new NativeLabel
             {
                 Text = "Financial View Dashboard",
-                Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold),
+                Font = BrandTheme.HeadingLargeFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Size = new Size(340, CommercialListUi.TouchHeight),
@@ -193,7 +193,7 @@ namespace MMNextPOS.WinForms
             Text = text,
             Size = new Size(width, CommercialListUi.TouchHeight),
             Margin = new Padding(8, 2, 2, 2),
-            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+            Font = BrandTheme.SmallStrongFont,
             ForeColor = BrandTheme.Text,
             BackColor = BrandTheme.Surface,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -271,7 +271,7 @@ namespace MMNextPOS.WinForms
         private static CardPanel CreateKpiCard(string title, Color accent, out NativeLabel valueLabel)
         {
             var card = BrandTheme.CreateKpiCard(title, accent, out valueLabel);
-            valueLabel.Font = new Font(BrandTheme.FontFamily, 17F, FontStyle.Bold);
+            valueLabel.Font = BrandTheme.KpiStripFont;
             valueLabel.Text = "—";
             return card;
         }
@@ -294,7 +294,7 @@ namespace MMNextPOS.WinForms
             _chartHeader.Controls.Add(new NativeLabel
             {
                 Text = "Monthly Income vs Expense",
-                Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
+                Font = BrandTheme.SubtitleFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 Dock = DockStyle.Left,
@@ -312,7 +312,7 @@ namespace MMNextPOS.WinForms
         private static NativeLabel CreateLegendLabel(string text, Color color) => new()
         {
             Text = text,
-            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+            Font = BrandTheme.SmallStrongFont,
             ForeColor = color,
             BackColor = BrandTheme.Surface,
             Dock = DockStyle.Right,
@@ -334,7 +334,7 @@ namespace MMNextPOS.WinForms
             var titleLabel = new NativeLabel
             {
                 Text = title,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.Text,
                 Dock = DockStyle.Top,
                 Height = 28,
@@ -368,7 +368,7 @@ namespace MMNextPOS.WinForms
                 var column = _monthlyGrid.Columns[e.ColumnIndex].DataPropertyName;
                 if (column == "Month" && e.CellStyle != null)
                 {
-                    e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                    e.CellStyle.Font = BrandTheme.BodyStrongFont;
                 }
                 else if (column == "Income" && e.CellStyle != null)
                 {
@@ -380,7 +380,7 @@ namespace MMNextPOS.WinForms
                 }
                 else if (column == "Net" && e.CellStyle != null)
                 {
-                    e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                    e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     e.CellStyle.ForeColor = row.Net >= 0 ? BrandTheme.PrimaryText : BrandTheme.DangerText;
                 }
             };
@@ -425,7 +425,7 @@ namespace MMNextPOS.WinForms
                 var column = grid.Columns[e.ColumnIndex].DataPropertyName;
                 if (column == "Balance")
                 {
-                    e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                    e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     e.CellStyle.ForeColor = BrandTheme.DangerText;
                 }
                 else if (column == "Transactions")
@@ -590,7 +590,7 @@ namespace MMNextPOS.WinForms
                     _monthlyChartPanel.Controls.Add(new NativeLabel
                     {
                         Text = "No financial data in the selected range.",
-                        Font = new Font(BrandTheme.FontFamily, 11F),
+                        Font = BrandTheme.BodyFont,
                         ForeColor = BrandTheme.MutedText,
                         BackColor = BrandTheme.Surface,
                         Location = new Point(20, _chartHeader.Height + 16),
@@ -605,8 +605,8 @@ namespace MMNextPOS.WinForms
 
                 const float axisWidth = 76f;
                 const float rightPadding = 18f;
-                const float topPadding = 22f;      // room for value labels
-                const float monthLabelHeight = 22f;
+                const float topPadding = 24f;      // room for value labels
+                const float monthLabelHeight = 24f;
                 var plotLeft = axisWidth;
                 var plotTop = _chartHeader.Height + topPadding;
                 var plotWidth = Math.Max(120f, _monthlyChartPanel.Width - axisWidth - rightPadding);
@@ -627,11 +627,11 @@ namespace MMNextPOS.WinForms
                     _monthlyChartPanel.Controls.Add(new NativeLabel
                     {
                         Text = FormatCompact(max * step / 4m),
-                        Font = new Font(BrandTheme.FontFamily, 8.5F),
+                        Font = BrandTheme.CaptionFont,
                         ForeColor = BrandTheme.MutedText,
                         BackColor = BrandTheme.Surface,
-                        Location = new Point(4, (int)y - 9),
-                        Size = new Size((int)axisWidth - 10, 18),
+                        Location = new Point(4, (int)y - 10),
+                        Size = new Size((int)axisWidth - 10, 20),
                         AutoSizeMode = NativeLabelAutoSizeMode.None,
                         TextAlign = ContentAlignment.MiddleRight
                     });
@@ -656,11 +656,11 @@ namespace MMNextPOS.WinForms
                     _monthlyChartPanel.Controls.Add(new NativeLabel
                     {
                         Text = row.Month,
-                        Font = new Font(BrandTheme.FontFamily, 8.5F),
+                        Font = BrandTheme.CaptionFont,
                         ForeColor = BrandTheme.MutedText,
                         BackColor = BrandTheme.Surface,
                         Location = new Point((int)x - 8, (int)baseline + 4),
-                        Size = new Size((int)groupWidth + 16, 18),
+                        Size = new Size((int)groupWidth + 16, 20),
                         AutoSizeMode = NativeLabelAutoSizeMode.None,
                         TextAlign = ContentAlignment.MiddleCenter
                     });
@@ -692,11 +692,11 @@ namespace MMNextPOS.WinForms
                 _monthlyChartPanel.Controls.Add(new NativeLabel
                 {
                     Text = FormatCompact(value),
-                    Font = new Font(BrandTheme.FontFamily, 8.5F, FontStyle.Bold),
+                    Font = BrandTheme.CaptionStrongFont,
                     ForeColor = textColor,
                     BackColor = BrandTheme.Surface,
-                    Location = new Point((int)x - 14, (int)(plotTop + plotHeight) - barHeight - 19),
-                    Size = new Size((int)width + 28, 17),
+                    Location = new Point((int)x - 14, (int)(plotTop + plotHeight) - barHeight - 22),
+                    Size = new Size((int)width + 28, 20),
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
                     TextAlign = ContentAlignment.MiddleCenter
                 });

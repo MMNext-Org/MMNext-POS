@@ -23,13 +23,17 @@ namespace MMNextPOS.WinForms
         private Panel _statusPanel = null!;
         private Label _statusCaption = null!;
         private Label _statusName = null!;
+        private int _applyVersion;
 
         public ThemePickerPage(ISystemSettingService? settings = null)
         {
             _settings = settings;
             InitializeComponent();
             ThemeManager.ThemeChanged += OnThemeChanged;
-            FormClosed += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
+            // Disposed, not only FormClosed: this page is embedded in
+            // the shell and may be disposed without ever closing as a
+            // top-level form, which leaked the static subscription.
+            Disposed += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
         }
 
         private void InitializeComponent()
@@ -50,14 +54,14 @@ namespace MMNextPOS.WinForms
                 Dock = DockStyle.Top,
                 Height = 38,
                 Font = BrandTheme.TitleFont,
-                ForeColor = Color.White,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = Color.Transparent
             };
             var subtitle = new Label
             {
                 Text = "Tap a theme to apply it to the whole app instantly",
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 10.5F),
+                Font = BrandTheme.SmallFont,
                 ForeColor = BrandTheme.Accent,
                 BackColor = Color.Transparent
             };
@@ -84,7 +88,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = ThemeManager.Current.Name,
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold),
+                Font = BrandTheme.TouchButtonFont,
                 ForeColor = BrandTheme.PrimaryText,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -94,7 +98,7 @@ namespace MMNextPOS.WinForms
                 Text = "Current Theme:",
                 Dock = DockStyle.Left,
                 AutoSize = true,
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = BrandTheme.MutedText,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -118,6 +122,11 @@ namespace MMNextPOS.WinForms
         private void OnThemeChanged(ThemePalette palette)
         {
             if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(() => OnThemeChanged(palette)));
+                return;
+            }
             _statusName.Text = palette.Name;
             _statusName.ForeColor = palette.PrimaryDark;
             _statusName.BackColor = palette.Surface;
@@ -129,15 +138,21 @@ namespace MMNextPOS.WinForms
             // Rebuild: ThemeManager's recolor pass remaps exact palette
             // colors, which would corrupt each card's own preview.
             _cards.SuspendLayout();
-            while (_cards.Controls.Count > 0)
+            try
             {
-                var old = _cards.Controls[0];
-                _cards.Controls.RemoveAt(0);
-                old.Dispose();
+                while (_cards.Controls.Count > 0)
+                {
+                    var old = _cards.Controls[0];
+                    _cards.Controls.RemoveAt(0);
+                    old.Dispose();
+                }
+                foreach (var item in ThemeManager.Palettes)
+                    _cards.Controls.Add(CreateCard(item));
             }
-            foreach (var item in ThemeManager.Palettes)
-                _cards.Controls.Add(CreateCard(item));
-            _cards.ResumeLayout();
+            finally
+            {
+                _cards.ResumeLayout();
+            }
             // Fresh cards carry English captions; localize them now.
             // Status name is set again after: Localize restores the
             // originally captured text of existing controls.
@@ -175,8 +190,8 @@ namespace MMNextPOS.WinForms
                     e.Graphics.FillEllipse(fill, badge);
                     using var ring = new Pen(palette.Surface, 3);
                     e.Graphics.DrawEllipse(ring, badge);
-                    using var checkFont = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
-                    using var checkBrush = new SolidBrush(Color.White);
+                    using var checkFont = BrandTheme.HeadingLargeFont;
+                    using var checkBrush = new SolidBrush(BrandTheme.OnPrimary);
                     using var format = new StringFormat
                     {
                         Alignment = StringAlignment.Center,
@@ -275,8 +290,8 @@ namespace MMNextPOS.WinForms
             {
                 Text = "PAY",
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 9.5F, FontStyle.Bold),
-                ForeColor = Color.White,
+                Font = BrandTheme.CaptionStrongFont,
+                ForeColor = BrandTheme.OnPrimary,
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleCenter
             };
@@ -293,7 +308,7 @@ namespace MMNextPOS.WinForms
                 Text = (selected ? "✓ " : string.Empty) + palette.Name,
                 Dock = DockStyle.Top,
                 Height = 34,
-                Font = new Font(BrandTheme.FontFamily, 13.5F, FontStyle.Bold),
+                Font = BrandTheme.SubtitleFont,
                 ForeColor = selected ? palette.PrimaryDark : palette.Text,
                 BackColor = palette.Surface,
                 Padding = new Padding(14, 8, 0, 0)
@@ -303,7 +318,7 @@ namespace MMNextPOS.WinForms
                 Text = palette.Description,
                 Dock = DockStyle.Top,
                 Height = 42,
-                Font = new Font(BrandTheme.FontFamily, 10F),
+                Font = BrandTheme.CaptionFont,
                 ForeColor = palette.MutedText,
                 BackColor = palette.Surface,
                 Padding = new Padding(14, 0, 10, 0)
@@ -338,7 +353,7 @@ namespace MMNextPOS.WinForms
                 Text = selected ? "✓ Selected" : "Tap to Apply",
                 Dock = DockStyle.Bottom,
                 Height = CommercialListUi.TouchHeight,
-                Font = new Font(BrandTheme.FontFamily, 11.5F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 ForeColor = selected ? palette.PrimaryDark : palette.MutedText,
                 BackColor = selected ? palette.Accent : palette.BackgroundAlt,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -382,12 +397,19 @@ namespace MMNextPOS.WinForms
 
         private async Task ApplyAsync(ThemePalette palette)
         {
+            // Rapid taps race the database mirror: only the latest
+            // tap may write, otherwise an older write finishing last
+            // resurrects the previous theme on next start.
+            var version = ++_applyVersion;
             ThemeManager.SetTheme(palette);
             if (_settings == null) return;
             try
             {
                 var existing = await _settings.GetByKeyAsync(
                     ThemeManager.SettingKey, CancellationToken);
+                if (version != _applyVersion ||
+                    ThemeManager.Current.Code != palette.Code)
+                    return;
                 if (existing == null)
                 {
                     await _settings.AddAsync(new SystemSetting
@@ -403,6 +425,10 @@ namespace MMNextPOS.WinForms
                     existing.Value = palette.Code;
                     await _settings.UpdateAsync(existing, CancellationToken);
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // Page closing; device file already saved the choice.
             }
             catch
             {

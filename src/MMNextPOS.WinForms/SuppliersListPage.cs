@@ -206,7 +206,7 @@ namespace MMNextPOS.WinForms
                     if (e.CellStyle != null && balance != 0)
                     {
                         e.CellStyle.ForeColor = balance > 0 ? BrandTheme.DangerText : BrandTheme.PrimaryText;
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     }
                     break;
                 case "IsActive":
@@ -398,7 +398,7 @@ namespace MMNextPOS.WinForms
                     Dock = DockStyle.Top,
                     Height = 52,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
-                    Font = new Font(BrandTheme.FontFamily, 15F, FontStyle.Bold),
+                    Font = BrandTheme.HeadingFont,
                     ForeColor = BrandTheme.PrimaryText,
                     Padding = new Padding(16, 10, 16, 6)
                 };
@@ -414,7 +414,7 @@ namespace MMNextPOS.WinForms
                     Dock = DockStyle.Top,
                     Height = 34,
                     AutoSizeMode = NativeLabelAutoSizeMode.None,
-                    Font = new Font(BrandTheme.FontFamily, 11F),
+                    Font = BrandTheme.BodyFont,
                     ForeColor = BrandTheme.MutedText,
                     Padding = new Padding(16, 2, 16, 8)
                 };
@@ -454,7 +454,7 @@ namespace MMNextPOS.WinForms
                             if (payable > 0 && e.CellStyle != null)
                             {
                                 e.CellStyle.ForeColor = BrandTheme.DangerText;
-                                e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                                e.CellStyle.Font = BrandTheme.BodyStrongFont;
                             }
                             break;
                         case "Status":

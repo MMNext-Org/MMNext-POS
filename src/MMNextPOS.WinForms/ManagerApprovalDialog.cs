@@ -81,7 +81,7 @@ namespace MMNextPOS.WinForms
             _usernameEdit = new NativeTextEdit
             {
                 Dock = DockStyle.Fill,
-                Font = new Font(BrandTheme.FontFamily, 12F),
+                Font = BrandTheme.InputFont,
                 Properties = { NullValuePrompt = "Manager username", NullValuePromptShowForEmptyValue = true }
             };
             BrandTheme.StyleInput(_usernameEdit);
@@ -103,7 +103,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Top,
                 Height = 40,
-                Font = new Font(BrandTheme.FontFamily, 12F),
+                Font = BrandTheme.InputFont,
                 Properties =
                 {
                     PasswordChar = '●',
@@ -138,7 +138,7 @@ namespace MMNextPOS.WinForms
                 Text = "Approve",
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 6, 6, 0),
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_approveButton);
             _approveButton.Click += async (s, e) => await VerifyAsync();
@@ -165,7 +165,7 @@ namespace MMNextPOS.WinForms
             Dock = DockStyle.Fill,
             AutoSizeMode = NativeLabelAutoSizeMode.None,
             BackColor = BrandTheme.Surface,
-            Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold)
+            Font = BrandTheme.SmallStrongFont
         };
 
         private void RefreshSecretMode()

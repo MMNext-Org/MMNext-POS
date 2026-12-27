@@ -91,18 +91,53 @@ namespace MMNextPOS.WinForms
         /// <summary>UI font family with Myanmar glyphs (Pyidaungsu bundled, Myanmar Text / Segoe UI fallback).</summary>
         public static string FontFamily => FontHelper.UiFontFamilyName;
         // Typography scale (Pyidaungsu throughout): one ramp for every
-        // page instead of per-form point sizes.
-        public static Font CaptionFont => new(FontFamily, 9.5F);
-        public static Font CaptionStrongFont => new(FontFamily, 9.5F, FontStyle.Bold);
-        public static Font SmallFont => new(FontFamily, 10F);
-        public static Font BodyFont => new(FontFamily, 11F);
-        public static Font BodyStrongFont => new(FontFamily, 11F, FontStyle.Bold);
-        public static Font SubtitleFont => new(FontFamily, 12.5F, FontStyle.Bold);
-        public static Font HeadingFont => new(FontFamily, 14F, FontStyle.Bold);
-        public static Font TitleFont => new(FontFamily, 20F, FontStyle.Bold);
-        public static Font KpiValueFont => new(FontFamily, 24F, FontStyle.Bold);
-        public static Font TouchButtonFont => new(FontFamily, 12F, FontStyle.Bold);
-        public static Font TotalFont => new(FontFamily, 30F, FontStyle.Bold);
+        // page instead of per-form point sizes. Myanmar glyphs need more
+        // room than Latin at the same point size, so the floor is 10pt
+        // (caption), body text is 11.5pt, buttons are 12.5pt bold and
+        // headings run 15-16pt; KPI/total figures stay large. Use these
+        // properties (or the *Size constants where a raw size is needed)
+        // instead of hard-coding point sizes in forms.
+        public const float CaptionSize = 10F;
+        public const float SmallSize = 10.5F;
+        public const float BodySize = 11.5F;
+        public const float InputSize = 12F;
+        public const float ButtonSize = 12.5F;
+        public const float SubtitleSize = 13F;
+        public const float PayButtonSize = 14F;
+        public const float HeadingSize = 15F;
+        public const float HeadingLargeSize = 16F;
+        public const float TitleSize = 20F;
+        public const float DisplaySize = 24F;
+        public const float TotalSize = 30F;
+
+        /// <summary>Smallest UI text: hints, axis/version/status lines.</summary>
+        public static Font CaptionFont => new(FontFamily, CaptionSize);
+        public static Font CaptionStrongFont => new(FontFamily, CaptionSize, FontStyle.Bold);
+        /// <summary>Secondary text: subtitles, hints, badges' neighbours.</summary>
+        public static Font SmallFont => new(FontFamily, SmallSize);
+        /// <summary>Field/filter captions and status badges.</summary>
+        public static Font SmallStrongFont => new(FontFamily, SmallSize, FontStyle.Bold);
+        public static Font SmallItalicFont => new(FontFamily, SmallSize, FontStyle.Italic);
+        /// <summary>Default body text: labels, grid cells, list items.</summary>
+        public static Font BodyFont => new(FontFamily, BodySize);
+        public static Font BodyStrongFont => new(FontFamily, BodySize, FontStyle.Bold);
+        /// <summary>Text typed into search/input fields.</summary>
+        public static Font InputFont => new(FontFamily, InputSize);
+        /// <summary>Standard touch button text.</summary>
+        public static Font TouchButtonFont => new(FontFamily, ButtonSize, FontStyle.Bold);
+        /// <summary>Section titles inside a page/card.</summary>
+        public static Font SubtitleFont => new(FontFamily, SubtitleSize, FontStyle.Bold);
+        /// <summary>Large pay/checkout button text.</summary>
+        public static Font PayButtonFont => new(FontFamily, PayButtonSize, FontStyle.Bold);
+        public static Font HeadingFont => new(FontFamily, HeadingSize, FontStyle.Bold);
+        public static Font HeadingLargeFont => new(FontFamily, HeadingLargeSize, FontStyle.Bold);
+        /// <summary>KPI value in a compact strip card (dashboard cards use KpiValueFont).</summary>
+        public static Font KpiStripFont => new(FontFamily, HeadingLargeSize, FontStyle.Bold);
+        public static Font TitleFont => new(FontFamily, TitleSize, FontStyle.Bold);
+        /// <summary>Brand/display text (e.g. login wordmark).</summary>
+        public static Font DisplayFont => new(FontFamily, DisplaySize, FontStyle.Bold);
+        public static Font KpiValueFont => new(FontFamily, DisplaySize, FontStyle.Bold);
+        public static Font TotalFont => new(FontFamily, TotalSize, FontStyle.Bold);
 
         // Spacing scale (4pt grid) + shared component metrics.
         public const int SpacingXs = 4;
@@ -115,7 +150,7 @@ namespace MMNextPOS.WinForms
         public const int TouchInputHeight = 48;
         public const int CardPadding = 16;
         public const int NavItemHeight = 48;
-        public const int GridRowHeight = 42;
+        public const int GridRowHeight = 44;
         public const int GridHeaderHeight = 48;
         public const int CornerRadiusSm = 8;
         public const int CornerRadius = 12;
@@ -183,7 +218,7 @@ namespace MMNextPOS.WinForms
         public static void StylePayButton(Button button)
         {
             StyleButton(button, "pay", Primary, OnPrimary, PrimaryHover, PrimaryDark, borderSize: 0, Border);
-            button.Font = new Font(FontFamily, 14F, FontStyle.Bold);
+            button.Font = PayButtonFont;
             if (button.Height < TouchButtonHeight) button.Height = TouchButtonHeight;
         }
 
@@ -425,7 +460,7 @@ namespace MMNextPOS.WinForms
                             caption.EndsWith(":", StringComparison.Ordinal) &&
                             !label.Font.Bold)
                         {
-                            label.Font = CaptionStrongFont;
+                            label.Font = SmallStrongFont;
                         }
                         break;
                     case GroupBox group:
@@ -465,7 +500,7 @@ namespace MMNextPOS.WinForms
         /// <summary>Bold field caption above an input.</summary>
         public static void StyleFieldLabel(Label label)
         {
-            label.Font = new Font(FontFamily, 10F, FontStyle.Bold);
+            label.Font = SmallStrongFont;
             label.ForeColor = Text;
             label.BackColor = Color.Transparent;
             label.TextAlign = ContentAlignment.BottomLeft;
@@ -606,7 +641,7 @@ namespace MMNextPOS.WinForms
             {
                 BackColor = ThemeManager.Current.GridHeader,
                 ForeColor = Color.White,
-                Font = new Font(FontFamily, 10.5F, FontStyle.Bold),
+                Font = BodyStrongFont,
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 Padding = new Padding(10, 0, 10, 0)
             };
@@ -775,7 +810,7 @@ namespace MMNextPOS.WinForms
             var label = new NativeLabel
             {
                 Text = message,
-                Font = new Font(BrandTheme.FontFamily, 11.5F),
+                Font = BrandTheme.BodyFont,
                 BackColor = BrandTheme.Surface,
                 ForeColor = BrandTheme.MutedText,
                 Dock = DockStyle.Bottom,

@@ -60,7 +60,7 @@ namespace MMNextPOS.WinForms
             // no transaction needed), touch-size like the base toolbar.
             _postButton = AppendToolbarButton("✓ Post", PostSelected_Click, 140);
             BrandTheme.StylePrimaryButton(_postButton);
-            _postButton.Font = new Font(BrandTheme.FontFamily, 12F, FontStyle.Bold);
+            _postButton.Font = BrandTheme.TouchButtonFont;
             _postButton.ToolTip = "Post the selected draft voucher";
             _postButton.Enabled = false;
 
@@ -171,7 +171,7 @@ namespace MMNextPOS.WinForms
                     e.Value = string.IsNullOrWhiteSpace(voucher.VoucherNo) ? $"#{voucher.Id}" : voucher.VoucherNo;
                     e.FormattingApplied = true;
                     if (e.CellStyle != null)
-                        e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                        e.CellStyle.Font = BrandTheme.BodyStrongFont;
                     break;
                 case "VoucherDate":
                     // Voucher dates are picked as shop-local calendar
@@ -196,7 +196,7 @@ namespace MMNextPOS.WinForms
                         if (!balanced)
                         {
                             e.CellStyle.ForeColor = BrandTheme.DangerText;
-                            e.CellStyle.Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold);
+                            e.CellStyle.Font = BrandTheme.BodyStrongFont;
                         }
                     }
                     break;

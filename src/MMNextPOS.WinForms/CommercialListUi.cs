@@ -67,7 +67,7 @@ namespace MMNextPOS.WinForms
             for (var i = 0; i < cards.Length; i++)
             {
                 var card = BrandTheme.CreateKpiCard(cards[i].Title, cards[i].Accent, out var valueLabel);
-                valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+                valueLabel.Font = BrandTheme.KpiStripFont;
                 valueLabel.Text = "—";
                 values[i] = valueLabel;
                 strip.Controls.Add(card, i, 0);
@@ -107,8 +107,8 @@ namespace MMNextPOS.WinForms
             {
                 Text = label + ":",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(Math.Clamp(64 + label.Length * 7, 96, 180), TouchHeight),
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                Size = new Size(Math.Clamp(72 + label.Length * 8, 104, 200), TouchHeight),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -139,7 +139,7 @@ namespace MMNextPOS.WinForms
             style.ForeColor = foreColor ?? BrandTheme.Text;
             style.SelectionBackColor = BrandTheme.Blend(accent, BrandTheme.Selection, 0.45);
             style.SelectionForeColor = style.ForeColor;
-            style.Font = new Font(BrandTheme.FontFamily, 10.5F, FontStyle.Bold);
+            style.Font = BrandTheme.SmallStrongFont;
             style.Alignment = DataGridViewContentAlignment.MiddleCenter;
             style.Padding = new Padding(8, 0, 8, 0);
         }

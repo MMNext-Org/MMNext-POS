@@ -92,7 +92,7 @@ namespace MMNextPOS.WinForms
                 Width = 380,
                 Height = 48,
                 Margin = new Padding(4, 2, 12, 2),
-                Font = new Font(BrandTheme.FontFamily, 12F),
+                Font = BrandTheme.InputFont,
                 Properties = { NullValuePrompt = "🔍 Search..." }
             };
             BrandTheme.StyleInput(_searchBox);
@@ -106,8 +106,9 @@ namespace MMNextPOS.WinForms
             _refreshButton = new NativeButton
             {
                 Text = "↻ Refresh",
-                Width = 130,
-                Height = 48
+                Width = 142,
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StyleSecondaryButton(_refreshButton);
             _refreshButton.Margin = new Padding(4, 2, 4, 2);
@@ -127,8 +128,9 @@ namespace MMNextPOS.WinForms
             _editButton = new NativeButton
             {
                 Text = "✎ Edit",
-                Width = 120,
+                Width = 130,
                 Height = 48,
+                Font = BrandTheme.TouchButtonFont,
                 Enabled = false
             };
             BrandTheme.StyleSecondaryButton(_editButton);
@@ -138,8 +140,9 @@ namespace MMNextPOS.WinForms
             _deleteButton = new NativeButton
             {
                 Text = "🗑 Delete",
-                Width = 130,
+                Width = 142,
                 Height = 48,
+                Font = BrandTheme.TouchButtonFont,
                 Enabled = false
             };
             BrandTheme.StyleDangerOutlineButton(_deleteButton);
@@ -149,8 +152,9 @@ namespace MMNextPOS.WinForms
             _exportButton = new NativeButton
             {
                 Text = "⬇ Export CSV",
-                Width = 160,
-                Height = 48
+                Width = 172,
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StyleSecondaryButton(_exportButton);
             _exportButton.Margin = new Padding(4, 2, 4, 2);
@@ -160,8 +164,9 @@ namespace MMNextPOS.WinForms
             _advancedFilterButton = new NativeButton
             {
                 Text = "▼ Filters",
-                Width = 140,
-                Height = 48
+                Width = 152,
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StyleGhostButton(_advancedFilterButton);
             _advancedFilterButton.Margin = new Padding(4, 2, 4, 2);
@@ -182,8 +187,8 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Search:",
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Size = new Size(72, 48),
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold),
+                Size = new Size(84, 48),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -244,7 +249,7 @@ namespace MMNextPOS.WinForms
             filterLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
 
             // Date From
-            filterLayout.Controls.Add(new NativeLabel { Text = "Date From:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold), ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 0);
+            filterLayout.Controls.Add(new NativeLabel { Text = "Date From:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = BrandTheme.SmallStrongFont, ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 0);
             _dateFromEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
@@ -255,7 +260,7 @@ namespace MMNextPOS.WinForms
             filterLayout.Controls.Add(_dateFromEdit, 1, 0);
 
             // Date To
-            filterLayout.Controls.Add(new NativeLabel { Text = "Date To:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold), ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 2, 0);
+            filterLayout.Controls.Add(new NativeLabel { Text = "Date To:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = BrandTheme.SmallStrongFont, ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 2, 0);
             _dateToEdit = new NativeDateEdit
             {
                 Dock = DockStyle.Fill,
@@ -266,7 +271,7 @@ namespace MMNextPOS.WinForms
             filterLayout.Controls.Add(_dateToEdit, 3, 0);
 
             // Status Filter
-            filterLayout.Controls.Add(new NativeLabel { Text = "Status:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold), ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 1);
+            filterLayout.Controls.Add(new NativeLabel { Text = "Status:", Dock = DockStyle.Fill, AutoSizeMode = NativeLabelAutoSizeMode.None, Font = BrandTheme.SmallStrongFont, ForeColor = BrandTheme.Text, BackColor = BrandTheme.Surface, Appearance = { TextOptions = { HAlignment = NativeHorzAlignment.Far } } }, 0, 1);
             _statusFilter = new NativeComboBoxEdit
             {
                 Dock = DockStyle.Fill,
@@ -283,7 +288,8 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Clear Filters",
                 Dock = DockStyle.Fill,
-                Height = 48
+                Height = 48,
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StyleGhostButton(clearFiltersButton);
             clearFiltersButton.Click += (s, e) => ClearFilters();
@@ -315,7 +321,7 @@ namespace MMNextPOS.WinForms
             {
                 Text = "Ready",
                 Dock = DockStyle.Bottom,
-                Height = 30,
+                Height = 32,
                 Font = BrandTheme.SmallFont,
                 ForeColor = BrandTheme.MutedText,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -333,7 +339,7 @@ namespace MMNextPOS.WinForms
             mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Toolbar - auto height for wrapping buttons
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0)); // Advanced filter panel (dynamic height)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
 
             var gridCard = new CardPanel
             {
@@ -392,8 +398,11 @@ namespace MMNextPOS.WinForms
             var button = new NativeButton
             {
                 Text = text,
-                Width = width,
+                // Callers sized widths for the old 11pt body font; the
+                // 12.5pt bold button font needs a little more room.
+                Width = width + 16,
                 Height = 48,
+                Font = BrandTheme.TouchButtonFont,
                 Margin = new Padding(4, 2, 4, 2)
             };
             BrandTheme.StyleSecondaryButton(button);

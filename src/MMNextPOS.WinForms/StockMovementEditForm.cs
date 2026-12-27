@@ -185,7 +185,7 @@ namespace MMNextPOS.WinForms
             {
                 Dock = DockStyle.Fill,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
-                Appearance = { ForeColor = BrandTheme.PrimaryText, Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold) }
+                Appearance = { ForeColor = BrandTheme.PrimaryText, Font = BrandTheme.SmallStrongFont }
             };
             mainLayout.Controls.Add(_availableStockLabel, 1, 6);
 

@@ -133,7 +133,7 @@ namespace MMNextPOS.WinForms
             var customerLabel = new NativeLabel
             {
                 Text = "Customer:",
-                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -158,7 +158,7 @@ namespace MMNextPOS.WinForms
             var paymentLabel = new NativeLabel
             {
                 Text = "Payment:",
-                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
@@ -175,7 +175,7 @@ namespace MMNextPOS.WinForms
             var productLabel = new NativeLabel
             {
                 Text = "Product:",
-                Font = new Font(BrandTheme.FontFamily, 10, FontStyle.Bold),
+                Font = BrandTheme.SmallStrongFont,
                 ForeColor = BrandTheme.Text,
                 BackColor = BrandTheme.Surface,
                 AutoSizeMode = NativeLabelAutoSizeMode.None,

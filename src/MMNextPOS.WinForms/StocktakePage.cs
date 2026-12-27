@@ -148,7 +148,7 @@ namespace MMNextPOS.WinForms
 
             var toolbar = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(12, 8, 12, 8) };
             var toolGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1 };
-            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
+            toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
             toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
             toolGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
@@ -158,7 +158,7 @@ namespace MMNextPOS.WinForms
                 Text = "Start New Stocktake",
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 2, 8, 2),
-                Font = new Font(BrandTheme.FontFamily, 10F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_startButton);
             _startButton.Click += async (s, e) => await StartStocktakeAsync();
@@ -228,7 +228,7 @@ namespace MMNextPOS.WinForms
             {
                 kpiStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
                 var card = BrandTheme.CreateKpiCard(kpiCards[i].Title, kpiCards[i].Accent, out var valueLabel);
-                valueLabel.Font = new Font(BrandTheme.FontFamily, 16F, FontStyle.Bold);
+                    valueLabel.Font = BrandTheme.KpiStripFont;
                 valueLabel.Text = "—";
                 _kpiValues[i] = valueLabel;
                 kpiStrip.Controls.Add(card, i, 0);
@@ -261,7 +261,7 @@ namespace MMNextPOS.WinForms
                 AutoSizeMode = NativeLabelAutoSizeMode.None,
                 BackColor = BrandTheme.Cream,
                 Appearance = { ForeColor = BrandTheme.PrimaryText },
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold),
+                Font = BrandTheme.BodyStrongFont,
                 Padding = new Padding(4, 8, 0, 0)
             };
             layout.Controls.Add(_summaryLabel, 0, 4);
@@ -275,7 +275,7 @@ namespace MMNextPOS.WinForms
                 Text = "Save Counts",
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 8, 8, 0),
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StyleSecondaryButton(_saveButton);
             _saveButton.Click += async (s, e) => await SaveCountsAsync(showMessage: true);
@@ -284,7 +284,7 @@ namespace MMNextPOS.WinForms
                 Text = "Complete & Adjust Stock",
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 8, 8, 0),
-                Font = new Font(BrandTheme.FontFamily, 11F, FontStyle.Bold)
+                Font = BrandTheme.TouchButtonFont
             };
             BrandTheme.StylePrimaryButton(_completeButton);
             _completeButton.Click += async (s, e) => await CompleteStocktakeAsync();
