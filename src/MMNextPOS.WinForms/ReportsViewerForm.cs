@@ -801,7 +801,7 @@ namespace MMNextPOS.WinForms
             return reportCode switch
             {
                 // Date range reports
-                "PROFIT_LOSS" or "CASH_FLOW" or "OUTSTANDING" or "SALE_HISTORY" or "STOCK_MOVEMENT"
+                "PROFIT_LOSS" or "CASH_FLOW" or "OUTSTANDING" or "SALE_HISTORY" or "STOCK_MOVEMENT" or "DAILY_SALE_SUMMARY"
                     => await ShowDateRangeParameterFormAsync(),
 
                 // Single entity reports

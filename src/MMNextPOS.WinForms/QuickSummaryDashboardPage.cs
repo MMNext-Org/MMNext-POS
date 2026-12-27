@@ -472,8 +472,13 @@ namespace MMNextPOS.WinForms
                 var asOf = _asOfDateEdit.EditValue is DateTime d ? d.Date : DateTime.Today;
 
                 var todaySales = await _salesService.GetAllAsync(asOf, asOf.AddDays(1), null, null, null, ct);
-                var todayTotal = todaySales.Sum(s => s.TotalAmount);
-                var todayInvoices = todaySales.Count;
+                // Match the Sales page: money totals and invoice count
+                // exclude voided/draft/hold bills.
+                var countedSales = todaySales
+                    .Where(s => s.Status is "Completed" or "Returned" or "PartiallyReturned")
+                    .ToList();
+                var todayTotal = countedSales.Sum(s => s.TotalAmount);
+                var todayInvoices = countedSales.Count;
 
                 var allProducts = await _productService.GetAllAsync(ct);
                 var activeProducts = allProducts.Where(p => p.IsActive && !p.IsDeleted).ToList();
