@@ -101,6 +101,91 @@ namespace MMNextPOS.Application.Tests
         }
 
         [Fact]
+        public async Task CheckAsync_ExpiredTrial_MessageSaysActivatePaidLicense()
+        {
+            var license = ActiveLicense(expiry: DateTime.UtcNow.AddDays(-1));
+            license.RegistrationDate = license.ExpiryDate.AddDays(-7);
+            _licenseRepoMock.Setup(r => r.GetCurrentAsync(It.IsAny<CancellationToken>())).ReturnsAsync(license);
+            _deviceRepoMock.Setup(r => r.GetByFingerprintAsync(SampleFingerprint.Hash, It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(new DeviceInfo { DeviceFingerprint = SampleFingerprint.Hash, IsActive = true });
+
+            var guard = CreateGuard();
+            var result = await guard.CheckAsync();
+
+            Assert.False(result.IsValid);
+            Assert.Equal(LicenseInvalidReason.Expired, result.Reason);
+            Assert.Contains("7-day free trial expired", result.Message);
+            Assert.Contains("activate a paid license", result.Message);
+        }
+
+        [Fact]
+        public async Task CheckAsync_ClockRolledBack_ReturnsClockTampered()
+        {
+            var license = ActiveLicense(expiry: DateTime.UtcNow.AddDays(30));
+            var device = new DeviceInfo
+            {
+                DeviceFingerprint = SampleFingerprint.Hash,
+                IsActive = true,
+                LastSeenAt = DateTime.UtcNow.AddDays(2)
+            };
+            _licenseRepoMock.Setup(r => r.GetCurrentAsync(It.IsAny<CancellationToken>())).ReturnsAsync(license);
+            _deviceRepoMock.Setup(r => r.GetByFingerprintAsync(SampleFingerprint.Hash, It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(device);
+
+            var guard = CreateGuard();
+            var result = await guard.CheckAsync();
+
+            Assert.False(result.IsValid);
+            Assert.Equal(LicenseInvalidReason.ClockTampered, result.Reason);
+        }
+
+        [Fact]
+        public async Task CheckAsync_ClockRolledBackPastExpiry_StillExpired()
+        {
+            // System clock says the trial has a day left, but the
+            // recorded last run is already past expiry: rolling the
+            // date back must not revive it.
+            var license = ActiveLicense(expiry: DateTime.UtcNow.AddDays(1));
+            license.RegistrationDate = license.ExpiryDate.AddDays(-7);
+            var device = new DeviceInfo
+            {
+                DeviceFingerprint = SampleFingerprint.Hash,
+                IsActive = true,
+                LastSeenAt = DateTime.UtcNow.AddDays(2)
+            };
+            _licenseRepoMock.Setup(r => r.GetCurrentAsync(It.IsAny<CancellationToken>())).ReturnsAsync(license);
+            _deviceRepoMock.Setup(r => r.GetByFingerprintAsync(SampleFingerprint.Hash, It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(device);
+
+            var guard = CreateGuard();
+            var result = await guard.CheckAsync();
+
+            Assert.False(result.IsValid);
+            Assert.Equal(LicenseInvalidReason.Expired, result.Reason);
+        }
+
+        [Fact]
+        public async Task CheckAsync_ExistingLongLicense_StillValidAndRecordsLastRun()
+        {
+            // License registered under the old 365-day default keeps its
+            // stored expiry; first check after upgrade seeds last-run.
+            var license = ActiveLicense(expiry: DateTime.UtcNow.AddDays(335));
+            license.RegistrationDate = DateTime.UtcNow.AddDays(-30);
+            var device = new DeviceInfo { DeviceFingerprint = SampleFingerprint.Hash, IsActive = true };
+            _licenseRepoMock.Setup(r => r.GetCurrentAsync(It.IsAny<CancellationToken>())).ReturnsAsync(license);
+            _deviceRepoMock.Setup(r => r.GetByFingerprintAsync(SampleFingerprint.Hash, It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(device);
+
+            var guard = CreateGuard();
+            var result = await guard.CheckAsync();
+
+            Assert.True(result.IsValid);
+            Assert.NotNull(device.LastSeenAt);
+            Assert.True(device.LastSeenAt.Value <= DateTime.UtcNow);
+            _deviceRepoMock.Verify(r => r.UpdateAsync(device, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
         public async Task CheckAsync_DeviceNotBound_ReturnsDeviceNotBound()
         {
             var license = ActiveLicense();

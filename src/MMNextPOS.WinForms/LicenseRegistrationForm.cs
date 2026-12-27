@@ -177,7 +177,7 @@ namespace MMNextPOS.WinForms
 
             var note = new Label
             {
-                Text = "No license key needed. This device will be registered automatically.",
+                Text = "No license key needed. Register to start your 7-day free trial — this device will be registered automatically.",
                 Dock = DockStyle.Fill,
                 Font = BrandTheme.SmallFont,
                 ForeColor = BrandTheme.MutedText,
@@ -340,7 +340,7 @@ namespace MMNextPOS.WinForms
 
                 var license = await _licenseService.RegisterAsync(request, CancellationToken).ConfigureAwait(true);
                 ShowStatus(
-                    $"Welcome, {license.CompanyName}! Registration complete.",
+                    $"Welcome, {license.CompanyName}! Your 7-day free trial is active until {license.ExpiryDate:yyyy-MM-dd}.",
                     isError: false);
                 DialogResult = DialogResult.OK;
             }

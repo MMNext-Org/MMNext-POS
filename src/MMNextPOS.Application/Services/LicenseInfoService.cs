@@ -89,8 +89,23 @@ namespace MMNextPOS.Application.Services
             if (!IsValidEmail(request.Email))
                 throw new ArgumentException("A valid email address is required.", nameof(request));
 
+            // One keyless registration per device: if this device is
+            // already bound to an existing license (trial or paid),
+            // registering again must not mint a fresh free trial or
+            // downgrade a paid license. A paid activation is required
+            // instead. Existing licenses keep their stored expiry.
+            var fingerprint = _fingerprintService.GetCurrent();
+            var current = await _repo.GetCurrentAsync(cancellationToken).ConfigureAwait(false);
+            var boundDevice = await _deviceRepo.GetByFingerprintAsync(fingerprint.Hash, cancellationToken).ConfigureAwait(false);
+            if (current != null && boundDevice is { IsActive: true })
+            {
+                throw new InvalidOperationException(
+                    "This device has already been registered. The free trial cannot be restarted; " +
+                    "please contact MMNext to activate a paid license.");
+            }
+
             // No key is shown to or entered by the owner: generate the
-            // internal license key and apply the standard-plan defaults.
+            // internal license key and apply the free-trial defaults.
             var activation = new LicenseActivationRequest(
                 LicenseKey: GenerateLicenseKey(),
                 CompanyName: request.BusinessName.Trim(),

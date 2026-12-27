@@ -26,7 +26,7 @@ namespace MMNextPOS.Application.Services
     /// First-run business registration captured by
     /// <see cref="LicenseRegistrationForm"/>: the owner only enters their
     /// business/owner details — no license key. The service generates the
-    /// internal license key, applies the standard-plan defaults below and
+    /// internal license key, applies the free-trial defaults below and
     /// binds this device (motherboard/disk serial hashes recorded
     /// automatically) in the same transaction.
     /// </summary>
@@ -37,12 +37,17 @@ namespace MMNextPOS.Application.Services
         string Email,
         string? Address);
 
-    /// <summary>Standard-plan defaults applied to keyless registration.</summary>
+    /// <summary>
+    /// Free-trial defaults applied to keyless registration: a new
+    /// registration runs for <see cref="SubscriptionDays"/> days, after
+    /// which a paid activation is required. Licenses registered before
+    /// this change keep the expiry already stored on their row.
+    /// </summary>
     public static class RegistrationDefaults
     {
         public const int MaxUsers = 5;
         public const int MaxDevices = 2;
-        public const int SubscriptionDays = 365;
+        public const int SubscriptionDays = 7;
     }
 
     public interface ILicenseInfoService
@@ -66,7 +71,7 @@ namespace MMNextPOS.Application.Services
 
         /// <summary>
         /// Keyless first-run registration: validates the business details,
-        /// generates an internal license key with standard-plan defaults,
+        /// generates an internal license key with free-trial defaults,
         /// then activates and binds this device exactly like
         /// <see cref="ActivateAsync"/>.
         /// </summary>

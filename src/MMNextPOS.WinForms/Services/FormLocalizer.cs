@@ -189,6 +189,10 @@ namespace MMNextPOS.WinForms.Services
                 (@"^SUCCESS - Connected in (.+?)ms\. Server version: (.+)$", "ConnectedTemplate"),
                 (@"^Error loading history: (.+)$", "ErrorLoadingHistoryTemplate"),
                 (@"^Error parsing file: (.+)$", "ErrorParsingFileTemplate"),
+                (@"^Your 7-day free trial expired on (.+?)\. Please contact MMNext to activate a paid license to continue\.$", "TrialExpiredTemplate"),
+                (@"^License expired on (.+?)\. Please contact MMNext to renew or activate a paid license to continue\.$", "LicenseExpiredTemplate"),
+                (@"^Registration failed: This device has already been registered\. The free trial cannot be restarted; please contact MMNext to activate a paid license\.$", "TrialAlreadyRegisteredTemplate"),
+                (@"^Welcome, (.+?)! Your 7-day free trial is active until (.+?)\.$", "WelcomeTrialTemplate"),
             };
             foreach (var (pattern, key) in templates)
             {

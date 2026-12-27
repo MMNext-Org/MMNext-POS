@@ -438,7 +438,7 @@ namespace MMNextPOS.WinForms
                 if (result != DialogResult.OK)
                 {
                     MessageBox.Show(
-                        status.Message,
+                        FormLocalizer.TranslateMessage(status.Message),
                         FormLocalizer.Translate("MMNext POS — License Required"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);

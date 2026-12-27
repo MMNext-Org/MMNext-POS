@@ -188,10 +188,44 @@ namespace MMNextPOS.Application.Tests
             Assert.Equal("Aung Aung", result.ContactPerson);
             Assert.Equal(RegistrationDefaults.MaxUsers, result.MaxUsers);
             Assert.Equal(RegistrationDefaults.MaxDevices, result.MaxDevices);
+            Assert.Equal(7, RegistrationDefaults.SubscriptionDays);
+            Assert.Equal(TimeSpan.FromDays(7), result.ExpiryDate - result.RegistrationDate);
             Assert.NotNull(saved);
             _deviceRepoMock.Verify(r => r.AddAsync(
                 It.Is<DeviceInfo>(d => d.MotherboardSerial == "board-hash" && d.HardDiskSerial == "disk-hash"),
                 It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task RegisterAsync_DeviceAlreadyRegistered_CannotRestartTrial()
+        {
+            // Existing install (trial or paid) bound to this device:
+            // re-registering must not mint a fresh free trial.
+            _licenseRepoMock.Setup(r => r.GetCurrentAsync(It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(new LicenseInfo
+                            {
+                                Id = 9,
+                                LicenseKey = "MMNX-REG-EXISTING",
+                                Status = "Active",
+                                IsActivated = true,
+                                RegistrationDate = DateTime.UtcNow.AddDays(-30),
+                                ExpiryDate = DateTime.UtcNow.AddDays(335)
+                            });
+            _deviceRepoMock.Setup(r => r.GetByFingerprintAsync(SampleFingerprint.Hash, It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(new DeviceInfo
+                            {
+                                Id = 3,
+                                DeviceFingerprint = SampleFingerprint.Hash,
+                                IsActive = true
+                            });
+
+            var service = CreateService();
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.RegisterAsync(ValidRegistration()));
+
+            Assert.Contains("already been registered", ex.Message);
+            _licenseRepoMock.Verify(r => r.AddAsync(
+                It.IsAny<LicenseInfo>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Theory]
